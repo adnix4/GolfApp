@@ -298,6 +298,12 @@ jobs:
   #
   # Degrades to a pass with a warning if api.expo.dev is unreachable, so a
   # network blip never fails the build.
+  #
+  # On a pull request it runs with --base: drift already on the base branch,
+  # unchanged, is a warning, so a release Expo published since main last moved
+  # does not block every unrelated PR until the weekly routine installs it
+  # (2026-11-29, #198). Drift the PR introduces or changes still fails. On a
+  # push to main it runs strictly, and pin-drift.yml re-checks main daily.
   dependency-pins:
     name: SDK Pin Integrity
     runs-on: ubuntu-latest
@@ -312,7 +318,15 @@ jobs:
           node-version: '24'
 
       - name: Assert SDK-managed and runtime-tracked pins
-        run: npm run check-updates -- --assert-pins
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            git fetch --no-tags --depth=1 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+            npm run check-updates -- --assert-pins --base="origin/$BASE_REF"
+          else
+            npm run check-updates -- --assert-pins
+          fi
 
   # ── REQUIRED STATUS CHECK GATE ──────────────────────────────────────────
   # This job runs only after both above jobs succeed.

@@ -33,6 +33,7 @@
  * Report-only: it never touches git or node_modules. Run via:
  *     npm run check-updates                    # full report
  *     npm run check-updates -- --assert-pins   # CI gate, see below
+ *     npm run check-updates -- --assert-pins --base=origin/main   # PR gate
  *     npm run check-updates -- --json          # machine-readable
  *
  * --assert-pins is the guard the weekly update routine needs: it fails when a
@@ -44,9 +45,18 @@
  *
  * Cooldown grace: when that stale pin's only fix is a release younger than
  * COOLDOWN_HOURS, the repo's own rule forbids installing it yet, so the gate
- * WARNS (⏳, and `coolingDown` in --json) instead of failing. Ahead-of-target or
- * out-of-family drift, and drift with a mature fix available, still fail. See
- * cooldownGrace(). The lookup uses `npm view`; if it fails, no grace is given.
+ * WARNS (⏳, and `coolingDown` in --json) instead of failing. That includes a
+ * target that crossed a minor the manifest's ~range cannot reach (`needsPinEdit`).
+ * Ahead-of-target or out-of-major drift, and drift with a mature fix available,
+ * still fail. See cooldownGrace() in lib/pins.js. The lookup uses `npm view`;
+ * if it fails, no grace is given.
+ *
+ * Inherited drift: `--assert-pins --base=<ref>` (what CI passes on a pull
+ * request) fails only on drift the branch INTRODUCES. Drift already on <ref>,
+ * unchanged, is a warning, so Expo publishing a release does not block every
+ * unrelated PR until the weekly routine installs it. Without --base (push to
+ * main, the daily pin check) every divergence fails. See inheritedFrom().
+ * If <ref> cannot be read, every divergence counts as introduced.
  *
  * Network: SDK data comes from api.expo.dev. If it is unreachable the SDK and
  * runtime sections degrade to a warning and --assert-pins passes rather than
@@ -59,16 +69,21 @@
  */
 'use strict';
 
-const { execSync } = require('node:child_process');
+const { execSync, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { candidatesBetween, newestMature, hoursSince, cooldownCutoff } = require('./lib/cooldown');
+const {
+  parseVersion, parseDeclared, auditPins, cooldownGrace, inheritedFrom,
+} = require('./lib/pins');
 
 const repoRoot = path.resolve(__dirname, '..');
 
-const args = new Set(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const args = new Set(argv);
 const ASSERT_PINS = args.has('--assert-pins');
 const JSON_OUT = args.has('--json');
+const BASE_REF = ((argv.find((a) => a.startsWith('--base=')) || '').slice('--base='.length)) || null;
 
 // Packages that MUST resolve to a single version across the monorepo.
 // Multiple copies of these cause runtime crashes, not just bloat.
@@ -136,43 +151,6 @@ function checkMismatches(versions) {
     }
   }
   return problems;
-}
-
-/** "1.2.3" / "1.2.3-rc.0" -> [1,2,3]; anything else -> null. */
-function parseVersion(v) {
-  const m = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(String(v).trim());
-  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
-}
-
-/**
- * Minimal semver range test, deliberately dependency-free.
- *
- * `semver` is only present in this tree as a transitively hoisted copy, so
- * requiring it would make this script break whenever the hoist moves. Expo
- * only ever publishes exact ("0.86.3"), tilde ("~5.7.0") and caret ("^1.2.3")
- * pins, plus the occasional "*", so that is all we need to understand.
- * Anything unrecognised returns null = "cannot judge", never a false failure.
- */
-function satisfiesSimple(version, range) {
-  if (!version || !range) return null;
-  const r = String(range).trim();
-  if (r === '*' || r === 'latest' || r === '') return true;
-
-  const got = parseVersion(version);
-  if (!got) return null;
-
-  const op = (r[0] === '~' || r[0] === '^') ? r[0] : '=';
-  const want = parseVersion(op === '=' ? r : r.slice(1));
-  if (!want) return null;
-
-  if (op === '=') return got[0] === want[0] && got[1] === want[1] && got[2] === want[2];
-  // Both ~ and ^ require the same major here; ~ additionally pins the minor.
-  if (got[0] !== want[0]) return false;
-  if (op === '~' && got[1] !== want[1]) return false;
-  // Must not be older than the floor the range names.
-  if (got[1] < want[1]) return false;
-  if (got[1] === want[1] && got[2] < want[2]) return false;
-  return true;
 }
 
 // Why each failed fetchJson call failed, so "could not reach api.expo.dev" can
@@ -351,35 +329,6 @@ function getRuntimePins(lock, rootPkg) {
   return pins;
 }
 
-/**
- * Does a DECLARED manifest range conflict with the SDK's target?
- *
- * A manifest floor at or below the SDK target in the same tilde family is
- * normal and fine: apps/mobile pinning "~57.0.10" while the SDK now targets
- * "~57.0.19" still resolves to 57.0.19. What matters is a manifest demanding
- * a version the SDK does NOT target — a different major/minor, or a floor
- * ABOVE the SDK target. That last case is exactly the PR #64 bug, where the
- * manifests declared react 19.3.0 while SDK 57 targets 19.2.3.
- */
-function declaredConflicts(declRange, sdkRange) {
-  const decl = parseVersion(String(declRange).replace(/^[~^]/, ''));
-  const sdk = parseVersion(String(sdkRange).replace(/^[~^]/, ''));
-  if (!decl || !sdk) return false; // cannot judge -> never a false failure
-
-  // Expo names a single exact version (react 19.2.3, react-native 0.86.3).
-  // The manifest conflicts only if its range cannot resolve to that version.
-  if (!/^[~^]/.test(String(sdkRange))) {
-    return satisfiesSimple(String(sdkRange), declRange) === false;
-  }
-
-  // Expo names a family (~4.26.0, ~57.0.19). Any member of that family is
-  // fine, so compare families and ignore the patch: a manifest pinning
-  // "~57.0.10" still resolves to 57.0.19, and "4.26.2" is inside "~4.26.0".
-  if (decl[0] !== sdk[0]) return true;
-  if (String(sdkRange)[0] === '~' && decl[1] !== sdk[1]) return true;
-  return false;
-}
-
 /** Declared dependency pins across the root manifest and every workspace. */
 function readDeclaredPins() {
   const manifests = [path.join(repoRoot, 'package.json')];
@@ -391,71 +340,39 @@ function readDeclaredPins() {
       if (fs.existsSync(p)) manifests.push(p);
     }
   }
-  const declared = new Map(); // name -> [{ where, range }]
-  for (const file of manifests) {
-    let pkg;
-    try { pkg = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { continue; }
-    const where = path.relative(repoRoot, file).split(path.sep).join('/');
-    for (const bucket of [pkg.dependencies, pkg.devDependencies, pkg.overrides]) {
-      if (!bucket) continue;
-      for (const [name, range] of Object.entries(bucket)) {
-        if (typeof range !== 'string') continue;
-        if (!declared.has(name)) declared.set(name, []);
-        declared.get(name).push({ where, range });
-      }
-    }
-  }
-  return declared;
+  return parseDeclared(manifests.map((file) => {
+    let pkg = null;
+    try { pkg = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* skip unreadable */ }
+    return { where: path.relative(repoRoot, file).split(path.sep).join('/'), pkg };
+  }));
 }
 
 /**
- * Compare what this repo DECLARES against the pin map, resolving each
- * declaration the way npm does: a workspace's own nested copy first, then the
- * hoisted root copy.
- *
- * Only declared packages are judged. A transitively installed copy is not a
- * pin this repo owns — the root has a hoisted @types/react 19.3.0 pulled in by
- * tooling while every workspace resolves its own 19.2.18, and failing CI over
- * that would be noise. This mirrors `expo install --check`, which also only
- * looks at declared dependencies.
+ * The lockfile and manifests at a git ref (--base), read with `git show` so
+ * nothing in the working tree changes. CI checks out the PR head; the base
+ * ref must be fetched first (see the SDK Pin Integrity job in ci.yml).
+ * Throws when the ref cannot be read — the caller then judges strictly.
  */
-function auditPins(pinMap, declared, lockPkgs) {
-  const rows = [];
-  const sorted = [...pinMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  for (const [name, pin] of sorted) {
-    const decls = declared.get(name) || [];
-    if (decls.length === 0) continue; // transitive only — not ours to pin
-
-    const sites = [];
-    for (const d of decls) {
-      const prefix = d.where === 'package.json'
-        ? ''
-        : d.where.replace(/\/package\.json$/, '') + '/';
-      const meta = lockPkgs[prefix + 'node_modules/' + name] || lockPkgs['node_modules/' + name];
-      sites.push({ where: d.where, range: d.range, version: meta && meta.version });
-    }
-
-    const badInstalls = sites.filter(
-      (site) => site.version && satisfiesSimple(site.version, pin.range) === false,
-    );
-    const badDecls = decls.filter(
-      (d) => /^[~^]?\d+\.\d+\.\d+/.test(d.range) && declaredConflicts(d.range, pin.range),
-    );
-    const resolved = [...new Set(sites.map((site) => site.version).filter(Boolean))];
-
-    rows.push({
-      name,
-      installed: resolved.join(', ') || '(not installed)',
-      range: pin.range,
-      source: pin.source,
-      okInstalled: badInstalls.length > 0 ? false : (resolved.length > 0 ? true : null),
-      badInstalls,
-      badDecls,
-      diverged: badInstalls.length > 0 || badDecls.length > 0,
-    });
+function readBaseState(ref) {
+  if (!/^[\w./~^-]+$/.test(ref)) throw new Error('unexpected --base value: ' + ref);
+  const git = (args) => execFileSync('git', args, {
+    cwd: repoRoot, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const show = (p) => JSON.parse(git(['show', ref + ':' + p]));
+  const lock = show('package-lock.json');
+  const rootPkg = show('package.json');
+  const files = git(['ls-tree', '-r', '--name-only', ref, '--', 'apps', 'packages'])
+    .split('\n')
+    .filter((p) => /^(apps|packages)\/[^/]+\/package\.json$/.test(p));
+  const manifests = [{ where: 'package.json', pkg: rootPkg }];
+  for (const p of files) {
+    let pkg = null;
+    try { pkg = show(p); } catch { /* skip unreadable */ }
+    manifests.push({ where: p, pkg });
   }
-  return rows;
+  return { lock, rootPkg, declared: parseDeclared(manifests) };
 }
+
 
 function getOutdated() {
   // Run through a shell so Windows resolves the `npm` wrapper (.cmd) safely.
@@ -520,62 +437,12 @@ function fmtAge(hours) {
 }
 
 /**
- * Classify one install-target version against the cooldown.
- *   mature  — true if it's been published for at least COOLDOWN_HOURS
- *   label   — display string with age / "held back" / "unknown" annotation
- * An unknown publish date is treated as NOT mature (fail closed): a version we
- * can't date doesn't get to skip the cooldown.
+ * Cooldown grace for one diverged row (rules in scripts/lib/pins.js). Publish
+ * times come from `npm view`; if that fails there is no grace.
  */
-/**
- * Is this drift only waiting out the cooldown? (Pin gate vs. cooldown policy.)
- *
- * When Expo moves an SDK target (say expo-router ~57.0.24 -> ~57.0.25), the
- * live pin gate fails every PR at once, yet this repo's own rule forbids
- * installing the new release until it is COOLDOWN_HOURS old. Without this, CI
- * is red for ~3 days after every Expo patch with no allowed fix.
- *
- * Grace applies ONLY when all of these hold, so real drift still fails:
- *   - no manifest declares something the SDK doesn't target (badDecls empty);
- *   - every installed copy is BEHIND the target, in the same major (and minor,
- *     for ~ and exact targets). Ahead-of-target or out-of-family installs
- *     (the PR #40 / PR #64 shapes) never qualify;
- *   - EVERY published, non-prerelease version that satisfies the target is
- *     younger than COOLDOWN_HOURS. If any one is mature, the fix is allowed
- *     now, so the drift is real.
- * Publish times come from `npm view`. If they can't be read, there is no
- * evidence the release is new, so no grace (the gate fails as before).
- *
- * Returns { target, hours, eligibleIn } or null.
- */
-function cooldownGrace(row) {
-  if (!row.diverged || row.badDecls.length > 0 || row.badInstalls.length === 0) return null;
-
-  const range = String(row.range).trim();
-  const op = (range[0] === '~' || range[0] === '^') ? range[0] : '=';
-  const floor = parseVersion(op === '=' ? range : range.slice(1));
-  if (!floor) return null;
-  const behind = (v) => {
-    const got = parseVersion(v);
-    if (!got || got[0] !== floor[0]) return false;
-    if (op !== '^' && got[1] !== floor[1]) return false;
-    return got[1] < floor[1] || (got[1] === floor[1] && got[2] < floor[2]);
-  };
-  if (!row.badInstalls.every((b) => behind(b.version))) return null;
-
-  const times = getPublishTimes(row.name);
-  if (!times) return null;
-  const candidates = [...times.entries()]
-    .filter(([v]) => !v.includes('-') && satisfiesSimple(v, range) === true);
-  if (candidates.length === 0) return null;
-  const ages = candidates.map(([v, d]) => ({ v, hours: (Date.now() - d.getTime()) / 36e5 }));
-  if (ages.some((a) => a.hours >= COOLDOWN_HOURS)) return null;
-
-  const oldest = ages.reduce((a, b) => (a.hours >= b.hours ? a : b));
-  return {
-    target: oldest.v,
-    hours: Math.floor(oldest.hours),
-    eligibleIn: Math.ceil(COOLDOWN_HOURS - oldest.hours),
-  };
+function graceFor(row) {
+  if (!row.diverged || row.badInstalls.length === 0) return null; // skip the lookup
+  return cooldownGrace(row, getPublishTimes(row.name), COOLDOWN_HOURS);
 }
 
 /** Hours until `ver` clears the cooldown; null when its publish date is unknown. */
@@ -584,6 +451,13 @@ function eligibleIn(ver, times) {
   return hours == null ? null : Math.max(0, Math.ceil(COOLDOWN_HOURS - hours));
 }
 
+/**
+ * Classify one install-target version against the cooldown.
+ *   mature  — true if it's been published for at least COOLDOWN_HOURS
+ *   label   — display string with age / "held back" / "unknown" annotation
+ * An unknown publish date is treated as NOT mature (fail closed): a version we
+ * can't date doesn't get to skip the cooldown.
+ */
 function describeTarget(ver, times) {
   const when = times && times.get(ver);
   if (!when) return { mature: false, label: ver + ' (publish date unknown — held back)' };
@@ -616,11 +490,44 @@ async function main() {
   // "latest" move them (the 2026-10-09 weekly run treated them as ordinary).
   const sdkUnverifiable = (name) => !!sdkMajor && !sdkPins && SDK_FAMILY.test(name);
   // Drift whose only fix is still inside the cooldown warns instead of failing
-  // (see cooldownGrace). Everything else that diverged is real drift.
+  // (see cooldownGrace in lib/pins.js). Everything else that diverged is real drift.
   const allDiverged = [].concat(sdkRows, runtimeRows).filter((r) => r.diverged);
-  for (const r of allDiverged) r.cooldown = cooldownGrace(r);
+  for (const r of allDiverged) r.cooldown = graceFor(r);
   const coolingDown = allDiverged.filter((r) => r.cooldown);
   const divergences = allDiverged.filter((r) => !r.cooldown);
+
+  // With --base, drift that was already on the base branch, unchanged, warns
+  // instead of failing (see inheritedFrom in lib/pins.js): a PR should not be
+  // blocked by what Expo published since main last moved. Without --base
+  // (push to main, the scheduled pin check, local runs) every divergence counts.
+  let baseError = null;
+  if (BASE_REF && divergences.length > 0) {
+    let base = null;
+    try {
+      base = readBaseState(BASE_REF);
+    } catch (err) {
+      baseError = 'could not read ' + BASE_REF + ': '
+        + String((err.stderr || err.message || err)).trim().split('\n')[0];
+    }
+    if (base) {
+      const baseLockPkgs = base.lock.packages || {};
+      // Same SDK major -> the same live pin map. An SDK upgrade PR gets none,
+      // so every pin it leaves stale counts as introduced.
+      const baseSdkPins = sdkPins && detectExpoSdkMajor(base.lock) === sdkMajor ? sdkPins : null;
+      const baseRuntimePins = getRuntimePins(base.lock, base.rootPkg);
+      const sdkNames = new Set(sdkRows.map((r) => r.name));
+      for (const r of divergences) {
+        const pins = sdkNames.has(r.name) ? baseSdkPins : baseRuntimePins;
+        const basePin = pins && pins.get(r.name);
+        const baseRow = basePin
+          ? auditPins(new Map([[r.name, basePin]]), base.declared, baseLockPkgs)[0]
+          : null;
+        r.inherited = inheritedFrom(r, baseRow, basePin && basePin.range);
+      }
+    }
+  }
+  const inherited = divergences.filter((r) => r.inherited);
+  const introduced = divergences.filter((r) => !r.inherited);
 
   // --assert-pins is a pure lockfile+manifest audit, so skip the registry scan:
   // it makes the CI gate fast and independent of npm being reachable. The full
@@ -677,7 +584,10 @@ async function main() {
   // fast --assert-pins gate. It never affects the exit code.
   const sdkUpgrade = scanRegistry && sdkPins ? await getSdkUpgrade(sdkMajor, declared, lock) : null;
 
-  const failed = mismatches.length > 0 || (ASSERT_PINS && divergences.length > 0);
+  const failed = mismatches.length > 0 || (ASSERT_PINS && introduced.length > 0);
+  // A drifted SDK pin whose manifest range cannot reach the target: fixing it
+  // takes an apps/*/package.json edit, not just an in-range install.
+  const needsPinEdit = (r) => r.badDecls.length > 0;
 
   if (JSON_OUT) {
     console.log(JSON.stringify({
@@ -690,10 +600,21 @@ async function main() {
       mismatches,
       sdkManaged: sdkRows,
       runtimeTracked: runtimeRows,
-      divergences,
+      // Every drift that is fixable now (past the cooldown), each with
+      // needsPinEdit and inherited. The weekly routine fixes ALL of these,
+      // inherited or not; only `introduced` ones fail --assert-pins --base.
+      divergences: divergences.map((r) => ({
+        ...r, needsPinEdit: needsPinEdit(r), inherited: !!r.inherited,
+      })),
+      base: BASE_REF,
+      // Why --base could not be used (everything was then judged strictly).
+      baseError,
+      introduced: introduced.map((r) => r.name),
+      inherited: inherited.map((r) => r.name),
       coolingDown: coolingDown.map((r) => ({
         name: r.name, installed: r.installed, range: r.range,
         target: r.cooldown.target, hours: r.cooldown.hours, eligibleIn: r.cooldown.eligibleIn,
+        needsPinEdit: r.cooldown.needsPinEdit,
       })),
       actionable,
       heldBack,
@@ -825,9 +746,36 @@ async function main() {
     console.log('⏳ Pin drift held back by the ' + COOLDOWN_HOURS + 'h cooldown (warning, not a failure):');
     for (const r of coolingDown) {
       console.log('    ' + r.name + ' — wants ' + r.range + ', installed ' + r.installed + '; '
-        + r.cooldown.target + ' is ' + r.cooldown.hours + 'h old, installable in ' + r.cooldown.eligibleIn + 'h.');
+        + r.cooldown.target + ' is ' + r.cooldown.hours + 'h old, installable in ' + r.cooldown.eligibleIn + 'h'
+        + (r.cooldown.needsPinEdit
+          ? ' — then edit ' + r.badDecls.map((d) => d.where + ' ("' + d.range + '")').join(', ')
+            + ' to ' + r.range + '; an in-range update cannot reach it.'
+          : '.'));
     }
     console.log('  Install these once they clear the cooldown (the weekly routine does). Until then CI passes.');
+    console.log('');
+  }
+  // Say which of the two things actually drifted: the installed copy, or a
+  // manifest declaring something the SDK does not target (the PR #64 shape).
+  const printDrift = (list) => {
+    for (const d of list) {
+      const why = [];
+      if (d.badInstalls.length > 0) {
+        why.push('installed ' + [...new Set(d.badInstalls.map((b) => b.version))].join(', '));
+      }
+      for (const b of d.badDecls) why.push(b.where + ' declares "' + b.range + '"');
+      console.log('    ' + d.name + ' — ' + d.source + ' wants ' + d.range + '; ' + why.join('; ')
+        + (needsPinEdit(d) ? ' (needs a manifest pin edit)' : ''));
+    }
+  };
+  if (baseError) {
+    console.log('⚠ --base: ' + baseError + ' — judging every divergence as introduced.');
+    console.log('');
+  }
+  if (inherited.length > 0) {
+    console.log('⚠ Pin drift inherited from ' + BASE_REF + ' (warning, not a failure — this branch did not cause it):');
+    printDrift(inherited);
+    console.log('  ' + BASE_REF + ' itself fails this check until it is fixed; the weekly routine fixes it.');
     console.log('');
   }
   if (divergences.length === 0) {
@@ -836,18 +784,12 @@ async function main() {
     } else if (sdkPins) {
       console.log('✓ Pin integrity: no drift beyond the cooldown hold above.');
     }
+  } else if (introduced.length === 0) {
+    console.log('✓ Pin integrity: this branch introduces no drift beyond what ' + BASE_REF + ' already has.');
   } else {
-    console.log('✗ Pin integrity: ' + divergences.length + ' package(s) have drifted from their target:');
-    for (const d of divergences) {
-      // Say which of the two things actually drifted: the installed copy, or a
-      // manifest declaring something the SDK does not target (the PR #64 shape).
-      const why = [];
-      if (d.badInstalls.length > 0) {
-        why.push('installed ' + [...new Set(d.badInstalls.map((b) => b.version))].join(', '));
-      }
-      for (const b of d.badDecls) why.push(b.where + ' declares "' + b.range + '"');
-      console.log('    ' + d.name + ' — ' + d.source + ' wants ' + d.range + '; ' + why.join('; '));
-    }
+    console.log('✗ Pin integrity: ' + introduced.length + ' package(s) have drifted from their target'
+      + (BASE_REF && !baseError ? ' (new or changed against ' + BASE_REF + ')' : '') + ':');
+    printDrift(introduced);
     console.log(ASSERT_PINS
       ? '  Failing because --assert-pins was passed.'
       : '  Re-run with --assert-pins to make this a hard failure.');

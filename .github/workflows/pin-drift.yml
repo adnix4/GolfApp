@@ -1,0 +1,43 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# .github/workflows/pin-drift.yml — Daily SDK pin check on main
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# Expo moves SDK targets on its own schedule, with no commit in this repo, so
+# main can drift while nothing runs CI on it. Pull requests only WARN about
+# drift they inherit from main (ci.yml, SDK Pin Integrity, --base), so this is
+# what keeps that drift loud: a strict --assert-pins against main once a day.
+# A failed scheduled run notifies the account that last edited this schedule.
+#
+# Drift still inside the 72h cooldown is a warning here too; this fails only
+# once a fix is installable. The weekly routine (Fridays) installs it, or run
+# the fix by hand: see the check's output for the exact targets.
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Pin Drift (main)
+
+on:
+  schedule:
+    - cron: '30 15 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pin-drift:
+    name: SDK Pin Drift on main
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Assert pins strictly (no --base)
+        run: npm run check-updates -- --assert-pins
