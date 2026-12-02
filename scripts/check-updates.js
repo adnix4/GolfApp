@@ -622,7 +622,11 @@ async function main() {
       const fix = criticalFix(copy.version, ranges, versions, COOLDOWN_HOURS);
       securityCritical.push({
         name, path: copy.path, installed: copy.version, advisories,
-        fix: fix && fix.version ? { version: fix.version, age: fmtAge(fix.hours ?? 0), cooldownWaived: fix.waived, sameMajor: fix.sameMajor } : null,
+        fix: fix && fix.version ? {
+          version: fix.version, age: fmtAge(fix.hours ?? 0), cooldownWaived: fix.waived, sameMajor: fix.sameMajor,
+          // update-plan installs a waived fix with --before just past this.
+          publishedAt: times && times.get(fix.version) ? times.get(fix.version).toISOString() : null,
+        } : null,
         direct: declared.has(name),
       });
     }
@@ -645,13 +649,16 @@ async function main() {
     );
     let target = pick.version;
     // Critical advisory on the installed copy: the fix replaces the normal pick
-    // when the normal pick would leave it vulnerable, cooldown or not.
+    // when the normal pick would leave it vulnerable. Only a fix PAST the
+    // cooldown becomes `target` (the weekly routine installs targets
+    // unattended); a cooldown-waived fix stays in securityCritical and goes to
+    // the security PR, which needs the user's approval (scripts/update-plan.js).
     const crit = criticalFor(name);
     let securityFix = null;
     if (crit && crit.fix && (!target || vulnerable(target, crit.advisories.map((a) => a.range)))) {
       securityFix = crit.fix;
       const inRangeFix = stableParts(info.wanted) && compareStable(crit.fix.version, info.wanted) <= 0;
-      if (inRangeFix) target = crit.fix.version;
+      if (inRangeFix && !crit.fix.cooldownWaived) target = crit.fix.version;
     }
     const beyond = await beyondRange(info, times);
     const isHeld = !!info.wanted && info.wanted !== info.current && !target;
@@ -681,7 +688,7 @@ async function main() {
       securityFix,
       label: [
         securityFix ? '⚠ CRITICAL advisory — fix ' + securityFix.version + ' (' + securityFix.age
-          + (securityFix.cooldownWaived ? ', cooldown WAIVED' : '') + ')' : null,
+          + (securityFix.cooldownWaived ? ', cooldown WAIVED — security PR, needs approval' : '') + ')' : null,
         target ? 'install ' + target + (target === info.wanted ? '' : ' (newest past the cooldown)')
           : isHeld ? 'nothing past the cooldown yet' : 'no in-range update',
         beyond.rangeEdit && beyond.rangeEdit.version ? 'same-major ' + beyond.rangeEdit.version + ' needs a range edit (' + beyond.rangeEdit.age + ')'
@@ -732,8 +739,9 @@ async function main() {
       actionable,
       heldBack,
       // Installed copies (direct or transitive) hit by a CRITICAL advisory, each
-      // with the fix. cooldownWaived fixes are installed WITHOUT --before, in a
-      // separate step, by exact version; nothing else skips the cooldown.
+      // with the fix. A cooldownWaived fix is never a `target`: it goes to the
+      // security PR (npm run update-plan -- apply-security), which the user
+      // approves; nothing else skips the cooldown.
       securityCritical,
       auditAvailable: critical !== null,
       // Only filled when sdkDataAvailable is false: updates withheld because
@@ -865,7 +873,7 @@ async function main() {
       console.log('✗ CRITICAL advisories — the one case where the ' + COOLDOWN_HOURS + 'h cooldown is waived:');
       for (const s of securityCritical) {
         console.log('    ' + s.name + ' ' + s.installed + ' (' + s.path + ') — ' + s.advisories.map((a) => a.title + ' ' + a.url).join('; '));
-        console.log('      ' + (s.fix ? 'fix: ' + s.fix.version + ' (' + s.fix.age + (s.fix.cooldownWaived ? ', cooldown WAIVED — install it by exact version WITHOUT --before' : '') + ')'
+        console.log('      ' + (s.fix ? 'fix: ' + s.fix.version + ' (' + s.fix.age + (s.fix.cooldownWaived ? ', cooldown WAIVED — security PR: npm run update-plan -- apply-security' : '') + ')'
           : 'no fixed release yet'));
       }
     }
