@@ -38,7 +38,7 @@ golf-fundraiser-pro/              ← Turborepo monorepo root
 | Layer | Technology | Notes |
 |---|---|---|
 | Backend API | ASP.NET Core Web API (.NET 10) | C# 14, EF Core, controller-based |
-| Database | PostgreSQL 16 + PostGIS 3.4 | PostGIS required for GPS features |
+| Database | PostgreSQL 16 + PostGIS 3.6 | PostGIS required for GPS features |
 | Cache | Redis 8 | Leaderboard cache + SignalR backplane |
 | Admin Dashboard | Expo Router web | Shares UI components with mobile |
 | Public Web | Next.js 16 App Router | SSR, Vercel, JSON-LD structured data |
@@ -52,11 +52,15 @@ golf-fundraiser-pro/              ← Turborepo monorepo root
 
 ## Prerequisites
 
-- **Node.js 24.3+** and **npm 10+** (enforced by `engines` in the root `package.json`)
-- **.NET 10 SDK** — [download](https://dotnet.microsoft.com/download/dotnet/10.0)
+- **Node.js 24** — the exact version CI uses is in `.node-version` (nvm / fnm read
+  it). `engines` in the root `package.json` requires 24.3+ and npm 10+;
+  `packageManager` names the npm that version of Node ships with.
+- **.NET 10 SDK** — the exact version is in `global.json` (newer patches in the
+  same feature band also work) — [download](https://dotnet.microsoft.com/download/dotnet/10.0)
 - **Docker Desktop** — for PostgreSQL, Redis, pgAdmin
-- **EAS CLI** — `npm install -g eas-cli` (for mobile builds; the Expo CLI itself
-  ships with the `expo` dependency and is run via `npx expo`)
+- **EAS CLI** — `npm install -g eas-cli@27.11.0`, the version the build workflows
+  pin (for mobile builds; the Expo CLI itself ships with the `expo` dependency and
+  is run via `npx expo`)
 
 ---
 
@@ -99,6 +103,11 @@ docker compose ps
 #   gfp-redis      running (healthy)
 #   gfp-pgadmin    running (healthy)
 ```
+
+Image tags are pinned to exact versions. When a pull brings a new PostGIS image
+onto an existing database volume, follow the upgrade note above the `postgis`
+image in `infra/docker-compose.yml`. That note covers a "collation version
+mismatch" in the Postgres log and `SELECT postgis_extensions_upgrade();`.
 
 **pgAdmin** is available at http://localhost:5050
 - Email: `admin@local.dev`
@@ -176,11 +185,22 @@ npm run dev            # Start all JS dev servers in parallel
 npm run lint           # ESLint across all TypeScript workspaces
 npm run type-check     # tsc --noEmit across all TypeScript workspaces
 npm run test           # Run tests in all workspaces
-npm run check-updates  # Outdated deps + watchlist version-drift check (72h install cooldown)
-npm run audit:prod     # Production dependency audit gate — the same one CI runs
 npm run e2e            # Clean-build end-to-end harness (e2e:fast skips the clean build)
 npm run db:backup      # Dump the local database (db:restore loads a dump)
 npm run clean          # Delete all build artifacts + node_modules
+```
+
+Dependency and version checks (see [Keeping versions current](#keeping-versions-current)):
+
+```bash
+npm run check-updates           # npm packages + Expo SDK pins (72h install cooldown)
+npm run check-updates:nuget     # API NuGet packages (--level=minor, --apply)
+npm run check-updates:platform  # Actions, Node, .NET, Docker images, workflow CLIs
+npm run audit:prod              # Production npm audit gate — the same one CI runs
+npm run audit:nuget             # NuGet audit gate — the same one CI runs
+npm run check-lock-downgrades   # package-lock.json entries that went DOWN vs a base ref
+npm run update-plan             # Builds the weekly routine's approval PRs
+npm run test:scripts            # Tests for the scripts above
 ```
 
 ---
@@ -235,7 +255,8 @@ cd ../apps/api && dotnet ef database update
 
 | Workflow | Trigger | Action |
 |---|---|---|
-| `ci.yml` | Every PR + push to main | Lint, type-check, JS unit tests, .NET build + tests, Metro web-bundle builds, e2e harness, production dependency audit, dependency-pin check |
+| `ci.yml` | Every PR + push to main | Lint, type-check, JS unit tests, .NET build + tests, Metro web-bundle builds, e2e harness, production npm + NuGet audits, dependency-pin check (Expo SDK pins and exact platform pins) |
+| `pin-drift.yml` | Daily, on main | Strict Expo SDK pin check, because Expo can change its targets with no commit here |
 | `deploy-api.yml` | Merge to main (apps/api changed) | Docker build → ghcr.io, then Railway redeploy |
 | `deploy-admin.yml` | Merge to main (apps/admin changed) | EAS Hosting deploy |
 | `eas-build.yml` | Manual or version tag | EAS Build iOS + Android |
@@ -254,7 +275,64 @@ GitHub Secrets:
 The dependency audit gate is `npm run audit:prod`, not bare `npm audit`. Accepted
 high/critical advisories live in `.audit-allowlist.json`, each with a reason and a
 `reviewBy` date; the build fails on anything unlisted, on an expired entry, and on
-an entry that no longer matches.
+an entry that no longer matches. NuGet works the same way through
+`npm run audit:nuget` and `.audit-allowlist.nuget.json`.
+
+---
+
+## Keeping versions current
+
+**72-hour cooldown.** Every update moves to the newest stable release that has
+been public for at least 72 hours, never just the newest one. This gives a bad
+or compromised release time to be noticed and pulled. npm installs use
+`--before=<cutoff>` so transitive dependencies follow the same rule. The only
+exception is a **CRITICAL** security advisory: then the smallest fixing release
+is used, even if it is younger. A fix that is already past the cooldown is
+preferred when one exists.
+
+**Everything is pinned to an exact version,** so nothing changes underneath a
+build:
+
+| What | Pinned in | Checked by |
+|---|---|---|
+| npm packages | `package.json` ranges + `package-lock.json` | `check-updates` (Expo SDK targets come live from api.expo.dev) |
+| NuGet packages | `apps/api*/*.csproj` | `check-updates:nuget` |
+| GitHub Actions | `uses: owner/repo@vX.Y.Z` | `check-updates:platform` |
+| Node / npm | `.node-version`, `packageManager` | `check-updates:platform` |
+| .NET SDK + runtime images | `global.json`, `apps/api/Dockerfile` | `check-updates:platform` |
+| Docker images | `infra/docker-compose.yml` | `check-updates:platform` |
+| CLIs installed by workflows | `npm install -g <cli>@X.Y.Z` | `check-updates:platform` |
+
+CI fails on any reference that floats (`@v4`, `@latest`, an untagged image,
+`node-version: '24'`), because a floating reference picks up new releases with
+no cooldown.
+
+**Weekly routine (Fridays).** A scheduled Claude Code routine runs the checks
+and opens pull requests. It never merges anything; you do.
+
+1. **Weekly PR** (`deps/weekly-*`): lockfile updates within existing ranges,
+   Expo SDK pin fixes and NuGet patches, all past the cooldown.
+2. **Security PR** (`deps/security-*`, **draft**): fixes for CRITICAL
+   advisories. This is the only place the cooldown can be skipped.
+3. **Update-plan PR** (`deps/plan-*`, **draft**): exact-pin updates within the
+   same line for Actions, Node, .NET, images and CLIs; NuGet minor updates; npm
+   range edits within the same major. Each row links its release notes, and the
+   PR lists the steps for you after merging, how to roll back, and the major
+   updates available.
+
+Draft PRs are titled "needs approval". To approve one, read it, mark it
+**Ready for review**, and merge once CI and Vercel pass. To reject it, close it.
+The next week's run builds a fresh one. Merge them in the order above: each
+branch is built on the one before it, so its diff includes the earlier PR's
+changes until that one merges.
+
+**Major upgrades are never automatic.** New majors (a Node LTS line, a .NET
+release, PostgreSQL, Expo SDK, or package majors) are listed in the plan PR and
+in each checker's report. Each one is a separate project.
+
+Run the checks by hand anytime with the commands under
+[Monorepo Commands](#monorepo-commands). `--apply` on the platform and NuGet
+checkers makes only the same-line updates the routine would make.
 
 ---
 
