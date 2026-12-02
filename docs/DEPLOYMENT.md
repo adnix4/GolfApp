@@ -8,13 +8,22 @@ env-var reference — this document is the runbook that strings it together.
 
 | App | What ships | Suggested target |
 |-----|-----------|------------------|
-| `apps/api` | ASP.NET Core 8 container | Railway / Render / any container host |
+| `apps/api` | ASP.NET Core 10 container | Railway / Render / any container host |
 | `apps/web` | Next.js (`next build`) | Vercel or the same container host |
 | `apps/admin` | Static bundle (`expo export --platform web`) | Any static host / CDN / nginx |
 | `apps/mobile` | Native builds via EAS | TestFlight (iOS) + Play internal track (Android) |
-| Postgres | **postgis/postgis:16-3.4** or managed PostGIS | Managed DB (plain postgres breaks GPS features) |
-| Redis 7 | SignalR backplane + caching | Managed Redis |
+| Postgres | **postgis/postgis:16-3.6** or managed PostGIS | Managed DB (plain postgres breaks GPS features) |
+| Redis 8 | SignalR backplane + caching | Managed Redis |
 | Object storage | Uploads (logos, auction photos) | S3 / Cloudflare R2 (IFileStorage; MinIO-verified) |
+
+**Changing the PostGIS image on an existing database** (self-hosted only;
+managed providers handle this): after the new image first starts, run
+`SELECT postgis_extensions_upgrade();` in each database that has PostGIS. If
+the Postgres log reports a "collation version mismatch", the image's glibc
+changed. Text indexes may then be out of order, so run `REINDEX DATABASE <db>;`
+and then `ALTER DATABASE <db> REFRESH COLLATION VERSION;` in every database,
+including `postgres` and `template1`. A new PostgreSQL major needs a
+dump/restore. The steps are also in `infra/docker-compose.yml`.
 
 DNS assumed by config defaults: `golffundraiser.pro` (web), `app.` (admin),
 `api.` (API). All TLS.

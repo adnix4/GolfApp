@@ -14,11 +14,11 @@
     "zod": "^4.6.5"
   },
   "peerDependencies": {
-    "@microsoft/signalr": "^8.0.0",
+    "@microsoft/signalr": "^10.0.11",
     "react": ">=18"
   },
   "devDependencies": {
-    "@microsoft/signalr": "^8.0.0",
+    "@microsoft/signalr": "^10.0.11",
     "@types/react": "~19.3.0",
     "react": "*",
     "typescript": "^6.0.3"

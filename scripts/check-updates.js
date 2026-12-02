@@ -72,7 +72,10 @@
 const { execSync, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { candidatesBetween, newestMature, hoursSince, cooldownCutoff } = require('./lib/cooldown');
+const {
+  candidatesBetween, newestMature, hoursSince, cooldownCutoff, stableParts, compareStable,
+} = require('./lib/cooldown');
+const { criticalFix, vulnerable } = require('./lib/security');
 const {
   parseVersion, parseDeclared, auditPins, cooldownGrace, inheritedFrom,
 } = require('./lib/pins');
@@ -238,6 +241,13 @@ async function getSdkPins(sdkMajor) {
       range: sdk.facebookReactNativeVersion,
       source: 'SDK ' + sdkMajor + ' facebookReactNativeVersion',
     });
+  }
+  // The `expo` package itself. Expo moves it within an SDK (58.0.x -> ~58.1.0
+  // on 2026-11-26, with expo-modules-core 58.2), and until 2026-12-01 nothing
+  // here checked it: the apps' "~58.0.25" could never reach 58.1.0 and the
+  // report filed it under "major only".
+  if (sdk && sdk.expoVersion) {
+    pins.set('expo', { range: sdk.expoVersion, source: 'SDK ' + sdkMajor + ' expoVersion' });
   }
   return pins.size > 0 ? pins : null;
 }
@@ -431,6 +441,68 @@ function getPublishTimes(name) {
   return map;
 }
 
+/**
+ * CRITICAL advisories from `npm audit`, as Map<package, [{ title, url, range }]>.
+ * Only root advisories (the objects in `via`) whose own package is the one
+ * named, so a critical in a dependency is reported against that dependency.
+ * Returns null when audit could not run (offline, registry error).
+ */
+function getCriticalAdvisories() {
+  let raw = '';
+  try {
+    raw = execSync('npm audit --json', { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+  } catch (err) {
+    raw = err.stdout ? err.stdout.toString() : '';
+  }
+  let report;
+  try { report = JSON.parse(raw); } catch { return null; }
+  if (!report || !report.vulnerabilities) return null;
+  const out = new Map();
+  for (const v of Object.values(report.vulnerabilities)) {
+    for (const via of v.via || []) {
+      if (typeof via !== 'object' || via.severity !== 'critical' || !via.name || !via.range) continue;
+      if (!out.has(via.name)) out.set(via.name, []);
+      const list = out.get(via.name);
+      if (!list.some((a) => a.url === via.url)) list.push({ title: via.title, url: via.url, range: via.range });
+    }
+  }
+  return out;
+}
+
+/** Every installed copy of `name` in the lockfile: [{ path, version }]. */
+function installedCopies(lock, name) {
+  const out = [];
+  for (const [key, meta] of Object.entries(lock.packages || {})) {
+    if (key === 'node_modules/' + name || key.endsWith('/node_modules/' + name)) {
+      if (meta && meta.version) out.push({ path: key, version: meta.version });
+    }
+  }
+  return out;
+}
+
+/**
+ * Beyond what the declared range allows: the newest mature version in the
+ * SAME major (a range edit, e.g. an exact or ~pin left behind) and the newest
+ * mature NEWER major, both capped at npm's `latest` so prereleases and
+ * experimental tags never count. Before 2026-12-01 both were reported as
+ * "major only", which hid same-major pins (@typescript-eslint/* stuck at
+ * 8.70.0 next to typescript-eslint 8.74.0) from the weekly routine.
+ */
+async function beyondRange(info, times) {
+  const cur = stableParts(info.current);
+  if (!cur || !times || !stableParts(info.latest)) return { rangeEdit: null, major: null };
+  const all = [...times.keys()].filter((v) => stableParts(v) && compareStable(v, info.latest) <= 0);
+  const floor = stableParts(info.wanted) ? info.wanted : info.current;
+  const hoursOf = (v) => hoursSince(times.get(v));
+  const sameMajor = candidatesBetween(all, floor, info.latest, (v) => stableParts(v)[0] === cur[0]);
+  const newerMajor = candidatesBetween(all, floor, info.latest, (v) => stableParts(v)[0] > cur[0]);
+  const a = await newestMature(sameMajor, hoursOf, COOLDOWN_HOURS);
+  const b = await newestMature(newerMajor, hoursOf, COOLDOWN_HOURS);
+  const view = (p) => (p.version ? { version: p.version, age: fmtAge(p.hours) }
+    : p.newest ? { version: null, newest: p.newest, eligibleIn: eligibleIn(p.newest, times) } : null);
+  return { rangeEdit: view(a), major: view(b) };
+}
+
 /** Human age: "9h", "3d". */
 function fmtAge(hours) {
   return hours < 48 ? Math.floor(hours) + 'h' : Math.floor(hours / 24) + 'd';
@@ -537,6 +609,25 @@ async function main() {
   const actionable = [];
   const suppressed = [];
   const heldBack = [];
+  // The one cooldown exception: a CRITICAL advisory against an installed copy
+  // (lib/security.js). Covers transitive packages too, which npm outdated never lists.
+  const critical = scanRegistry ? getCriticalAdvisories() : null;
+  const securityCritical = [];
+  for (const [name, advisories] of critical || []) {
+    const times = getPublishTimes(name);
+    const versions = times ? [...times.entries()].map(([version, d]) => ({ version, hours: hoursSince(d) })) : [];
+    const ranges = advisories.map((a) => a.range);
+    for (const copy of installedCopies(lock, name)) {
+      if (!vulnerable(copy.version, ranges)) continue;
+      const fix = criticalFix(copy.version, ranges, versions, COOLDOWN_HOURS);
+      securityCritical.push({
+        name, path: copy.path, installed: copy.version, advisories,
+        fix: fix && fix.version ? { version: fix.version, age: fmtAge(fix.hours ?? 0), cooldownWaived: fix.waived, sameMajor: fix.sameMajor } : null,
+        direct: declared.has(name),
+      });
+    }
+  }
+  const criticalFor = (name) => securityCritical.find((s) => s.name === name && s.path === 'node_modules/' + name) || null;
 
   for (const name of Object.keys(outdated).sort()) {
     const info = Array.isArray(outdated[name]) ? outdated[name][0] : outdated[name];
@@ -552,7 +643,17 @@ async function main() {
       (v) => hoursSince(times && times.get(v)),
       COOLDOWN_HOURS,
     );
-    const target = pick.version;
+    let target = pick.version;
+    // Critical advisory on the installed copy: the fix replaces the normal pick
+    // when the normal pick would leave it vulnerable, cooldown or not.
+    const crit = criticalFor(name);
+    let securityFix = null;
+    if (crit && crit.fix && (!target || vulnerable(target, crit.advisories.map((a) => a.range)))) {
+      securityFix = crit.fix;
+      const inRangeFix = stableParts(info.wanted) && compareStable(crit.fix.version, info.wanted) <= 0;
+      if (inRangeFix) target = crit.fix.version;
+    }
+    const beyond = await beyondRange(info, times);
     const isHeld = !!info.wanted && info.wanted !== info.current && !target;
     if (isHeld) heldBack.push(name);
     const wantedT = info.wanted ? describeTarget(info.wanted, times) : null;
@@ -571,9 +672,21 @@ async function main() {
       newerHeldBack,
       dependent: info.dependent || null,
       heldBack: isHeld,
+      // Same-major version the declared range cannot reach: a manifest range edit.
+      rangeEdit: beyond.rangeEdit,
+      // Newest mature newer major (reported, never applied automatically).
+      major: beyond.major,
+      // Set when a CRITICAL advisory forces this move; cooldownWaived says
+      // whether the fix is younger than the cooldown.
+      securityFix,
       label: [
+        securityFix ? '⚠ CRITICAL advisory — fix ' + securityFix.version + ' (' + securityFix.age
+          + (securityFix.cooldownWaived ? ', cooldown WAIVED' : '') + ')' : null,
         target ? 'install ' + target + (target === info.wanted ? '' : ' (newest past the cooldown)')
-          : isHeld ? 'nothing past the cooldown yet' : 'no in-range update (major only)',
+          : isHeld ? 'nothing past the cooldown yet' : 'no in-range update',
+        beyond.rangeEdit && beyond.rangeEdit.version ? 'same-major ' + beyond.rangeEdit.version + ' needs a range edit (' + beyond.rangeEdit.age + ')'
+          : beyond.rangeEdit ? 'same-major ' + beyond.rangeEdit.newest + ' cooling down' : null,
+        beyond.major && beyond.major.version ? 'major ' + beyond.major.version + ' (' + beyond.major.age + ')' : null,
         wantedT ? 'wanted ' + wantedT.label : null,
         latestT ? 'latest ' + latestT.label : null,
       ].filter(Boolean).join(', '),
@@ -618,6 +731,11 @@ async function main() {
       })),
       actionable,
       heldBack,
+      // Installed copies (direct or transitive) hit by a CRITICAL advisory, each
+      // with the fix. cooldownWaived fixes are installed WITHOUT --before, in a
+      // separate step, by exact version; nothing else skips the cooldown.
+      securityCritical,
+      auditAvailable: critical !== null,
       // Only filled when sdkDataAvailable is false: updates withheld because
       // the SDK's targets for them could not be checked.
       sdkUnverified: suppressed.filter(sdkUnverifiable),
@@ -731,6 +849,26 @@ async function main() {
     }
     console.log('  Install with: npm update <names> --workspaces --include-workspace-root --legacy-peer-deps --before='
       + cooldownCutoff(COOLDOWN_HOURS));
+    const edits = actionable.filter((a) => a.rangeEdit && a.rangeEdit.version);
+    if (edits.length > 0) {
+      console.log('  ↑ Same-major releases the declared range cannot reach (edit the range, then install with --before): '
+        + edits.map((a) => a.name + ' ' + a.rangeEdit.version).join(', ') + '.');
+    }
+  }
+  if (scanRegistry) {
+    console.log('');
+    if (critical === null) {
+      console.log('⚠ Critical-advisory check: npm audit could not run, so no cooldown exception was considered.');
+    } else if (securityCritical.length === 0) {
+      console.log('✓ No CRITICAL advisories against installed packages (the only reason to skip the cooldown).');
+    } else {
+      console.log('✗ CRITICAL advisories — the one case where the ' + COOLDOWN_HOURS + 'h cooldown is waived:');
+      for (const s of securityCritical) {
+        console.log('    ' + s.name + ' ' + s.installed + ' (' + s.path + ') — ' + s.advisories.map((a) => a.title + ' ' + a.url).join('; '));
+        console.log('      ' + (s.fix ? 'fix: ' + s.fix.version + ' (' + s.fix.age + (s.fix.cooldownWaived ? ', cooldown WAIVED — install it by exact version WITHOUT --before' : '') + ')'
+          : 'no fixed release yet'));
+      }
+    }
   }
   if (suppressed.length > 0) {
     console.log('\n  ℹ ' + suppressed.length + ' package(s) hidden from the list above because their '

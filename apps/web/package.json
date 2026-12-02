@@ -13,7 +13,7 @@
   "dependencies": {
     "@gfp/shared-types": "*",
     "@gfp/theme": "*",
-    "@microsoft/signalr": "^8.0.0",
+    "@microsoft/signalr": "^10.0.11",
     "@stripe/react-stripe-js": "^6.7.0",
     "@stripe/stripe-js": "^9.9.0",
     "next": "^16.4.2",

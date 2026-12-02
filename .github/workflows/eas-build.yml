@@ -58,12 +58,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
-      - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
         with:
-          node-version: '24'
+          node-version-file: .node-version
           cache: 'npm'
 
       - name: Install root dependencies
@@ -71,7 +71,7 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Install EAS CLI
-        run: npm install --global eas-cli@latest
+        run: npm install --global eas-cli@27.11.0
 
       - name: Determine build profile
         id: profile

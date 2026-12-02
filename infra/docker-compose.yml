@@ -15,7 +15,7 @@
 #
 # SERVICES:
 #   postgres  — PostgreSQL 16 with PostGIS 3.4 extension (REQUIRED — not plain postgres)
-#   redis     — Redis 7 for leaderboard caching and SignalR backplane (Phase 3)
+#   redis     — Redis 8 for leaderboard caching and SignalR backplane (Phase 3)
 #   pgadmin   — pgAdmin4 web UI for inspecting the database during development
 #
 # WHAT IS NOT IN THIS FILE (intentionally):
@@ -27,7 +27,7 @@
 #
 # CRITICAL DIFFERENCE FROM THE OLD docker-compose.yml:
 #   OLD: image: postgres:16-alpine        ← WRONG — no PostGIS, GPS features break
-#   NEW: image: postgis/postgis:16-3.4    ← CORRECT per spec Foundation §8
+#   NEW: image: postgis/postgis:16-3.6    ← CORRECT per spec Foundation §8
 #
 #   OLD: DB=appdb, user=appuser           ← WRONG — doesn't match spec credentials
 #   NEW: DB=golf_fundraiser, user=gfp     ← CORRECT per spec Foundation §8
@@ -43,7 +43,7 @@ services:
   # ── POSTGRESQL + POSTGIS ────────────────────────────────────────────────────
   postgres:
     #
-    # WHY postgis/postgis:16-3.4 and NOT postgres:16-alpine:
+    # WHY postgis/postgis:16-3.6 and NOT postgres:16-alpine:
     #   The spec requires PostGIS 3.4 because the database schema uses
     #   GEOGRAPHY(Point,4326) columns in courses, course_holes, and scores tables.
     #   These are needed for:
@@ -57,7 +57,22 @@ services:
     #   That command only succeeds if the postgis shared library is present,
     #   which only the postgis/postgis image provides.
     #
-    image: postgis/postgis:16-3.4
+    # Same PostgreSQL major (16) as before, so the existing gfp-postgres volume
+    # opens as-is. After the first start on a newer image, run once per
+    # database (golf_fundraiser, golf_fundraiser_e2e, postgres, template1):
+    #   1. If the log says "collation version mismatch", the image moved to a
+    #      newer Debian/glibc (16-3.4 was glibc 2.31, 16-3.6 is 2.41), which can
+    #      reorder text and leave text indexes out of order. Rebuild them, then
+    #      record the new version:
+    #        REINDEX DATABASE <db>;
+    #        ALTER DATABASE <db> REFRESH COLLATION VERSION;
+    #   2. In each database that has PostGIS (golf_fundraiser and
+    #      golf_fundraiser_e2e), bring the extension up to the library:
+    #        SELECT postgis_extensions_upgrade();
+    #   e.g. docker exec gfp-postgres psql -U gfp -d <db> -c "<statement>"
+    # A newer PostgreSQL major (18) needs a dump/restore: see
+    # npm run check-updates:platform.
+    image: postgis/postgis:16-3.6
 
     container_name: gfp-postgres
 
@@ -145,7 +160,7 @@ services:
     #   is a code addition, not an infrastructure change.
     #   In Phase 1 the Redis connection is established but mostly idle.
     #
-    image: redis:7-alpine
+    image: redis:8.12.0-alpine
 
     container_name: gfp-redis
 
@@ -202,7 +217,7 @@ services:
     #   pgAdmin is NOT deployed to production — it is a dev-only tool.
     #   The production compose/Railway config does not include this service.
     #
-    image: dpage/pgadmin4
+    image: dpage/pgadmin4:9.19.0
 
     container_name: gfp-pgadmin
 

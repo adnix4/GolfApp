@@ -54,17 +54,17 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           # fetch-depth: 0 gives Turborepo the full git history so it can
           # accurately determine which files changed for cache invalidation.
           fetch-depth: 0
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.1.0
         with:
           # Node 20 LTS — required by Metro bundler (spec Foundation §8)
-          node-version: '24'
+          node-version-file: .node-version
           # Cache npm dependencies keyed to package-lock.json hash.
           # On cache hit, `npm ci` restores from cache instead of downloading.
           cache: 'npm'
@@ -113,13 +113,13 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Set up .NET 10 SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6.1.0
         with:
           # Pinned to .NET 10 — matches the TargetFramework in apps/api/WebAPI.csproj
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       - name: Restore NuGet packages
         # `dotnet restore` on the solution restores both the API and test projects.
@@ -153,7 +153,7 @@ jobs:
 
       - name: Upload coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: api-coverage
           path: ./coverage/**/coverage.cobertura.xml
@@ -192,12 +192,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.1.0
         with:
-          node-version: '24'
+          node-version-file: .node-version
           cache: 'npm'
 
       - name: Install dependencies
@@ -218,18 +218,18 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.1.0
         with:
-          node-version: '24'
+          node-version-file: .node-version
           cache: 'npm'
 
       - name: Set up .NET 10 SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6.1.0
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
@@ -245,7 +245,7 @@ jobs:
 
       - name: Upload service logs on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: e2e-logs
           path: /tmp/gfp-e2e/*.log
@@ -257,12 +257,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.1.0
         with:
-          node-version: '24'
+          node-version-file: .node-version
 
       - name: npm audit (production deps, high+ fails unless allowlisted)
         run: npm run audit:prod
@@ -277,9 +277,9 @@ jobs:
       # (.audit-allowlist.nuget.json). The script restores the API itself.
       - name: Set up .NET 10 SDK
         if: always()
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6.1.0
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       - name: NuGet audit (API packages, high+ fails unless allowlisted)
         if: always()
@@ -310,12 +310,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.1.0
         with:
-          node-version: '24'
+          node-version-file: .node-version
 
       - name: Assert SDK-managed and runtime-tracked pins
         env:
@@ -327,6 +327,12 @@ jobs:
           else
             npm run check-updates -- --assert-pins
           fi
+
+      - name: Assert exact platform pins (actions, Node, .NET, images, CLIs)
+        # Offline parse: fails on any reference that resolves at run time
+        # (@v4, node-version '24', dotnet 10.0.x, an untagged image, @latest),
+        # because the 72h cooldown cannot apply to those.
+        run: npm run check-updates:platform -- --assert-pinned
 
   # ── REQUIRED STATUS CHECK GATE ──────────────────────────────────────────
   # This job runs only after both above jobs succeed.
