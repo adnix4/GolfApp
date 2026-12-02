@@ -93,7 +93,16 @@ function dotnetVersion() {
   try {
     return { ok: true, version: sh('dotnet --version').trim() };
   } catch (err) {
-    return { ok: false, error: (err.stderr || err.message || 'dotnet not found').toString().split(/\r?\n/)[0].trim() };
+    const all = String(err.stderr || err.message || 'dotnet not found');
+    // dotnet exists but global.json asks for an SDK this machine lacks: that is
+    // a setup error to fix, not "dotnet unavailable", so it fails loudly.
+    if (/global\.json|Requested SDK version|compatible \.NET SDK was not found/i.test(all)) {
+      let want = '?';
+      try { want = JSON.parse(fs.readFileSync(path.join(repoRoot, 'global.json'), 'utf8')).sdk.version; } catch { /* keep ? */ }
+      return { ok: false, sdkMismatch: true,
+        error: `the .NET SDK global.json requires (${want}) is not installed — install it with dotnet-install --jsonfile global.json` };
+    }
+    return { ok: false, error: all.split(/\r?\n/)[0].trim() };
   }
 }
 
@@ -173,6 +182,9 @@ async function listedVersions(id) {
 }
 
 const vulnCache = new Map();
+// Every advisory lookup that failed. A failed lookup must not read as "no
+// CRITICAL advisories" (fail closed): the report says the check is incomplete.
+const vulnErrors = [];
 /**
  * Map<version, highest advisory severity> for one package from nuget.org's
  * registration index (0 low, 1 moderate, 2 high, 3 critical); versions with no
@@ -198,8 +210,9 @@ async function versionVulns(id) {
         if (sev >= 0 && entry.version) out.set(entry.version.toLowerCase(), sev);
       }
     }
-  } catch {
+  } catch (err) {
     out = null;
+    vulnErrors.push(`${id}: advisory data unreadable (${String(err.message || err).split('\n')[0]})`);
   }
   vulnCache.set(key, out);
   return out;
@@ -222,7 +235,8 @@ function criticalPackages(project) {
       }
     }
     return out;
-  } catch {
+  } catch (err) {
+    vulnErrors.push(`${project}: dotnet list --vulnerable failed (${String(err.stderr || err.message || err).split('\n')[0].trim()})`);
     return null;
   }
 }
@@ -331,7 +345,7 @@ async function buildReport() {
     // A normal pick that is still critically vulnerable yields to the fix.
     if (useFix && (!pick.version || isCritical(pick.version)) && between.includes(critFix.version)) {
       pick.version = critFix.version;
-      pick.hours = critFix.hours ?? COOLDOWN_HOURS;
+      pick.hours = critFix.hours; // always dated: criticalFixWith skips undated versions
     }
     candidates.push({
       id: p.id,
@@ -444,7 +458,10 @@ async function buildReport() {
 
   const byId = (a, b) => a.id.localeCompare(b.id);
   return {
-    level: LEVEL, criticalOnly: CRITICAL_ONLY, applyPatch, heldBack, minorAvailable: minorAvailable.sort(byId), majorAvailable: majorAvailable.sort(byId), notExact,
+    level: LEVEL, criticalOnly: CRITICAL_ONLY, applyPatch, heldBack,
+    // false when an advisory lookup failed: an empty securityCritical then
+    // means "not known", never "none".
+    vulnCheckAvailable: vulnErrors.length === 0, vulnErrors: [...vulnErrors], minorAvailable: minorAvailable.sort(byId), majorAvailable: majorAvailable.sort(byId), notExact,
     securityCritical: securityCritical.sort(byId),
   };
 }
@@ -528,10 +545,12 @@ function applyEdits(applyPatch) {
 async function main() {
   const dn = dotnetVersion();
   if (!dn.ok) {
-    const out = { dotnetAvailable: false, dotnetError: dn.error, cooldownHours: COOLDOWN_HOURS,
+    const out = { dotnetAvailable: false, dotnetError: dn.error, sdkMismatch: !!dn.sdkMismatch, cooldownHours: COOLDOWN_HOURS,
+      vulnCheckAvailable: false, vulnErrors: [dn.error],
       level: LEVEL, criticalOnly: CRITICAL_ONLY, applyPatch: [], heldBack: [], minorAvailable: [], majorAvailable: [], notExact: [], securityCritical: [], applied: [] };
     if (JSON_OUT) console.log(JSON.stringify(out, null, 2));
-    else console.log(`\nNuGet not checked: dotnet is unavailable (${dn.error}).\n`);
+    else console.log(`\nNuGet not checked: ${dn.sdkMismatch ? '' : 'dotnet is unavailable — '}${dn.error}.\n`);
+    if (dn.sdkMismatch) process.exitCode = 2;
     return;
   }
 
@@ -561,6 +580,9 @@ async function main() {
       const fix = s.fix ? `fix ${s.fix.version} (${s.fix.age}${s.fix.cooldownWaived ? (CRITICAL_ONLY ? ', cooldown WAIVED' : ', inside the cooldown: security PR (--critical-only), needs approval') : ''})` : 'no fixed release yet';
       console.log(`  • ${s.id} ${s.installed}${s.transitive ? ` (transitive, ${s.project}: pin the fix as a direct PackageReference)` : ''} — ${fix}`);
     }
+  } else if (!report.vulnCheckAvailable) {
+    console.log('\n⚠ Critical-advisory check INCOMPLETE, so no cooldown exception was considered:');
+    for (const e of report.vulnErrors) console.log(`  • ${e}`);
   } else {
     console.log('✓ No CRITICAL advisories against the packages in use.');
   }

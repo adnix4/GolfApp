@@ -14,7 +14,7 @@
  * Pure: callers pass advisory ranges and dated versions.
  * Covered by scripts/__tests__/security.test.js.
  */
-const { stableParts, compareStable } = require('./cooldown');
+const { stableParts, majorLine, compareStable } = require('./cooldown');
 
 /**
  * Does `version` fall inside an npm advisory range such as "<1.2.3",
@@ -74,16 +74,21 @@ function criticalFix(current, ranges, versions, cooldownHours, ceiling = null) {
  */
 function criticalFixWith(current, isVulnerable, versions, cooldownHours, ceiling = null) {
   if (!stableParts(current) || !isVulnerable(current)) return null;
-  const major = stableParts(current)[0];
+  const line = majorLine(current);
   const fixes = versions
     .filter((v) => stableParts(v.version)
+      // An undated version (unlisted on NuGet, or its date could not be read)
+      // is never a fix: the waiver skips the cooldown, not the dating, and an
+      // unlisted release is one its maintainer withdrew.
+      && v.hours != null
       && compareStable(v.version, current) > 0
       && (!ceiling || !stableParts(ceiling) || compareStable(v.version, ceiling) <= 0)
       && !isVulnerable(v.version))
     .sort((a, b) => compareStable(a.version, b.version));
   if (!fixes.length) return { version: null, hours: null, waived: false, sameMajor: false };
   const mature = (v) => v.hours != null && v.hours >= cooldownHours;
-  const inMajor = fixes.filter((v) => stableParts(v.version)[0] === major);
+  // Same line = same major, or same 0.minor for 0.x (lib/cooldown majorLine).
+  const inMajor = fixes.filter((v) => majorLine(v.version) === line);
   const pool = inMajor.length ? inMajor : fixes;
   // A mature fix needs no exception: take the newest mature one in the pool.
   const matureFixes = pool.filter(mature);

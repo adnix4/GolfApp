@@ -66,6 +66,13 @@ function planRangeEdit(name, version, manifests, overrides = {}) {
       if (from == null) continue;
       const ok = satisfies(version, from);
       if (ok === true) { satisfied += 1; continue; }
+      // Never LOWER a declaration: a range whose floor is above the target is
+      // already past it (a newer copy, or another workspace ahead).
+      const floor = RANGE.exec(String(from).trim());
+      if (floor && compareStable(version, floor[2]) < 0) {
+        manual.push({ name, version, why: `${file} ${section} declares "${from}", above ${version}; not lowered` });
+        continue;
+      }
       const to = ok === false ? rangeFor(from, version) : null;
       if (!to) { manual.push({ name, version, why: `${file} ${section} declares "${from}", which this tool does not rewrite` }); continue; }
       edits.push({ file, section, name, from, to });
@@ -167,13 +174,18 @@ function summarize({ npm, nuget, platform } = {}) {
 
   for (const s of (npm && npm.securityCritical) || []) {
     const adv = (s.advisories || []).map((x) => ({ title: x.title, url: x.url }));
-    if (s.fix && s.fix.publishedAt) {
+    if (s.fix && s.fix.version && s.fix.sameMajor === false) {
+      // The only fix is in a newer major: a breaking upgrade is a person's
+      // call, never something a security PR bundles in.
+      manual.push({ ecosystem: 'npm', name: s.name, installed: s.installed, advisories: adv,
+        why: `fixed only in a newer major (${s.fix.version}): upgrade by hand` });
+    } else if (s.fix && s.fix.publishedAt) {
       security.push({ ecosystem: 'npm', name: s.name, path: s.path, installed: s.installed, fix: s.fix.version, age: s.fix.age,
         cooldownWaived: !!s.fix.cooldownWaived, direct: !!s.direct, advisories: adv,
         publishedAt: s.fix.publishedAt, ranges: (s.advisories || []).map((x) => x.range) });
     } else {
       manual.push({ ecosystem: 'npm', name: s.name, installed: s.installed, advisories: adv,
-        why: s.fix ? 'fix publish date unknown' : 'no fixed release yet' });
+        why: s.fix ? 'fix publish date unknown' : 'no dated fixed release yet (undated or unlisted fixes are never used)' });
     }
   }
   for (const s of (nuget && nuget.securityCritical) || []) {
@@ -182,11 +194,17 @@ function summarize({ npm, nuget, platform } = {}) {
         cooldownWaived: !!s.fix.cooldownWaived, direct: true, advisories: [] });
     } else {
       manual.push({ ecosystem: 'nuget', name: s.id, installed: s.installed, advisories: [],
-        why: !s.fix ? 'no fixed release yet' : `transitive in ${s.project}: needs a direct PackageReference to ${s.fix.version}` });
+        why: !s.fix ? 'no dated fixed release yet (undated or unlisted fixes are never used)' : `transitive in ${s.project}: needs a direct PackageReference to ${s.fix.version}` });
     }
   }
 
-  return { plan, security, manual, majors, held, planNeeded: plan.length > 0, securityNeeded: security.length > 0 };
+  // A check that did not run must never read as "no CRITICAL advisories".
+  const notChecked = [];
+  if (npm && npm.auditAvailable === false) notChecked.push('npm: `npm audit` could not run, so npm CRITICAL advisories were not checked');
+  if (nuget && nuget.dotnetAvailable === false) notChecked.push(`NuGet: not checked (${nuget.dotnetError || 'dotnet unavailable'})`);
+  else if (nuget && nuget.vulnCheckAvailable === false) for (const e of nuget.vulnErrors || []) notChecked.push(`NuGet: ${e}`);
+
+  return { plan, security, manual, majors, held, notChecked, planNeeded: plan.length > 0, securityNeeded: security.length > 0 };
 }
 
 const cell = (s) => String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
@@ -225,6 +243,7 @@ function planBody(summary, { date, stackedOn, validation, cutoff, hours = 72 } =
   }
   L.push('');
   L.push(...validationSection(validation));
+  L.push(...notCheckedSection(summary));
   if (summary.held.length) {
     L.push('## Still cooling down (not in this plan)', '');
     for (const h of summary.held) L.push(`- ${cell(h.what)}${h.security ? ' [security release]' : ''} — eligible in ~${h.eligibleIn ?? '?'}h`);
@@ -239,13 +258,23 @@ function planBody(summary, { date, stackedOn, validation, cutoff, hours = 72 } =
   return L.join('\n');
 }
 
+function notCheckedSection(summary) {
+  if (!summary.notChecked || !summary.notChecked.length) return [];
+  return ['## ⚠ Not checked this week', '', ...summary.notChecked.map((n) => `- ${cell(n)}`), '',
+    'A CRITICAL advisory in these could be open without this PR knowing.', ''];
+}
+
 /** Markdown body of the security PR. */
-function securityBody(summary, { date, stackedOn, validation, applied } = {}) {
+function securityBody(summary, { date, stackedOn, validation, applied, lockfileOnly } = {}) {
   const L = [];
   L.push(`# Security fixes ${date || ''} — needs your approval`.trim(), '');
   L.push('Installed packages have a **CRITICAL** advisory. This is the one case where the 72-hour cooldown may be waived: each row takes the smallest release that fixes the advisory (same major when possible), and a fix that is already past the cooldown is preferred. A waived fix is younger than 72 hours, so read its release notes before approving.', '');
   L.push('- **Approve:** mark the PR *Ready for review*, then merge once CI and Vercel pass.');
   L.push('- **Reject:** close it; the advisory stays open and next week\'s run proposes the fix again.', '');
+  if (lockfileOnly && lockfileOnly.length) {
+    L.push(`> **Nothing has run the waived release yet** (${lockfileOnly.map(cell).join(', ')}): it was written to the lockfile with \`--package-lock-only --ignore-scripts\`, never installed, and CI holds this draft (Approval gate) until you mark it ready. Marking it ready is what lets CI install and run it.`, '');
+  }
+  L.push(...notCheckedSection(summary));
   L.push(...stackSection(stackedOn));
   L.push('## Fixes', '', '| Ecosystem | Package | Installed | Fix | Fix age | Cooldown | Advisory | Result |', '|---|---|---|---|---|---|---|---|');
   const res = new Map((applied || []).map((a) => [a.ecosystem + ':' + a.name, a]));

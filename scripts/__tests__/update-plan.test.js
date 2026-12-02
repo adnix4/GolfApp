@@ -112,3 +112,32 @@ test('releaseNotesUrl per kind', () => {
   assert.equal(releaseNotesUrl('image', 'redis', '8.12.1-alpine'), 'https://hub.docker.com/_/redis/tags');
   assert.equal(releaseNotesUrl('dotnet', '.NET', '10.0.16'), 'https://github.com/dotnet/core/blob/main/release-notes/10.0/10.0.16/10.0.16.md');
 });
+
+test('planRangeEdit never lowers a declaration whose floor is above the target', () => {
+  const manifests = [
+    { file: 'package.json', json: { dependencies: { x: '^7.1.0' } } },
+    { file: 'apps/a/package.json', json: { dependencies: { x: '~1.7.0' } } },
+    { file: 'apps/b/package.json', json: { dependencies: { x: '~1.2.0' } } },
+  ];
+  const p = planRangeEdit('x', '1.6.3', manifests, {});
+  assert.deepEqual(p.edits.map((e) => [e.file, e.to]), [['apps/b/package.json', '~1.6.3']]);
+  assert.equal(p.manual.length, 2);
+  assert.match(p.manual[0].why, /not lowered/);
+});
+
+test('security: a fix only in a newer major goes to a person; checks that did not run are surfaced', () => {
+  const npm = {
+    auditAvailable: false, actionable: [],
+    securityCritical: [{ name: 'lib', path: 'node_modules/lib', installed: '1.4.0', direct: true, advisories: [{ title: 't', url: 'u', range: '<2.0.1' }],
+      fix: { version: '2.0.1', age: '10h', cooldownWaived: true, sameMajor: false, publishedAt: '2026-12-01T00:00:00.000Z' } }],
+  };
+  const nuget = { dotnetAvailable: true, vulnCheckAvailable: false, vulnErrors: ['AWSSDK.S3: advisory data unreadable (HTTP 503)'], applyPatch: [], securityCritical: [] };
+  const s = summarize({ npm, nuget });
+  assert.equal(s.securityNeeded, false);
+  assert.match(s.manual[0].why, /newer major \(2\.0\.1\)/);
+  assert.equal(s.notChecked.length, 2);
+  const body = securityBody(s, { lockfileOnly: ['cross-spawn'] });
+  assert.match(body, /Not checked this week/);
+  assert.match(body, /AWSSDK\.S3/);
+  assert.match(body, /Nothing has run the waived release yet/);
+});

@@ -356,6 +356,16 @@ async function checkDotnet() {
 
 // ── container images (Docker Hub) ────────────────────────────────────────────
 
+/**
+ * Compose images whose publisher has no patch-level tags, so the most exact
+ * tag there is still moves (it is re-pushed on each patch). --assert-pinned
+ * accepts these by name; the report warns when the tag was re-pushed within
+ * the cooldown. Everything else in compose needs a full x.y.z tag or a digest.
+ */
+const NO_PATCH_TAGS = {
+  'postgis/postgis': 'publishes <postgres major>-<postgis major.minor> tags only',
+};
+
 /** Leading numbers that define a "line". PostGIS tags start with the PostgreSQL major. */
 const lineDepthFor = () => 1;
 
@@ -376,9 +386,13 @@ async function checkImages() {
       const entries = await dockerHubTags(img.repo, shape);
       const picks = pickTargets(numsOf(img.tag), entries, COOLDOWN_HOURS, lineDepthFor(img));
       const pg = /postgis|postgres/.test(img.repo);
+      // The tag in use was re-pushed recently: a pull now gets an image younger than the cooldown.
+      const self = entries.find((e) => e.label === img.tag);
+      const repushed = self && self.hours != null && self.hours < COOLDOWN_HOURS
+        ? `${img.tag} was re-pushed ${Math.floor(self.hours)}h ago: wait ~${Math.ceil(COOLDOWN_HOURS - self.hours)}h before docker compose pull` : null;
       addItem({
         kind: 'image', name: img.name, where: [img.file], current: img.tag, picks,
-        note: pg && picks.beyond ? 'a newer PostgreSQL major cannot open the existing data volume: dump and restore, and move the production database with it' : null,
+        note: [pg && picks.beyond ? 'a newer PostgreSQL major cannot open the existing data volume: dump and restore, and move the production database with it' : null, repushed].filter(Boolean).join('; ') || null,
         apply: (to) => editAll([img.file], `${img.name}:${img.tag}`, `${img.name}:${to}`),
       });
     });
@@ -473,7 +487,24 @@ async function main() {
       for (const m of read(file).matchAll(/npm\s+(?:install|i)\s+(?:--global|-g)\s+((?:@[\w.-]+\/)?[\w.-]+)(?:@([^\s]+))?/g)) if (!/^\d+\.\d+\.\d+$/.test(m[2] || '')) floating.push({ name: m[1], ref: m[2] || '(none)', where: [file], why: 'not an exact version' });
     }
     for (const f of DOCKERFILES.filter(exists)) for (const i of parseImageRefs(read(f), 'dockerfile')) if (!i.digest && !/^\d+\.\d+\.\d+$/.test(i.tag || '')) floating.push({ name: i.name, ref: i.tag || '(untagged)', where: [f], why: 'production image tag is not an exact version' });
-    for (const f of COMPOSE_FILES.filter(exists)) for (const i of parseImageRefs(read(f), 'compose')) if (!i.digest && (!i.tag || i.tag === 'latest')) floating.push({ name: i.name, ref: i.tag || '(untagged)', where: [f], why: 'untagged / latest' });
+    for (const f of COMPOSE_FILES.filter(exists)) {
+      for (const i of parseImageRefs(read(f), 'compose')) {
+        if (i.digest) continue;
+        if (!i.tag || i.tag === 'latest') floating.push({ name: i.name, ref: i.tag || '(untagged)', where: [f], why: 'untagged / latest' });
+        else if (!/\d+\.\d+\.\d+/.test(i.tag) && !NO_PATCH_TAGS[i.repo]) {
+          floating.push({ name: i.name, ref: i.tag, where: [f], why: 'not a full x.y.z tag: the publisher moves partial tags (add the repo to NO_PATCH_TAGS only if it has no patch tags)' });
+        }
+      }
+    }
+    // rollForward latestFeature/Minor/Major makes setup-dotnet (global-json-file)
+    // install the newest SDK of the channel at run time, with no cooldown.
+    if (exists('global.json')) {
+      let rf = null;
+      try { rf = JSON.parse(read('global.json')).sdk?.rollForward ?? null; } catch { rf = 'unreadable'; }
+      if (rf && !['disable', 'patch', 'latestPatch'].includes(rf)) {
+        floating.push({ name: 'global.json rollForward', ref: rf, where: ['global.json'], why: 'lets setup-dotnet install the newest SDK of the channel at run time; use latestPatch' });
+      }
+    }
     if (JSON_OUT) console.log(JSON.stringify({ ok: floating.length === 0, floating }, null, 2));
     else if (floating.length === 0) console.log('✓ Platform pins: every action, runtime, image and workflow CLI is pinned to an exact version.');
     else {

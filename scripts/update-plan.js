@@ -16,10 +16,11 @@
  *       -> edits package.json ranges for the plan's npm rows, then
  *          npm install --before=<cooldownCutoff>; prints { edits, manual }
  *   npm run update-plan -- apply-security --npm=cu.json [--nuget=nu.json]
- *       -> installs each npm CRITICAL fix (--before just after the fix was
- *          published, so nothing newer comes with it) and, given --nuget, runs
- *          check-updates:nuget --level=minor --critical-only --apply;
- *          prints { applied: [{ ecosystem, name, result }] }
+ *       -> applies each npm CRITICAL fix (--before just after the fix was
+ *          published, so nothing newer comes with it; a fix younger than the
+ *          cooldown goes into the lockfile only, never installed or run) and,
+ *          given --nuget, runs check-updates:nuget --level=minor --critical-only --apply;
+ *          prints { applied: [{ ecosystem, name, result }], lockfileOnly, waivedApplied }
  *   npm run update-plan -- body --kind=plan|security --npm=… --nuget=… --platform=…
  *          [--validation=file] [--applied=file] [--stacked-on="#123 (weekly)"] [--date=YYYY-MM-DD]
  *       -> the PR description (markdown)
@@ -35,6 +36,7 @@ const {
   parseJsonOutput, planRangeEdit, applyEditsToText, summarize, planBody, securityBody,
 } = require('./lib/update-plan');
 const { vulnerable } = require('./lib/security');
+const { compareStable } = require('./lib/cooldown');
 
 const repoRoot = path.resolve(__dirname, '..');
 const [cmd, ...rest] = process.argv.slice(2);
@@ -89,6 +91,14 @@ function writeEdits(list, edits) {
   return changed;
 }
 
+/** Text of every manifest + package-lock.json, to put back if a command fails. */
+function snapshot(list) {
+  const lock = path.join(repoRoot, 'package-lock.json');
+  const files = new Map(list.map((m) => [path.join(repoRoot, m.file), m.text]));
+  files.set(lock, fs.readFileSync(lock, 'utf8'));
+  return () => { for (const [f, text] of files) fs.writeFileSync(f, text); };
+}
+
 function applyRangeEdits() {
   const npm = readJson(opt.npm);
   if (!npm) throw new Error('--npm=<check-updates --json capture> is required');
@@ -102,8 +112,14 @@ function applyRangeEdits() {
     manual.push(...p.manual);
   }
   if (opt['dry-run']) return { edits, manual, changed: [], dryRun: true };
+  const restore = snapshot(list);
   const changed = writeEdits(list, edits);
-  if (changed.length) run(['install', '--legacy-peer-deps', `--before=${npm.cooldownCutoff}`]);
+  try {
+    if (changed.length) run(['install', '--legacy-peer-deps', `--before=${npm.cooldownCutoff}`]);
+  } catch (err) {
+    restore(); // never leave package.json and the lockfile out of sync
+    throw new Error('npm install failed, manifests restored: ' + String(err.message || err).split('\n')[0], { cause: err });
+  }
   return { edits, manual, changed };
 }
 
@@ -120,34 +136,49 @@ function applySecurity() {
   const nuget = readJson(opt.nuget);
   const s = summarize({ npm, nuget });
   const applied = [];
-  const seen = new Set();
-  for (const row of s.security.filter((x) => x.ecosystem === 'npm')) {
-    if (seen.has(row.name)) continue; // one install covers every copy
-    seen.add(row.name);
-    // Resolve as the registry stood one minute after the fix was published:
-    // the fix itself is reachable, nothing published later comes along.
-    const before = new Date(Date.parse(row.publishedAt) + 60_000).toISOString();
+  const lockfileOnly = [];
+  // One pass per package name, covering all its vulnerable copies. Names with
+  // a fix past the cooldown go first: they install normally. A cooldown-WAIVED
+  // fix is written to the lockfile only (--package-lock-only --ignore-scripts):
+  // nothing on this machine installs or runs it, and CI holds the draft until
+  // the user approves. So no later command on this branch may install either.
+  const byName = new Map();
+  for (const row of s.security.filter((x) => x.ecosystem === 'npm')) byName.set(row.name, [...(byName.get(row.name) || []), row]);
+  const groups = [...byName.values()].sort((a, b) => Number(a.some((r) => r.cooldownWaived)) - Number(b.some((r) => r.cooldownWaived)));
+  for (const rows of groups) {
+    const name = rows[0].name;
+    const waived = rows.some((r) => r.cooldownWaived);
+    // Resolve as the registry stood one minute after the newest of these fixes
+    // was published: every fix is reachable, nothing published later comes along.
+    const before = new Date(Math.max(...rows.map((r) => Date.parse(r.publishedAt))) + 60_000).toISOString();
+    const flags = ['--legacy-peer-deps', `--before=${before}`, ...(waived ? ['--package-lock-only', '--ignore-scripts'] : [])];
+    const { list, overrides } = manifests();
+    const restore = snapshot(list);
     try {
-      const { list, overrides } = manifests();
-      const p = row.direct ? planRangeEdit(row.name, row.fix, list, overrides) : { edits: [], manual: [] };
-      if (p.manual.length && !p.edits.length) {
-        applied.push({ ecosystem: 'npm', name: row.name, result: 'not applied: ' + p.manual.map((m) => m.why).join('; ') });
-        continue;
+      const direct = rows.filter((r) => r.direct);
+      const nested = rows.filter((r) => !r.direct);
+      const notes = [];
+      let edited = false;
+      if (direct.length) {
+        // The highest fix any declared copy needs; planRangeEdit never lowers a range.
+        const target = direct.map((r) => r.fix).sort(compareStable).pop();
+        const p = planRangeEdit(name, target, list, overrides);
+        notes.push(...p.manual.map((m) => m.why));
+        if (p.edits.length) { writeEdits(list, p.edits); edited = true; }
       }
-      if (p.edits.length) {
-        writeEdits(list, p.edits);
-        run(['install', '--legacy-peer-deps', `--before=${before}`]);
-      } else {
-        run(['update', row.name, '--workspaces', '--include-workspace-root', '--legacy-peer-deps', `--before=${before}`]);
-      }
-      const ranges = s.security.filter((x) => x.ecosystem === 'npm' && x.name === row.name).flatMap((x) => x.ranges || []);
-      const now = installed(row.name);
+      if (edited) run(['install', ...flags]);
+      if (nested.length || (direct.length && !edited)) run(['update', name, '--workspaces', '--include-workspace-root', ...flags]);
+      if (waived) lockfileOnly.push(name);
+      const ranges = rows.flatMap((x) => x.ranges || []);
+      const now = installed(name);
       const bad = now.filter((v) => vulnerable(v, ranges));
-      applied.push({ ecosystem: 'npm', name: row.name,
-        result: bad.length ? `still vulnerable at ${[...new Set(bad)].join(', ')} — a parent's range blocks the fix; needs a person`
-          : `fixed: now ${[...new Set(now)].join(', ')} (--before=${before})` });
+      applied.push({ ecosystem: 'npm', name,
+        result: (bad.length ? `still vulnerable at ${[...new Set(bad)].join(', ')} — a range blocks the fix; needs a person`
+          : `fixed: now ${[...new Set(now)].join(', ')} (--before=${before}${waived ? ', lockfile only, not installed' : ''})`)
+          + (notes.length ? ' — ' + notes.join('; ') : '') });
     } catch (err) {
-      applied.push({ ecosystem: 'npm', name: row.name, result: 'command failed: ' + String(err.message || err).split('\n')[0] });
+      restore(); // never leave package.json and the lockfile out of sync
+      applied.push({ ecosystem: 'npm', name, result: 'command failed, files restored: ' + String(err.message || err).split('\n')[0] });
     }
   }
   if (nuget && s.security.some((x) => x.ecosystem === 'nuget')) {
@@ -158,6 +189,7 @@ function applySecurity() {
       for (const row of s.security.filter((x) => x.ecosystem === 'nuget')) {
         const u = (r.applyPatch || []).find((x) => x.id.toLowerCase() === row.name.toLowerCase());
         applied.push({ ecosystem: 'nuget', name: row.name, result: u ? `fixed: ${u.from} → ${u.to}${u.cooldownWaived ? ' (cooldown waived)' : ''}` : 'not applied: see the NuGet report (family or Skia rule held it)' });
+        if (u && u.cooldownWaived) lockfileOnly.push(row.name);
       }
       for (const u of (r.applyPatch || []).filter((x) => !s.security.some((y) => y.name.toLowerCase() === x.id.toLowerCase()))) {
         applied.push({ ecosystem: 'nuget', name: u.id, result: `moved with its family: ${u.from} → ${u.to}` });
@@ -168,7 +200,10 @@ function applySecurity() {
       }
     }
   }
-  return { applied };
+  // waivedApplied: the branch now holds a release younger than the cooldown.
+  // The routine must not build, test or install on it, nor stack the plan
+  // branch on it; CI holds the draft until the user approves.
+  return { applied, lockfileOnly, waivedApplied: lockfileOnly.length > 0 };
 }
 
 function body() {
@@ -179,8 +214,8 @@ function body() {
   const npm = readJson(opt.npm);
   const hours = Math.min(...[npm, readJson(opt.nuget), readJson(opt.platform)].map((j) => j && j.cooldownHours).filter(Boolean), 72);
   if (opt.kind === 'security') {
-    const applied = opt.applied ? readJson(opt.applied).applied : [];
-    return securityBody(summary, { date, stackedOn, validation, applied });
+    const a = opt.applied ? readJson(opt.applied) : {};
+    return securityBody(summary, { date, stackedOn, validation, applied: a.applied || [], lockfileOnly: a.lockfileOnly || [] });
   }
   if (opt.kind === 'plan') return planBody(summary, { date, stackedOn, validation, cutoff: npm && npm.cooldownCutoff, hours });
   throw new Error('--kind=plan or --kind=security is required');

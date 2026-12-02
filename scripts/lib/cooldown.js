@@ -27,6 +27,19 @@ function stableParts(v) {
   return s.split('.').map(Number);
 }
 
+/**
+ * The compatibility line of a version, read the way npm's caret reads it: the
+ * major, or for 0.x the minor (0.35 -> 0.36 is a breaking move), or for 0.0.x
+ * the patch. "Same major" everywhere in these scripts means the same line.
+ */
+function majorLine(v) {
+  const p = stableParts(v);
+  if (!p) return null;
+  if (p[0] > 0) return String(p[0]);
+  if ((p[1] ?? 0) > 0) return `0.${p[1]}`;
+  return `0.0.${p[2] ?? 0}`;
+}
+
 /** Compare two stable versions; missing trailing parts count as 0. */
 function compareStable(a, b) {
   const pa = stableParts(a);
@@ -166,6 +179,6 @@ function lockDowngrades(oldLock, newLock) {
 }
 
 module.exports = {
-  stableParts, compareStable, compareAny, candidatesBetween, newestMature,
+  stableParts, majorLine, compareStable, compareAny, candidatesBetween, newestMature,
   hoursSince, cooldownCutoff, familyTarget, lockDowngrades,
 };

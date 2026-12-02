@@ -52,3 +52,19 @@ test('criticalFixWith: per-version flags (NuGet) and ceiling', () => {
   assert.deepEqual(criticalFixWith('10.0.14', (x) => bad.has(x), [v('10.0.16', 4)], COOL, '10.0.15'),
     { version: null, hours: null, waived: false, sameMajor: false });
 });
+
+test('an undated version (unlisted / unreadable) is never a fix, even under the waiver', () => {
+  const f = criticalFix('4.2.0', ['<4.2.1'], [v('4.2.1', null), v('4.2.2', 20)], COOL);
+  assert.deepEqual(f, { version: '4.2.2', hours: 20, waived: true, sameMajor: true });
+  assert.deepEqual(criticalFix('4.2.0', ['<4.2.1'], [v('4.2.1', null)], COOL),
+    { version: null, hours: null, waived: false, sameMajor: false });
+});
+
+test('0.x: the minor is the major line', () => {
+  const f = criticalFix('0.35.0', ['<0.36.0'], [v('0.36.0', 900)], COOL);
+  assert.equal(f.sameMajor, false);
+  const { majorLine } = require('../lib/cooldown');
+  assert.equal(majorLine('0.35.6'), '0.35');
+  assert.equal(majorLine('8.74.0'), '8');
+  assert.equal(majorLine('0.0.3'), '0.0.3');
+});

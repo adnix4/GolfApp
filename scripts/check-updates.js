@@ -73,7 +73,7 @@ const { execSync, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const {
-  candidatesBetween, newestMature, hoursSince, cooldownCutoff, stableParts, compareStable,
+  candidatesBetween, newestMature, hoursSince, cooldownCutoff, stableParts, compareStable, majorLine,
 } = require('./lib/cooldown');
 const { criticalFix, vulnerable } = require('./lib/security');
 const {
@@ -469,6 +469,12 @@ function getCriticalAdvisories() {
   return out;
 }
 
+/** True for node_modules/<name> and apps|packages/<ws>/node_modules/<name>. */
+function isDeclaredCopy(lockPath, name) {
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('^(?:(?:apps|packages)/[^/]+/)?node_modules/' + esc + '$').test(lockPath);
+}
+
 /** Every installed copy of `name` in the lockfile: [{ path, version }]. */
 function installedCopies(lock, name) {
   const out = [];
@@ -494,8 +500,11 @@ async function beyondRange(info, times) {
   const all = [...times.keys()].filter((v) => stableParts(v) && compareStable(v, info.latest) <= 0);
   const floor = stableParts(info.wanted) ? info.wanted : info.current;
   const hoursOf = (v) => hoursSince(times.get(v));
-  const sameMajor = candidatesBetween(all, floor, info.latest, (v) => stableParts(v)[0] === cur[0]);
-  const newerMajor = candidatesBetween(all, floor, info.latest, (v) => stableParts(v)[0] > cur[0]);
+  // "Major" is the caret line: for 0.x the minor is the major (0.35 -> 0.36
+  // breaks), so a 0.x minor is reported as a major, never as a range edit.
+  const line = majorLine(info.current);
+  const sameMajor = candidatesBetween(all, floor, info.latest, (v) => majorLine(v) === line);
+  const newerMajor = candidatesBetween(all, floor, info.latest, (v) => majorLine(v) !== line);
   const a = await newestMature(sameMajor, hoursOf, COOLDOWN_HOURS);
   const b = await newestMature(newerMajor, hoursOf, COOLDOWN_HOURS);
   const view = (p) => (p.version ? { version: p.version, age: fmtAge(p.hours) }
@@ -627,7 +636,10 @@ async function main() {
           // update-plan installs a waived fix with --before just past this.
           publishedAt: times && times.get(fix.version) ? times.get(fix.version).toISOString() : null,
         } : null,
-        direct: declared.has(name),
+        // Direct only for the copy a manifest declaration resolves: the root
+        // copy or a workspace-local one. A nested copy under another package
+        // is transitive even when the same name is also declared somewhere.
+        direct: declared.has(name) && isDeclaredCopy(copy.path, name),
       });
     }
   }

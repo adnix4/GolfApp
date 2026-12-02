@@ -36,6 +36,9 @@ name: CI
 on:
   pull_request:
     branches: [main]
+    # ready_for_review: a draft held by the approval gate gets a full run the
+    # moment the user marks it ready.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -47,9 +50,31 @@ concurrency:
 
 jobs:
 
+  # ── APPROVAL GATE ─────────────────────────────────────────────────────────
+  # The weekly routine's draft security PR (deps/security-*) may hold a release
+  # younger than the 72h cooldown (the CRITICAL-advisory exception). Until the
+  # user approves it by marking it ready, no job installs or runs that release
+  # with this repo's secrets (TURBO_TOKEN writes the shared remote cache; the
+  # Six Labors key). Marking it ready fires ready_for_review: a full run.
+  approval-gate:
+    name: Approval gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hold draft security PRs until approved
+        env:
+          DRAFT: ${{ github.event.pull_request.draft }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$DRAFT" = "true" ] && [[ "$HEAD_REF" == deps/security-* ]]; then
+            echo "::error::Draft security PR: CI is held until you mark it Ready for review (it may contain a release younger than the 72h cooldown)."
+            exit 1
+          fi
+          echo "Not a held draft: CI runs."
+
   # ── TYPESCRIPT WORKSPACES ─────────────────────────────────────────────────
   typescript-checks:
     name: Lint, Type-Check & Test (TypeScript)
+    needs: approval-gate
     runs-on: ubuntu-latest
 
     steps:
@@ -109,6 +134,7 @@ jobs:
   # ── .NET API ──────────────────────────────────────────────────────────────
   dotnet-build:
     name: Build & Verify (ASP.NET Core)
+    needs: approval-gate
     runs-on: ubuntu-latest
 
     steps:
@@ -184,6 +210,7 @@ jobs:
     # until #97 (problemList T5). Runs `npm run build` directly, not through
     # turbo, so a cache hit can never replay an old green bundle.
     name: Web Bundle (${{ matrix.app }})
+    needs: approval-gate
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -213,6 +240,7 @@ jobs:
     # none of that (problemList T7). Lint/type-check/tests run in their own
     # jobs, so the harness skips its gates here (--skip-gates).
     name: End-to-End (harness)
+    needs: approval-gate
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -253,6 +281,7 @@ jobs:
 
   dependency-audit:
     name: Dependency Audit (prod, high+)
+    needs: approval-gate
     runs-on: ubuntu-latest
 
     steps:
@@ -306,6 +335,7 @@ jobs:
   # push to main it runs strictly, and pin-drift.yml re-checks main daily.
   dependency-pins:
     name: SDK Pin Integrity
+    needs: approval-gate
     runs-on: ubuntu-latest
 
     steps:
@@ -341,7 +371,7 @@ jobs:
   all-checks-passed:
     name: All CI Checks Passed
     runs-on: ubuntu-latest
-    needs: [typescript-checks, dotnet-build, web-bundles, e2e, dependency-audit, dependency-pins]
+    needs: [approval-gate, typescript-checks, dotnet-build, web-bundles, e2e, dependency-audit, dependency-pins]
     if: always()
 
     steps:
@@ -349,6 +379,10 @@ jobs:
         # If any upstream job failed or was cancelled, fail this job too.
         # This provides a single required status check for branch protection.
         run: |
+          if [[ "${{ needs.approval-gate.result }}" != "success" ]]; then
+            echo "Held by the approval gate: mark the draft Ready for review to run CI"
+            exit 1
+          fi
           if [[ "${{ needs.dependency-pins.result }}" != "success" ]]; then
             echo "SDK pin integrity check failed"
             exit 1
