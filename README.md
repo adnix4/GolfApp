@@ -319,7 +319,12 @@ and opens pull requests. It never merges anything; you do.
    advisories, in the same major only. This is the only place the cooldown
    can be skipped. A fix younger than 72 hours is written into the lockfile
    without being installed or run anywhere. CI's **Approval gate** holds the
-   draft, so CI only installs it once you mark the PR ready.
+   draft, so CI only installs it once you mark the PR ready. Vercel skips
+   `deps/security-*` builds (`scripts/vercel-ignore.js`) until a commit says
+   `[vercel-build]`. To approve, mark the PR ready, then run
+   `git commit --allow-empty -m "Approve security fixes [vercel-build]"` and
+   push it to the branch, or ask Claude. Merge once CI and Vercel pass on that
+   commit.
 3. **Update-plan PR** (`deps/plan-*`, **draft**): exact-pin updates within the
    same line for Actions, Node, .NET, images and CLIs; NuGet minor updates; npm
    range edits within the same major. Each row links its release notes, and the
