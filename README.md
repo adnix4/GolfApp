@@ -303,9 +303,12 @@ build:
 | Docker images | `infra/docker-compose.yml` | `check-updates:platform` |
 | CLIs installed by workflows | `npm install -g <cli>@X.Y.Z` | `check-updates:platform` |
 
-CI fails on any reference that floats (`@v4`, `@latest`, an untagged image,
-`node-version: '24'`), because a floating reference picks up new releases with
-no cooldown.
+CI fails on any reference that floats (`@v4`, `@latest`, an untagged image, a
+partial tag like `redis:8-alpine`, `node-version: '24'`, a `global.json`
+`rollForward` above `latestPatch`), because a floating reference picks up new
+releases with no cooldown. PostGIS is the one exception: it publishes no
+patch-level tags, so `16-3.6` is as exact as it gets. The platform report warns
+when that tag was re-pushed within the cooldown.
 
 **Weekly routine (Fridays).** A scheduled Claude Code routine runs the checks
 and opens pull requests. It never merges anything; you do.
@@ -313,7 +316,10 @@ and opens pull requests. It never merges anything; you do.
 1. **Weekly PR** (`deps/weekly-*`): lockfile updates within existing ranges,
    Expo SDK pin fixes and NuGet patches, all past the cooldown.
 2. **Security PR** (`deps/security-*`, **draft**): fixes for CRITICAL
-   advisories. This is the only place the cooldown can be skipped.
+   advisories, in the same major only. This is the only place the cooldown
+   can be skipped. A fix younger than 72 hours is written into the lockfile
+   without being installed or run anywhere. CI's **Approval gate** holds the
+   draft, so CI only installs it once you mark the PR ready.
 3. **Update-plan PR** (`deps/plan-*`, **draft**): exact-pin updates within the
    same line for Actions, Node, .NET, images and CLIs; NuGet minor updates; npm
    range edits within the same major. Each row links its release notes, and the
