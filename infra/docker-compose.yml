@@ -58,8 +58,18 @@ services:
     #   which only the postgis/postgis image provides.
     #
     # Same PostgreSQL major (16) as before, so the existing gfp-postgres volume
-    # opens as-is. After the first start on a newer PostGIS, bring the extension
-    # in the database up to the library: SELECT postgis_extensions_upgrade();
+    # opens as-is. After the first start on a newer image, run once per
+    # database (golf_fundraiser, golf_fundraiser_e2e, postgres, template1):
+    #   1. If the log says "collation version mismatch", the image moved to a
+    #      newer Debian/glibc (16-3.4 was glibc 2.31, 16-3.6 is 2.41), which can
+    #      reorder text and leave text indexes out of order. Rebuild them, then
+    #      record the new version:
+    #        REINDEX DATABASE <db>;
+    #        ALTER DATABASE <db> REFRESH COLLATION VERSION;
+    #   2. In each database that has PostGIS (golf_fundraiser and
+    #      golf_fundraiser_e2e), bring the extension up to the library:
+    #        SELECT postgis_extensions_upgrade();
+    #   e.g. docker exec gfp-postgres psql -U gfp -d <db> -c "<statement>"
     # A newer PostgreSQL major (18) needs a dump/restore: see
     # npm run check-updates:platform.
     image: postgis/postgis:16-3.6
