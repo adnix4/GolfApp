@@ -39,7 +39,7 @@ golf-fundraiser-pro/              ← Turborepo monorepo root
 |---|---|---|
 | Backend API | ASP.NET Core Web API (.NET 10) | C# 14, EF Core, controller-based |
 | Database | PostgreSQL 16 + PostGIS 3.4 | PostGIS required for GPS features |
-| Cache | Redis 7 | Leaderboard cache + SignalR backplane |
+| Cache | Redis 8 | Leaderboard cache + SignalR backplane |
 | Admin Dashboard | Expo Router web | Shares UI components with mobile |
 | Public Web | Next.js 16 App Router | SSR, Vercel, JSON-LD structured data |
 | Mobile App | React Native + Expo SDK 58 | New Architecture, EAS Build |

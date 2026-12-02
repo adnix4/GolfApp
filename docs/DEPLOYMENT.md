@@ -12,8 +12,8 @@ env-var reference — this document is the runbook that strings it together.
 | `apps/web` | Next.js (`next build`) | Vercel or the same container host |
 | `apps/admin` | Static bundle (`expo export --platform web`) | Any static host / CDN / nginx |
 | `apps/mobile` | Native builds via EAS | TestFlight (iOS) + Play internal track (Android) |
-| Postgres | **postgis/postgis:16-3.4** or managed PostGIS | Managed DB (plain postgres breaks GPS features) |
-| Redis 7 | SignalR backplane + caching | Managed Redis |
+| Postgres | **postgis/postgis:16-3.6** or managed PostGIS | Managed DB (plain postgres breaks GPS features) |
+| Redis 8 | SignalR backplane + caching | Managed Redis |
 | Object storage | Uploads (logos, auction photos) | S3 / Cloudflare R2 (IFileStorage; MinIO-verified) |
 
 DNS assumed by config defaults: `golffundraiser.pro` (web), `app.` (admin),

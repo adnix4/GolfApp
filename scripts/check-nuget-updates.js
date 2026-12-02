@@ -44,7 +44,8 @@
 const { execSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { candidatesBetween, newestMature, familyTarget } = require('./lib/cooldown');
+const { candidatesBetween, newestMature, familyTarget, stableParts, compareStable } = require('./lib/cooldown');
+const { criticalFixWith } = require('./lib/security');
 
 const repoRoot = path.resolve(__dirname, '..');
 const PROJECTS = ['apps/api/WebAPI.csproj', 'apps/api-tests/WebAPI.Tests.csproj'];
@@ -54,6 +55,11 @@ const NETWORK_TIMEOUT_MS = Number(process.env.GFP_NET_TIMEOUT_MS) || 10000;
 const args = new Set(process.argv.slice(2));
 const JSON_OUT = args.has('--json');
 const APPLY = args.has('--apply');
+// --level=minor also moves minors (newest mature version in the same major),
+// through the same family / Skia rules. Default stays patch-only for the
+// unattended weekly routine; minors are applied by a person who reads the
+// release notes (ImageSharp 3.1 -> 3.2 started demanding a license key).
+const LEVEL = args.has('--level=minor') ? 'minor' : 'patch';
 
 const FAMILIES = [
   { name: 'Microsoft servicing (AspNetCore / EntityFrameworkCore / Extensions)',
@@ -155,6 +161,73 @@ async function listedVersions(id) {
   }
 }
 
+const vulnCache = new Map();
+/**
+ * Map<version, highest advisory severity> for one package from nuget.org's
+ * registration index (0 low, 1 moderate, 2 high, 3 critical); versions with no
+ * advisory are absent. null when the index cannot be read.
+ */
+async function versionVulns(id) {
+  const key = id.toLowerCase();
+  if (vulnCache.has(key)) return vulnCache.get(key);
+  let out = null;
+  try {
+    const get = async (url) => {
+      const res = await fetch(url, { signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    };
+    const index = await get(`https://api.nuget.org/v3/registration5-gz-semver2/${key}/index.json`);
+    out = new Map();
+    for (const page of index.items || []) {
+      const leaves = page.items || (await get(page['@id'])).items || [];
+      for (const leaf of leaves) {
+        const entry = leaf.catalogEntry || {};
+        const sev = Math.max(-1, ...(entry.vulnerabilities || []).map((v) => Number(v.severity)));
+        if (sev >= 0 && entry.version) out.set(entry.version.toLowerCase(), sev);
+      }
+    }
+  } catch {
+    out = null;
+  }
+  vulnCache.set(key, out);
+  return out;
+}
+
+/** Every package (top-level and transitive) dotnet flags as CRITICAL. */
+function criticalPackages(project) {
+  try {
+    const raw = sh(`dotnet list ${project} package --vulnerable --include-transitive --format json`);
+    const report = JSON.parse(raw.slice(raw.indexOf('{')));
+    const out = [];
+    for (const proj of report.projects || []) {
+      for (const fw of proj.frameworks || []) {
+        for (const [list, transitive] of [[fw.topLevelPackages, false], [fw.transitivePackages, true]]) {
+          for (const p of list || []) {
+            const crit = (p.vulnerabilities || []).filter((v) => /critical/i.test(v.severity));
+            if (crit.length) out.push({ id: p.id, version: p.resolvedVersion, transitive, advisories: crit.map((v) => v.advisoryurl) });
+          }
+        }
+      }
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Newest version past the cooldown among `versions` that satisfy `keep`,
+ * above `current`. { version, age } or { version:null, newest, eligibleIn }.
+ */
+async function newestMatureWhere(id, current, versions, keep) {
+  const list = candidatesBetween(versions ?? [], current, null, keep);
+  const pick = await newestMature(list, (v) => publishedHoursAgo(id, v), COOLDOWN_HOURS);
+  if (pick.version) return { version: pick.version, age: fmtAge(pick.hours) };
+  if (pick.newest) return { version: null, newest: pick.newest, eligibleIn: pick.newestHours == null ? null : Math.max(0, Math.ceil(COOLDOWN_HOURS - pick.newestHours)) };
+  return null;
+}
+
 function fmtAge(hours) {
   if (hours == null) return 'publish date unknown';
   return hours < 48 ? `${Math.floor(hours)}h old` : `${Math.floor(hours / 24)}d old`;
@@ -193,31 +266,65 @@ async function buildReport() {
   const majorAvailable = [];
   const notExact = [];
 
+  const securityCritical = [];
   for (const p of pkgs.values()) {
     const cur = parseVer(p.current);
+    const versions = await listedVersions(p.id);
+    // Minor and major moves are reported with the newest version that has
+    // cleared the cooldown, not npm-style "latest": a fresh release is never
+    // presented as the thing to move to.
     if (p.minor) {
       const m = parseVer(p.minor);
-      if (m && cur && (m.major !== cur.major || m.minor !== cur.minor)) minorAvailable.push({ id: p.id, current: p.current, version: p.minor });
+      if (m && cur && (m.major !== cur.major || m.minor !== cur.minor)) {
+        const mature = await newestMatureWhere(p.id, p.current, versions, (v) => {
+          const x = parseVer(v); return !!x && x.major === cur.major && x.minor > cur.minor;
+        });
+        minorAvailable.push({ id: p.id, current: p.current, version: p.minor, mature });
+      }
     }
     if (p.latest) {
       const l = parseVer(p.latest);
-      if (l && cur && l.major > cur.major) majorAvailable.push({ id: p.id, current: p.current, version: p.latest });
+      if (l && cur && l.major > cur.major) {
+        const mature = await newestMatureWhere(p.id, p.current, versions, (v) => { const x = parseVer(v); return !!x && x.major > cur.major; });
+        majorAvailable.push({ id: p.id, current: p.current, version: p.latest, mature });
+      }
     }
-    if (!p.patch) continue;
-    if (!isExact(p.requested)) { notExact.push({ id: p.id, requested: p.requested, version: p.patch }); continue; }
-    // The newest patch on this major.minor that has cleared the cooldown — not
-    // just the highest patch, which held everything back whenever it was fresh.
+    // The one cooldown exception: a CRITICAL advisory on the version in use.
+    const vulns = await versionVulns(p.id);
+    const isCritical = (v) => (vulns?.get(String(v).toLowerCase()) ?? -1) >= 3;
+    let critFix = null;
+    if (vulns && isCritical(p.current)) {
+      const above = (versions ?? []).filter((v) => stableParts(v) && stableParts(p.current) && compareStable(v, p.current) > 0);
+      const dated = [];
+      for (const v of above) dated.push({ version: v, hours: await publishedHoursAgo(p.id, v) });
+      critFix = criticalFixWith(p.current, isCritical, dated, COOLDOWN_HOURS);
+      securityCritical.push({ id: p.id, installed: p.current, transitive: false, fix: critFix?.version ? { version: critFix.version, age: fmtAge(critFix.hours), cooldownWaived: critFix.waived } : null });
+    }
+
+    const ceiling = LEVEL === 'minor' ? (p.minor || p.patch) : p.patch;
+    if (!ceiling) continue;
+    if (!isExact(p.requested)) { notExact.push({ id: p.id, requested: p.requested, version: ceiling }); continue; }
+    // The newest version on this line that has cleared the cooldown — not just
+    // the highest, which held everything back whenever it was fresh. The line
+    // is major.minor for patch level, the major for --level=minor.
     const line = parseVer(p.current);
-    const sameLine = (v) => { const x = parseVer(v); return !!x && !!line && x.major === line.major && x.minor === line.minor; };
-    const versions = await listedVersions(p.id);
-    const between = candidatesBetween(versions ?? [p.patch], p.current, p.patch, sameLine);
+    const sameLine = (v) => {
+      const x = parseVer(v);
+      return !!x && !!line && x.major === line.major && (LEVEL === 'minor' || x.minor === line.minor);
+    };
+    const between = candidatesBetween(versions ?? [ceiling], p.current, ceiling, sameLine);
     const hoursOf = (v) => publishedHoursAgo(p.id, v);
     const pick = await newestMature(between, hoursOf, COOLDOWN_HOURS);
+    // A normal pick that is still critically vulnerable yields to the fix.
+    if (critFix?.version && (!pick.version || isCritical(pick.version)) && between.includes(critFix.version)) {
+      pick.version = critFix.version;
+      pick.hours = critFix.hours ?? COOLDOWN_HOURS;
+    }
     candidates.push({
       id: p.id,
       from: p.current,
-      to: pick.version ?? p.patch,
-      latestPatch: p.patch,
+      to: pick.version ?? ceiling,
+      latestPatch: ceiling,
       latestPatchHours: pick.newestHours,
       projects: [...p.projects].sort(),
       hours: pick.version ? pick.hours : pick.newestHours,
@@ -225,7 +332,26 @@ async function buildReport() {
       candidates: between,
       hoursOf,
       family: familyOf(p.id)?.name || null,
+      critical: !!critFix?.version && pick.version === critFix.version,
     });
+  }
+
+  // Transitive packages with a CRITICAL advisory: no PackageReference to edit,
+  // so they are reported (fix = pin the patched version directly).
+  for (const project of PROJECTS) {
+    for (const t of criticalPackages(project) || []) {
+      if (!t.transitive || securityCritical.some((s) => s.id.toLowerCase() === t.id.toLowerCase() && s.installed === t.version)) continue;
+      const versions = await listedVersions(t.id);
+      const vulns = await versionVulns(t.id);
+      const isCritical = (v) => (vulns?.get(String(v).toLowerCase()) ?? -1) >= 3;
+      const dated = [];
+      for (const v of (versions ?? []).filter((x) => stableParts(x) && stableParts(t.version) && compareStable(x, t.version) > 0)) {
+        dated.push({ version: v, hours: await publishedHoursAgo(t.id, v) });
+      }
+      const fix = vulns ? criticalFixWith(t.version, isCritical, dated, COOLDOWN_HOURS) : null;
+      securityCritical.push({ id: t.id, installed: t.version, transitive: true, project, advisories: t.advisories,
+        fix: fix?.version ? { version: fix.version, age: fmtAge(fix.hours), cooldownWaived: fix.waived } : null });
+    }
   }
 
   // Family rule: the train moves to ONE version every member can take, the
@@ -234,15 +360,26 @@ async function buildReport() {
   const families = new Map();
   for (const c of candidates) if (c.family) families.set(c.family, [...(families.get(c.family) ?? []), c]);
   for (const [name, members] of families) {
-    const target = await familyTarget(members.map((c) => ({
-      id: c.id, current: c.from, candidates: c.candidates, matureVersion: c.mature ? c.to : null, hoursOf: c.hoursOf,
-    })), COOLDOWN_HOURS);
+    // A critical fix in one member moves the whole train to that fix (the
+    // highest one, if several), cooldown waived — but only if every member
+    // can take it; otherwise the family is held and the report says why.
+    const critTargets = members.filter((c) => c.critical).map((c) => c.to).sort(compareStable);
+    let target;
+    if (critTargets.length) {
+      const want = critTargets[critTargets.length - 1];
+      target = members.every((c) => c.from === want || c.candidates.includes(want)) ? want : null;
+    } else {
+      target = await familyTarget(members.map((c) => ({
+        id: c.id, current: c.from, candidates: c.candidates, matureVersion: c.mature ? c.to : null, hoursOf: c.hoursOf,
+      })), COOLDOWN_HOURS);
+    }
     for (const c of members) {
       if (!target) {
         if (c.mature) c.blocked = `family "${name}" has no version past the cooldown for every member`;
         continue;
       }
       if (c.to !== target) { c.to = target; c.hours = await c.hoursOf(target); }
+      if (critTargets.length) c.mature = true; // waived for the critical fix
       if (c.from === target) c.noop = true;
     }
   }
@@ -280,7 +417,10 @@ async function buildReport() {
   }
 
   const byId = (a, b) => a.id.localeCompare(b.id);
-  return { applyPatch, heldBack, minorAvailable: minorAvailable.sort(byId), majorAvailable: majorAvailable.sort(byId), notExact };
+  return {
+    level: LEVEL, applyPatch, heldBack, minorAvailable: minorAvailable.sort(byId), majorAvailable: majorAvailable.sort(byId), notExact,
+    securityCritical: securityCritical.sort(byId),
+  };
 }
 
 /** SkiaSharp version a given Svg.Skia release depends on, from its nuspec; null if unknown. */
@@ -363,7 +503,7 @@ async function main() {
   const dn = dotnetVersion();
   if (!dn.ok) {
     const out = { dotnetAvailable: false, dotnetError: dn.error, cooldownHours: COOLDOWN_HOURS,
-      applyPatch: [], heldBack: [], minorAvailable: [], majorAvailable: [], notExact: [], applied: [] };
+      level: LEVEL, applyPatch: [], heldBack: [], minorAvailable: [], majorAvailable: [], notExact: [], securityCritical: [], applied: [] };
     if (JSON_OUT) console.log(JSON.stringify(out, null, 2));
     else console.log(`\nNuGet not checked: dotnet is unavailable (${dn.error}).\n`);
     return;
@@ -379,14 +519,24 @@ async function main() {
   }
 
   console.log(`\n=== NuGet update check (dotnet ${dn.version}, ${COOLDOWN_HOURS}h cooldown) ===\n`);
+  const what = LEVEL === 'minor' ? 'Patch/minor' : 'Patch';
   if (report.applyPatch.length) {
-    console.log(`Patch updates ready${APPLY ? ' — APPLIED' : ''}:`);
+    console.log(`${what} updates ready${APPLY ? ' — APPLIED' : ''}:`);
     for (const u of report.applyPatch) {
       const newer = u.newerHeldBack ? `; ${u.newerHeldBack.version} is newer but still cooling down` : '';
       console.log(`  • ${u.id} ${u.from} → ${u.to} (${u.age}${newer})`);
     }
   } else {
-    console.log('✓ No patch updates ready to apply.');
+    console.log(`✓ No ${what.toLowerCase()} updates ready to apply.`);
+  }
+  if (report.securityCritical.length) {
+    console.log('\n✗ CRITICAL advisories — the one case where the cooldown is waived:');
+    for (const s of report.securityCritical) {
+      const fix = s.fix ? `fix ${s.fix.version} (${s.fix.age}${s.fix.cooldownWaived ? ', cooldown WAIVED' : ''})` : 'no fixed release yet';
+      console.log(`  • ${s.id} ${s.installed}${s.transitive ? ` (transitive, ${s.project}: pin the fix as a direct PackageReference)` : ''} — ${fix}`);
+    }
+  } else {
+    console.log('✓ No CRITICAL advisories against the packages in use.');
   }
   if (report.heldBack.length) {
     console.log('\n⏳ Held back:');
@@ -394,13 +544,15 @@ async function main() {
       console.log(`  • ${h.id} → ${h.version} (${h.age}; ${h.reason}${h.eligibleIn != null ? `; eligible in ~${h.eligibleIn}h` : ''})`);
     }
   }
-  if (report.minorAvailable.length) {
-    console.log('\nMinor updates (reported, never applied):');
-    for (const u of report.minorAvailable) console.log(`  • ${u.id} ${u.current} → ${u.version}`);
+  const matureNote = (m) => (!m ? '' : m.version ? ` — newest past the cooldown: ${m.version} (${m.age})`
+    : ` — nothing past the cooldown yet (${m.newest} eligible in ~${m.eligibleIn ?? '?'}h)`);
+  if (report.minorAvailable.length && LEVEL !== 'minor') {
+    console.log('\nMinor updates (reported; apply with --level=minor --apply after reading the release notes):');
+    for (const u of report.minorAvailable) console.log(`  • ${u.id} ${u.current} → ${u.version}${matureNote(u.mature)}`);
   }
   if (report.majorAvailable.length) {
     console.log('\nMajor updates (reported, never applied):');
-    for (const u of report.majorAvailable) console.log(`  • ${u.id} ${u.current} → ${u.version}`);
+    for (const u of report.majorAvailable) console.log(`  • ${u.id} ${u.current} → ${u.version}${matureNote(u.mature)}`);
   }
   if (report.notExact.length) {
     console.log('\nNot an exact version, left alone:');
