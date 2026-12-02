@@ -17,6 +17,7 @@
     "audit:nuget": "node scripts/audit-nuget.js",
     "check-updates:nuget": "node scripts/check-nuget-updates.js",
     "check-updates:platform": "node scripts/check-platform-versions.js",
+    "update-plan": "node scripts/update-plan.js",
     "check-lock-downgrades": "node scripts/check-lock-downgrades.js",
     "test:scripts": "node --test \"scripts/__tests__/*.test.js\"",
     "e2e": "node scripts/e2e-clean.js",

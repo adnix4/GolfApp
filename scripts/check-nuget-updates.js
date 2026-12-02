@@ -25,11 +25,18 @@
  *     errors. A patch update only ever moves a version up.
  *   • Only exact versions are touched. A floating or ranged PackageReference
  *     is reported and left alone.
+ *   • A CRITICAL advisory on the version in use is the only cooldown waiver,
+ *     and only with --critical-only (the approval-gated security PR built by
+ *     scripts/update-plan.js). Without it, a fix still inside the cooldown is
+ *     never applied: the unattended weekly routine runs plain --apply.
  *
  * USAGE
  *   npm run check-updates:nuget                 # human-readable report
  *   npm run check-updates:nuget -- --json       # for the weekly routine
  *   npm run check-updates:nuget -- --apply      # rewrite csproj Version attrs
+ *   npm run check-updates:nuget -- --level=minor --critical-only --apply
+ *                                               # security PR: CRITICAL fixes only,
+ *                                               # cooldown waived when needed
  *
  * --apply edits only the Version="…" attribute of each PackageReference in
  * `applyPatch`, string-exact, leaving line endings and comments untouched.
@@ -60,6 +67,10 @@ const APPLY = args.has('--apply');
 // unattended weekly routine; minors are applied by a person who reads the
 // release notes (ImageSharp 3.1 -> 3.2 started demanding a license key).
 const LEVEL = args.has('--level=minor') ? 'minor' : 'patch';
+// --critical-only: applyPatch holds only moves that fix a CRITICAL advisory
+// (and the family members that must move with them), cooldown waived when the
+// fix is younger. Used for the security PR, which the user approves.
+const CRITICAL_ONLY = args.has('--critical-only');
 
 const FAMILIES = [
   { name: 'Microsoft servicing (AspNetCore / EntityFrameworkCore / Extensions)',
@@ -300,6 +311,8 @@ async function buildReport() {
       critFix = criticalFixWith(p.current, isCritical, dated, COOLDOWN_HOURS);
       securityCritical.push({ id: p.id, installed: p.current, transitive: false, fix: critFix?.version ? { version: critFix.version, age: fmtAge(critFix.hours), cooldownWaived: critFix.waived } : null });
     }
+    // A fix still inside the cooldown is only used with --critical-only.
+    const useFix = !!critFix?.version && (!critFix.waived || CRITICAL_ONLY);
 
     const ceiling = LEVEL === 'minor' ? (p.minor || p.patch) : p.patch;
     if (!ceiling) continue;
@@ -316,7 +329,7 @@ async function buildReport() {
     const hoursOf = (v) => publishedHoursAgo(p.id, v);
     const pick = await newestMature(between, hoursOf, COOLDOWN_HOURS);
     // A normal pick that is still critically vulnerable yields to the fix.
-    if (critFix?.version && (!pick.version || isCritical(pick.version)) && between.includes(critFix.version)) {
+    if (useFix && (!pick.version || isCritical(pick.version)) && between.includes(critFix.version)) {
       pick.version = critFix.version;
       pick.hours = critFix.hours ?? COOLDOWN_HOURS;
     }
@@ -332,7 +345,7 @@ async function buildReport() {
       candidates: between,
       hoursOf,
       family: familyOf(p.id)?.name || null,
-      critical: !!critFix?.version && pick.version === critFix.version,
+      critical: useFix && pick.version === critFix.version,
     });
   }
 
@@ -361,14 +374,22 @@ async function buildReport() {
   for (const c of candidates) if (c.family) families.set(c.family, [...(families.get(c.family) ?? []), c]);
   for (const [name, members] of families) {
     // A critical fix in one member moves the whole train to that fix (the
-    // highest one, if several), cooldown waived — but only if every member
-    // can take it; otherwise the family is held and the report says why.
+    // highest one, if several) — but only if every member can take it. The
+    // siblings' copies of that version must be past the cooldown too, unless
+    // this is the --critical-only security run; otherwise the family falls
+    // back to its normal target (or, with --critical-only, is held).
     const critTargets = members.filter((c) => c.critical).map((c) => c.to).sort(compareStable);
-    let target;
+    let target = null;
+    let forCritical = false;
     if (critTargets.length) {
       const want = critTargets[critTargets.length - 1];
-      target = members.every((c) => c.from === want || c.candidates.includes(want)) ? want : null;
-    } else {
+      if (members.every((c) => c.from === want || c.candidates.includes(want))) {
+        const hours = [];
+        for (const c of members) hours.push(c.from === want ? Infinity : await c.hoursOf(want));
+        if (CRITICAL_ONLY || hours.every((h) => h != null && h >= COOLDOWN_HOURS)) { target = want; forCritical = true; }
+      }
+    }
+    if (!forCritical && !(CRITICAL_ONLY && critTargets.length)) {
       target = await familyTarget(members.map((c) => ({
         id: c.id, current: c.from, candidates: c.candidates, matureVersion: c.mature ? c.to : null, hoursOf: c.hoursOf,
       })), COOLDOWN_HOURS);
@@ -379,7 +400,7 @@ async function buildReport() {
         continue;
       }
       if (c.to !== target) { c.to = target; c.hours = await c.hoursOf(target); }
-      if (critTargets.length) c.mature = true; // waived for the critical fix
+      if (forCritical) { c.mature = true; c.forCritical = true; } // the fix decides, not the cooldown
       if (c.from === target) c.noop = true;
     }
   }
@@ -390,12 +411,17 @@ async function buildReport() {
   const eta = (hours) => (hours == null ? null : Math.max(0, Math.ceil(COOLDOWN_HOURS - hours)));
   for (const c of candidates.sort((a, b) => a.id.localeCompare(b.id))) {
     if (c.noop) continue;
+    // The security run applies only critical fixes; everything else is the
+    // weekly / plan PRs' business, so it is neither applied nor "held" here.
+    if (CRITICAL_ONLY && !(c.critical || c.forCritical)) continue;
     if (c.mature && !c.blocked) {
       // Moving to an older patch while a newer one cools down: say so.
       const newerHeldBack = c.to !== c.latestPatch
         ? { version: c.latestPatch, age: fmtAge(c.latestPatchHours), eligibleIn: eta(c.latestPatchHours) }
         : null;
-      applyPatch.push({ id: c.id, from: c.from, to: c.to, projects: c.projects, age: fmtAge(c.hours), newerHeldBack });
+      const critical = !!(c.critical || c.forCritical);
+      applyPatch.push({ id: c.id, from: c.from, to: c.to, projects: c.projects, age: fmtAge(c.hours), newerHeldBack,
+        critical, cooldownWaived: critical && (c.hours == null || c.hours < COOLDOWN_HOURS) });
     } else {
       const hours = c.blocked ? c.hours : c.latestPatchHours;
       heldBack.push({
@@ -418,7 +444,7 @@ async function buildReport() {
 
   const byId = (a, b) => a.id.localeCompare(b.id);
   return {
-    level: LEVEL, applyPatch, heldBack, minorAvailable: minorAvailable.sort(byId), majorAvailable: majorAvailable.sort(byId), notExact,
+    level: LEVEL, criticalOnly: CRITICAL_ONLY, applyPatch, heldBack, minorAvailable: minorAvailable.sort(byId), majorAvailable: majorAvailable.sort(byId), notExact,
     securityCritical: securityCritical.sort(byId),
   };
 }
@@ -503,7 +529,7 @@ async function main() {
   const dn = dotnetVersion();
   if (!dn.ok) {
     const out = { dotnetAvailable: false, dotnetError: dn.error, cooldownHours: COOLDOWN_HOURS,
-      level: LEVEL, applyPatch: [], heldBack: [], minorAvailable: [], majorAvailable: [], notExact: [], securityCritical: [], applied: [] };
+      level: LEVEL, criticalOnly: CRITICAL_ONLY, applyPatch: [], heldBack: [], minorAvailable: [], majorAvailable: [], notExact: [], securityCritical: [], applied: [] };
     if (JSON_OUT) console.log(JSON.stringify(out, null, 2));
     else console.log(`\nNuGet not checked: dotnet is unavailable (${dn.error}).\n`);
     return;
@@ -532,7 +558,7 @@ async function main() {
   if (report.securityCritical.length) {
     console.log('\n✗ CRITICAL advisories — the one case where the cooldown is waived:');
     for (const s of report.securityCritical) {
-      const fix = s.fix ? `fix ${s.fix.version} (${s.fix.age}${s.fix.cooldownWaived ? ', cooldown WAIVED' : ''})` : 'no fixed release yet';
+      const fix = s.fix ? `fix ${s.fix.version} (${s.fix.age}${s.fix.cooldownWaived ? (CRITICAL_ONLY ? ', cooldown WAIVED' : ', inside the cooldown: security PR (--critical-only), needs approval') : ''})` : 'no fixed release yet';
       console.log(`  • ${s.id} ${s.installed}${s.transitive ? ` (transitive, ${s.project}: pin the fix as a direct PackageReference)` : ''} — ${fix}`);
     }
   } else {
