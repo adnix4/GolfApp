@@ -269,7 +269,7 @@ function securityBody(summary, { date, stackedOn, validation, applied, lockfileO
   const L = [];
   L.push(`# Security fixes ${date || ''} — needs your approval`.trim(), '');
   L.push('Installed packages have a **CRITICAL** advisory. This is the one case where the 72-hour cooldown may be waived: each row takes the smallest release that fixes the advisory (same major when possible), and a fix that is already past the cooldown is preferred. A waived fix is younger than 72 hours, so read its release notes before approving.', '');
-  L.push('- **Approve:** mark the PR *Ready for review*, then push an empty commit with `[vercel-build]` in its message (`git commit --allow-empty -m "Approve security fixes [vercel-build]"`, or ask Claude): Vercel skips this branch until it sees that marker. Merge once CI and Vercel pass on that commit.');
+  L.push('- **Approve:** mark the PR *Ready for review*, then push an empty commit with `[vercel-build]` in its message (`git commit --allow-empty -m "Approve security fixes [vercel-build]"`, or ask Claude): Vercel skips this branch until it sees that marker. Merge once CI and Vercel pass on that commit. Before it, a green Vercel check means nothing: a skipped build also reports success ("Canceled by Ignored Build Step").');
   L.push('- **Reject:** close it; the advisory stays open and next week\'s run proposes the fix again.', '');
   if (lockfileOnly && lockfileOnly.length) {
     L.push(`> **Nothing has run the waived release yet** (${lockfileOnly.map(cell).join(', ')}): it was written to the lockfile with \`--package-lock-only --ignore-scripts\`, never installed, and CI holds this draft (Approval gate) until you mark it ready. Marking it ready is what lets CI install and run it.`, '');

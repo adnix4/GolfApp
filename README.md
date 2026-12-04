@@ -324,7 +324,9 @@ and opens pull requests. It never merges anything; you do.
    `[vercel-build]`. To approve, mark the PR ready, then run
    `git commit --allow-empty -m "Approve security fixes [vercel-build]"` and
    push it to the branch, or ask Claude. Merge once CI and Vercel pass on that
-   commit.
+   commit. A skipped build also shows as a passing Vercel check ("Canceled by
+   Ignored Build Step"), so a green check before the marker commit does not
+   mean anything was built.
 3. **Update-plan PR** (`deps/plan-*`, **draft**): exact-pin updates within the
    same line for Actions, Node, .NET, images and CLIs; NuGet minor updates; npm
    range edits within the same major. Each row links its release notes, and the
