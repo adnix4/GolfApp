@@ -15,6 +15,12 @@
  *   git commit --allow-empty -m "Approve security fixes [vercel-build]" && git push
  * That commit builds, so the required Vercel check passes on the PR's latest
  * commit. The routine never writes that marker.
+ *
+ * WHERE IT RUNS: the Vercel project's Root Directory is apps/web, and Vercel
+ * runs ignoreCommand from there. So vercel.json finds this file through
+ * `git rev-parse --show-toplevel` rather than a relative path. If the file is
+ * still missing, the command itself skips deps/security-* (a crash here
+ * would exit 1, which Vercel treats as "build").
  */
 'use strict';
 

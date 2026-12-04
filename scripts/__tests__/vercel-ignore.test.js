@@ -24,3 +24,19 @@ test('exit codes: 0 skips, 1 builds (Vercel ignoreCommand contract)', () => {
   assert.equal(run({ VERCEL_GIT_COMMIT_REF: 'deps/security-x', VERCEL_GIT_COMMIT_MESSAGE: 'ok [vercel-build]' }), 1);
   assert.equal(run({ VERCEL_GIT_COMMIT_REF: 'feat/x', VERCEL_GIT_COMMIT_MESSAGE: 'x' }), 1);
 });
+
+// The Vercel project's Root Directory is apps/web: run vercel.json's ignoreCommand from
+// there, through sh, exactly as Vercel does (the first version crashed with MODULE_NOT_FOUND).
+test('vercel.json ignoreCommand works from the apps/web Root Directory', (t) => {
+  const repo = path.join(__dirname, '..', '..');
+  const { ignoreCommand } = require(path.join(repo, 'vercel.json'));
+  try { execFileSync('sh', ['-c', 'exit 0'], { stdio: 'ignore' }); } catch { t.skip('no sh on this machine'); return; }
+  const run = (cwd, env) => {
+    try { execFileSync('sh', ['-c', ignoreCommand], { cwd, env: { ...process.env, ...env }, stdio: 'ignore' }); return 0; } catch (e) { return e.status; }
+  };
+  for (const cwd of [path.join(repo, 'apps', 'web'), repo]) {
+    assert.equal(run(cwd, { VERCEL_GIT_COMMIT_REF: 'deps/security-x', VERCEL_GIT_COMMIT_MESSAGE: 'chore(deps): fixes' }), 0, cwd);
+    assert.equal(run(cwd, { VERCEL_GIT_COMMIT_REF: 'deps/security-x', VERCEL_GIT_COMMIT_MESSAGE: 'ok [vercel-build]' }), 1, cwd);
+    assert.equal(run(cwd, { VERCEL_GIT_COMMIT_REF: 'main', VERCEL_GIT_COMMIT_MESSAGE: 'x' }), 1, cwd);
+  }
+});
