@@ -33,7 +33,7 @@
 #   NEW: DB=golf_fundraiser, user=gfp     ← CORRECT per spec Foundation §8
 #
 #   OLD: no Redis service                 ← MISSING — leaderboard cache won't work
-#   NEW: Redis 7 added                    ← CORRECT per spec Foundation §3
+#   NEW: Redis 8 added                    ← CORRECT per spec Foundation §3
 #
 #   OLD: no pgAdmin                       ← MISSING — harder to inspect data
 #   NEW: pgAdmin4 added on port 5050      ← CORRECT per spec Foundation §8
@@ -101,7 +101,7 @@ services:
       #   • Database tools like TablePlus or DataGrip can connect directly
       #   • pgAdmin (in another container) connects via the Docker network
       #
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
 
     volumes:
       #
@@ -171,7 +171,7 @@ services:
       # 6379:6379 — standard Redis port.
       # The .NET API connects via localhost:6379 when running outside Docker.
       #
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
     command: >
       redis-server
@@ -242,7 +242,7 @@ services:
       # 5050:80 — access pgAdmin at http://localhost:5050
       # Port 80 is pgAdmin's internal port; we expose it on 5050 to avoid
       # conflicts with other services that might use port 80.
-      - "5050:80"
+      - "127.0.0.1:5050:80"
 
     volumes:
       #
