@@ -129,9 +129,11 @@ export default function ChallengesScreen() {
                     {formatCentsShort(ch.donationAmountCents)} donation
                   </Text>
                 )}
-                {ch.winnerName && (
+                {ch.winner && (
                   <Text style={[styles.winnerLine, { color: status.successText }]}>
-                    🏆 Winner: {ch.winnerName}
+                    🏆 Winner: {ch.winner.playerName
+                      ? `${ch.winner.playerName} (${ch.winner.teamName})`
+                      : ch.winner.teamName}
                   </Text>
                 )}
               </View>

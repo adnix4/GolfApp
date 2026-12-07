@@ -133,6 +133,9 @@ public record ChallengeResponse
     public string? SponsorLogoUrl   { get; init; }
     public int?    DonationAmountCents { get; init; }
     public List<ChallengeResultResponse> Results { get; init; } = new();
+
+    /// <summary>The result the organizer marked as the winner; null until one is chosen.</summary>
+    public ChallengeResultResponse? Winner { get; init; }
 }
 
 // ── CHALLENGE RESULTS ─────────────────────────────────────────────────────────
@@ -166,6 +169,26 @@ public record ChallengeResultResponse
     public float?    ResultValue   { get; init; }
     public string?   ResultNotes   { get; init; }
     public DateTime  RecordedAt    { get; init; }
+    public bool      IsWinner      { get; init; }
+}
+
+/// <summary>
+/// Body of PUT .../challenges/{challengeId}/winner — replaces the challenge's
+/// winner. PlayerId, when given, must be on TeamId.
+/// </summary>
+public record SetChallengeWinnerRequest
+{
+    [Required]
+    public Guid TeamId { get; init; }
+
+    public Guid? PlayerId { get; init; }
+
+    /// <summary>The winning measurement (yards, feet, putts), if the organizer has one.</summary>
+    [Range(0, 100_000)]
+    public float? ResultValue { get; init; }
+
+    [MaxLength(500)]
+    public string? ResultNotes { get; init; }
 }
 
 // ── DONATIONS ─────────────────────────────────────────────────────────────────

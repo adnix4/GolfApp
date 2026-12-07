@@ -202,6 +202,106 @@ public class SponsorServiceTests
                 new RecordChallengeResultRequest { TeamId = Guid.NewGuid(), ResultValue = 12.5f }));
     }
 
+    // ── Challenge winners ────────────────────────────────────────────────────────
+
+    private static async Task<(Guid ChallengeId, Guid TeamA, Guid AnnOnA, Guid TeamB, Guid BobOnB)> SeedWinnerAsync(Ctx c)
+    {
+        var challenge = await c.Svc.CreateChallengeAsync(c.OrgId, c.EventId, new CreateChallengeRequest
+        {
+            ChallengeType = ChallengeType.ClosestToPin, Description = "CTP", HoleNumber = 3,
+        });
+        Guid teamA = Guid.NewGuid(), teamB = Guid.NewGuid(), ann = Guid.NewGuid(), bob = Guid.NewGuid();
+        c.Db.Teams.Add(new Team { Id = teamA, EventId = c.EventId, Name = "Aces", MaxPlayers = 4 });
+        c.Db.Teams.Add(new Team { Id = teamB, EventId = c.EventId, Name = "Birdies", MaxPlayers = 4 });
+        c.Db.Players.Add(new Player { Id = ann, EventId = c.EventId, TeamId = teamA, FirstName = "Ann", LastName = "Lee", Email = "ann@example.com" });
+        c.Db.Players.Add(new Player { Id = bob, EventId = c.EventId, TeamId = teamB, FirstName = "Bob", LastName = "Ray", Email = "bob@example.com" });
+        c.Db.SaveChanges();
+        return (challenge.Id, teamA, ann, teamB, bob);
+    }
+
+    [Fact]
+    public async Task SetWinner_records_and_lists_the_winner_with_player_name()
+    {
+        var c = Build();
+        var s = await SeedWinnerAsync(c);
+
+        var res = await c.Svc.SetWinnerAsync(c.OrgId, c.EventId, s.ChallengeId, new SetChallengeWinnerRequest
+        {
+            TeamId = s.TeamA, PlayerId = s.AnnOnA, ResultValue = 4.5f, ResultNotes = "  4 ft 6 in  ",
+        });
+
+        Assert.NotNull(res.Winner);
+        Assert.Equal("Ann Lee", res.Winner!.PlayerName);
+        Assert.Equal("Aces", res.Winner.TeamName);
+        Assert.Equal("4 ft 6 in", res.Winner.ResultNotes);
+        Assert.True(res.Winner.IsWinner);
+
+        var listed = (await c.Svc.GetAllChallengesAsync(c.OrgId, c.EventId)).Single();
+        Assert.Equal("Ann Lee", listed.Winner!.PlayerName);
+    }
+
+    [Fact]
+    public async Task SetWinner_again_replaces_the_winner_and_keeps_other_results()
+    {
+        var c = Build();
+        var s = await SeedWinnerAsync(c);
+        await c.Svc.RecordResultAsync(c.OrgId, c.EventId, s.ChallengeId,
+            new RecordChallengeResultRequest { TeamId = s.TeamB, ResultValue = 9f });
+
+        await c.Svc.SetWinnerAsync(c.OrgId, c.EventId, s.ChallengeId,
+            new SetChallengeWinnerRequest { TeamId = s.TeamA, PlayerId = s.AnnOnA });
+        var res = await c.Svc.SetWinnerAsync(c.OrgId, c.EventId, s.ChallengeId,
+            new SetChallengeWinnerRequest { TeamId = s.TeamB, PlayerId = s.BobOnB });
+
+        Assert.Equal(s.BobOnB, res.Winner!.PlayerId);
+        Assert.Equal(1, c.Db.ChallengeResults.Count(r => r.ChallengeId == s.ChallengeId && r.IsWinner));
+        Assert.Equal(2, res.Results.Count); // the plain entry + the one winner row
+    }
+
+    [Fact]
+    public async Task SetWinner_rejects_a_golfer_not_on_the_team()
+    {
+        var c = Build();
+        var s = await SeedWinnerAsync(c);
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            c.Svc.SetWinnerAsync(c.OrgId, c.EventId, s.ChallengeId,
+                new SetChallengeWinnerRequest { TeamId = s.TeamA, PlayerId = s.BobOnB }));
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            c.Svc.RecordResultAsync(c.OrgId, c.EventId, s.ChallengeId,
+                new RecordChallengeResultRequest { TeamId = s.TeamA, PlayerId = s.BobOnB }));
+        Assert.Empty(c.Db.ChallengeResults);
+    }
+
+    [Fact]
+    public async Task ClearWinner_removes_only_the_winner()
+    {
+        var c = Build();
+        var s = await SeedWinnerAsync(c);
+        await c.Svc.RecordResultAsync(c.OrgId, c.EventId, s.ChallengeId,
+            new RecordChallengeResultRequest { TeamId = s.TeamB, ResultValue = 9f });
+        await c.Svc.SetWinnerAsync(c.OrgId, c.EventId, s.ChallengeId,
+            new SetChallengeWinnerRequest { TeamId = s.TeamA });
+
+        var res = await c.Svc.ClearWinnerAsync(c.OrgId, c.EventId, s.ChallengeId);
+
+        Assert.Null(res.Winner);
+        Assert.Single(res.Results);
+    }
+
+    [Fact]
+    public void Winner_endpoints_are_EventStaff()
+    {
+        foreach (var name in new[] { nameof(SponsorController.SetWinner), nameof(SponsorController.ClearWinner) })
+        {
+            var policy = typeof(SponsorController).GetMethod(name)!
+                .GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false)
+                .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>()
+                .Single().Policy;
+            Assert.Equal("EventStaff", policy);
+        }
+    }
+
     // ── Donations ─────────────────────────────────────────────────────────────────
 
     [Fact]

@@ -204,6 +204,40 @@ public class SponsorController : ControllerBase
         return Ok(response);
     }
 
+    /// <summary>
+    /// Sets the challenge's winner (Scoring → Awards page). Replaces any
+    /// earlier winner; other recorded results are kept.
+    /// </summary>
+    [HttpPut("api/v1/events/{eventId:guid}/challenges/{challengeId:guid}/winner")]
+    [Authorize(Policy = "EventStaff")]
+    [ProducesResponseType(typeof(ChallengeResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ChallengeResponse>> SetWinner(
+        [FromRoute] Guid eventId,
+        [FromRoute] Guid challengeId,
+        [FromBody] SetChallengeWinnerRequest request,
+        CancellationToken ct)
+    {
+        var orgId    = GetOrgId();
+        var response = await _sponsorService.SetWinnerAsync(orgId, eventId, challengeId, request, ct);
+        return Ok(response);
+    }
+
+    [HttpDelete("api/v1/events/{eventId:guid}/challenges/{challengeId:guid}/winner")]
+    [Authorize(Policy = "EventStaff")]
+    [ProducesResponseType(typeof(ChallengeResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ChallengeResponse>> ClearWinner(
+        [FromRoute] Guid eventId,
+        [FromRoute] Guid challengeId,
+        CancellationToken ct)
+    {
+        var orgId    = GetOrgId();
+        var response = await _sponsorService.ClearWinnerAsync(orgId, eventId, challengeId, ct);
+        return Ok(response);
+    }
+
     // ── DONATIONS ─────────────────────────────────────────────────────────────
 
     /// <summary>

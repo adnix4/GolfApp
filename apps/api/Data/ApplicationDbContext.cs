@@ -176,6 +176,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
             // JSONB config column
             evt.Property(e => e.ConfigJson).HasColumnType("jsonb");
+            evt.Property(e => e.AwardsConfigJson).HasColumnType("jsonb");
 
             // An event belongs to one org. Deleting an org cascades to events.
             evt.HasOne(e => e.Organization)
@@ -339,6 +340,16 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                   .WithMany()
                   .HasForeignKey(r => r.TeamId)
                   .OnDelete(DeleteBehavior.Restrict);
+
+            // One winner per challenge. Named, so it sits beside the plain
+            // challenge_id index instead of reconfiguring it. The plain one is
+            // declared explicitly: otherwise EF counts the named index as
+            // covering the FK and drops it, but a filtered index only covers
+            // winner rows, not the results lookup by challenge.
+            result.HasIndex(r => r.ChallengeId);
+            result.HasIndex(r => r.ChallengeId, "IX_challenge_results_challenge_id_winner")
+                  .IsUnique()
+                  .HasFilter("is_winner");
         });
 
         // ── DONATION ──────────────────────────────────────────────────────

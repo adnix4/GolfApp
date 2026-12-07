@@ -98,6 +98,10 @@ P4 — FEATURES / POLISH
           font scale 2.0; #183-#191). Left: VoiceOver (iPhone), real-phone
           hardware incl. haptics, the run sheet, the 4.1.2 dark-mode decision
           (needs a build — see D5)
+     Player awards follow-ups (2026-12-06) — out of scope for the Awards page:
+     AW1  show award + challenge winners publicly (web event page, mobile)
+     AW2  drive/approach/putt split on the admin scorecard (paper cards)
+     AW3  awards for own-ball formats (Stroke / Best Ball / Stableford)
 
 P5 — BLOCKED OR DEFERRED (no action available yet)
      D19  dev-loop fixes landed; three follow-ups, one gated on D6
@@ -2009,3 +2013,40 @@ Captured while filling API test-coverage holes. Mark [x] when done.
           ~20 ms after the PATCH); on the Android emulator the "Scoring Not
           Open Yet" screen opened ~3 s after scoring opened, the same whether
           or not a poll was due (the old poll: up to 15 s).
+
+  AW1. (added 2026-12-06) AWARD AND CHALLENGE WINNERS ARE ADMIN-ONLY.
+        The Scoring > Awards page (feat/player-awards) computes the player
+        awards and records hole-challenge winners, but nothing shows them to
+        golfers or spectators. GET /pub/events/{code}/challenges returns
+        results without a player name and the web PublicChallenge type drops
+        results entirely (apps/web/src/lib/api.ts); the mobile
+        ChallengeCacheDto has no results field; there is no awards endpoint
+        under /pub.
+        WHY: the awards are meant for the post-round ceremony and the recap;
+        golfers can't see they won anything unless the organizer reads it out.
+        FIX: a public awards + challenge-winners endpoint (enabled awards only,
+        winners only, no standings), shown on the web event page / ScoresPoller
+        once the event is Completed and on mobile round-summary. Decide whether
+        winners show live during Scoring or only after Completed.
+
+  AW2. (added 2026-12-06) ADMIN SCORECARD RECORDS TOTALS, NOT A SHOT SPLIT.
+        apps/admin/src/app/(app)/events/[id]/scoring.tsx gives each golfer one
+        -/+ stepper (a plain total in scores.player_shots). Only phones record
+        { drive, approach, putt }.
+        WHY: Big Hitter, Cup Whisperer, Green Monster, Ice Veins and Swiss Army
+        Knife only count holes with a split, so a team scored from a paper card
+        at the desk can't win them (MVP / Workhorse / Cheerleader still count
+        totals). The Awards page says how many holes were excluded.
+        FIX: optional Drive / Approach / Putt steppers on the admin ScoreCard
+        (collapsed to the total by default), written as the breakdown object;
+        buildShotsJson in apps/admin/src/lib/scoring.ts already preserves a
+        teammate's phone split.
+
+  AW3. (added 2026-12-06) NO PLAYER AWARDS FOR OWN-BALL FORMATS.
+        The award catalog (apps/api/Features/Awards/AwardCatalog.cs) is
+        Scramble-only: in Stroke / Best Ball / Stableford a golfer's counts are
+        their own strokes, so "most putts" means the worst putter. The Awards
+        page hides player awards for those formats.
+        FIX: a second set of metrics for own-ball formats, e.g. fewest putts
+        per hole, most pars or better, most Stableford points, most Best Ball
+        holes counted. Decide whether Match play gets its own set.

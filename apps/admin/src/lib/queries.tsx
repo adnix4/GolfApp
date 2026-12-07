@@ -16,9 +16,9 @@ import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
 import {
-  eventsApi, teamsApi, playersApi, challengesApi, sponsorsApi, auctionApi, checkoutApi, emailBuilderApi, leagueApi, superAdminApi, scoresApi,
+  eventsApi, teamsApi, playersApi, challengesApi, awardsApi, sponsorsApi, auctionApi, checkoutApi, emailBuilderApi, leagueApi, superAdminApi, scoresApi,
   type LeaderboardEntry, type IndividualLeaderboardEntry, type Team, type Player,
-  type HoleChallenge, type Sponsor, type AuctionItem, type AuctionSession,
+  type HoleChallenge, type AwardsResponse, type Sponsor, type AuctionItem, type AuctionSession,
   type FundraisingTotals, type FailedCharge, type CheckoutDeskRow, type EmailBuilderData,
   type EventSummary, type LeagueSummary, type SeasonSummary, type SeasonDashboard,
   type OrgSummary, type AllEventSummary,
@@ -49,6 +49,7 @@ export const eventKeys = {
   freeAgents:  (eventId: string) => ['event', eventId, 'players', 'free-agents'] as const,
   sponsors:    (eventId: string) => ['event', eventId, 'sponsors'] as const,
   challenges:  (eventId: string) => ['event', eventId, 'challenges'] as const,
+  awards:      (eventId: string) => ['event', eventId, 'awards'] as const,
   auctionItems:   (eventId: string) => ['event', eventId, 'auction', 'items'] as const,
   auctionSession: (eventId: string) => ['event', eventId, 'auction', 'session'] as const,
   failedCharges:  (eventId: string) => ['event', eventId, 'auction', 'failed-charges'] as const,
@@ -226,6 +227,14 @@ export function useTeams(eventId: string) {
   return useQuery<Team[]>({
     queryKey: eventKeys.teams(eventId),
     queryFn:  () => teamsApi.list(eventId),
+  });
+}
+
+/** Player awards: the organizer's settings plus live rankings from the scores. */
+export function useAwards(eventId: string) {
+  return useQuery<AwardsResponse>({
+    queryKey: eventKeys.awards(eventId),
+    queryFn:  () => awardsApi.get(eventId),
   });
 }
 
