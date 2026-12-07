@@ -15,7 +15,7 @@ const { mockStorage } = vi.hoisted(() => ({
 
 vi.mock('../lib/storage', () => ({ storage: mockStorage }));
 
-import { authApi, eventsApi, teamsApi, challengesApi, auctionApi, eventBrandingApi, ApiError } from '../lib/api';
+import { authApi, eventsApi, teamsApi, challengesApi, awardsApi, auctionApi, eventBrandingApi, ApiError } from '../lib/api';
 
 // ── fetch mock ───────────────────────────────────────────────────────────────
 
@@ -209,7 +209,7 @@ describe('204 No Content handling', () => {
 
 describe('challengesApi', () => {
   it('upsert sends PUT to the correct hole endpoint', async () => {
-    mockOk({ holeNumber: 5, description: 'Closest to Pin', sponsorName: null, winnerId: null, winnerName: null });
+    mockOk({ id: 'ch1', holeNumber: 5, challengeType: 'ClosestToPin', description: 'Closest to Pin', sponsorName: null, results: [], winner: null });
     await challengesApi.upsert('ev1', 5, { description: 'Closest to Pin' });
     const [url, opts] = mockFetch.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('/challenges/5');
@@ -222,6 +222,38 @@ describe('challengesApi', () => {
     const [url, opts] = mockFetch.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('/challenges/7');
     expect(opts.method).toBe('DELETE');
+  });
+
+  it('setWinner sends PUT with the team and golfer', async () => {
+    mockOk({ id: 'ch1', holeNumber: 5, winner: { teamId: 't1', playerId: 'p1', isWinner: true } });
+    await challengesApi.setWinner('ev1', 'ch1', { teamId: 't1', playerId: 'p1', resultValue: 4.5 });
+    const [url, opts] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('/events/ev1/challenges/ch1/winner');
+    expect(opts.method).toBe('PUT');
+    expect(JSON.parse(opts.body as string)).toMatchObject({ teamId: 't1', playerId: 'p1', resultValue: 4.5 });
+  });
+
+  it('clearWinner sends DELETE to the winner endpoint', async () => {
+    mockOk({ id: 'ch1', holeNumber: 5, winner: null });
+    await challengesApi.clearWinner('ev1', 'ch1');
+    const [url, opts] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('/challenges/ch1/winner');
+    expect(opts.method).toBe('DELETE');
+  });
+});
+
+// ── awardsApi ─────────────────────────────────────────────────────────────────
+
+describe('awardsApi', () => {
+  it('save sends PUT with the award list', async () => {
+    mockOk({ eventId: 'ev1', awards: [] });
+    await awardsApi.save('ev1', [{ key: 'mvp', enabled: true, name: 'Team Hero', winnerPlayerId: null }]);
+    const [url, opts] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('/events/ev1/awards');
+    expect(opts.method).toBe('PUT');
+    expect(JSON.parse(opts.body as string)).toEqual({
+      awards: [{ key: 'mvp', enabled: true, name: 'Team Hero', winnerPlayerId: null }],
+    });
   });
 });
 

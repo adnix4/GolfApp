@@ -275,6 +275,31 @@ export const challengesApi = {
     request<void>(`/api/v1/events/${eventId}/challenges/${holeNumber}`, {
       method: 'DELETE',
     }),
+
+  /** Makes a team (and optionally one of its golfers) the challenge's winner, replacing any earlier one. */
+  setWinner: (eventId: string, challengeId: string, payload: SetChallengeWinnerPayload) =>
+    request<HoleChallenge>(`/api/v1/events/${eventId}/challenges/${challengeId}/winner`, {
+      method: 'PUT', body: payload,
+    }),
+
+  clearWinner: (eventId: string, challengeId: string) =>
+    request<HoleChallenge>(`/api/v1/events/${eventId}/challenges/${challengeId}/winner`, {
+      method: 'DELETE',
+    }),
+};
+
+// ── AWARDS ────────────────────────────────────────────────────────────────────
+
+export const awardsApi = {
+  /** Award settings plus live rankings (Scramble events). */
+  get: (eventId: string) =>
+    request<AwardsResponse>(`/api/v1/events/${eventId}/awards`),
+
+  /** Replaces the award settings (OrgAdmin). Awards left out return to their defaults. */
+  save: (eventId: string, awards: SaveAwardItem[]) =>
+    request<AwardsResponse>(`/api/v1/events/${eventId}/awards`, {
+      method: 'PUT', body: { awards },
+    }),
 };
 
 // ── SCORES ────────────────────────────────────────────────────────────────────
@@ -555,14 +580,86 @@ export interface QrCollectResult {
   conflictDetails: { holeNumber: number; existingScore: number; qrScore: number }[];
 }
 
+export interface ChallengeResult {
+  id:          string;
+  challengeId: string;
+  teamId:      string;
+  teamName:    string;
+  playerId:    string | null;
+  playerName:  string | null;
+  resultValue: number | null;
+  resultNotes: string | null;
+  recordedAt:  string;
+  isWinner:    boolean;
+}
+
 export interface HoleChallenge {
+  id:                  string;
   holeNumber:          number;
+  challengeType:       string;
   description:         string;
+  prizeDescription:    string | null;
   sponsorName:         string | null;
   sponsorLogoUrl:      string | null;
   donationAmountCents: number | null;
-  winnerId:            string | null;
-  winnerName:          string | null;
+  results:             ChallengeResult[];
+  /** The result the organizer marked as the winner (Scoring → Awards). */
+  winner:              ChallengeResult | null;
+}
+
+export interface SetChallengeWinnerPayload {
+  teamId:       string;
+  playerId?:    string | null;
+  resultValue?: number | null;
+  resultNotes?: string | null;
+}
+
+/** One golfer's place on an award (see apps/api/Features/Awards). */
+export interface AwardEntry {
+  playerId:   string;
+  playerName: string;
+  teamId:     string;
+  teamName:   string;
+  /** Null for a picked winner who isn't in the ranking. */
+  rank:       number | null;
+  value:      number;
+  display:    string;
+}
+
+export interface Award {
+  key:          string;
+  name:         string;
+  defaultName:  string;
+  description:  string;
+  enabled:      boolean;
+  /** What the metric reads: per-golfer totals, the phone's shot split, or course pars. */
+  needs:        'totals' | 'shot_split' | 'pars';
+  standings:    AwardEntry[];
+  /** The organizer's pick, else the sole leader; null on a tie or with no data. */
+  winner:       AwardEntry | null;
+  winnerChosen: boolean;
+  tied:         boolean;
+}
+
+export interface AwardsResponse {
+  eventId:   string;
+  format:    string;
+  /** False outside Scramble: awards are listed but not computed. */
+  supported: boolean;
+  hasPars:   boolean;
+  coverage: {
+    teamHolesScored:             number;
+    teamHolesWithoutPlayerShots: number;
+    teamHolesWithoutShotSplit:   number;
+  };
+  awards: Award[];
+}
+
+export interface SaveAwardItem {
+  key:             string;
+  enabled:         boolean;
+  name?:           string | null;
+  winnerPlayerId?: string | null;
 }
 
 // Payload types

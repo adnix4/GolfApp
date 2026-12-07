@@ -228,7 +228,8 @@ public class SponsorService
             .OrderBy(c => c.HoleNumber)
             .ToListAsync(ct);
 
-        return challenges.Select(MapToChallengeResponse).ToList();
+        var names = await LoadResultPlayerNamesAsync(challenges, ct);
+        return challenges.Select(c => MapToChallengeResponse(c, names)).ToList();
     }
 
     public async Task<ChallengeResponse> UpdateChallengeAsync(
@@ -343,6 +344,8 @@ public class SponsorService
         if (team is null)
             throw new NotFoundException("Team", request.TeamId);
 
+        var playerName = await RequirePlayerOnTeamAsync(eventId, request.TeamId, request.PlayerId, ct);
+
         var result = new ChallengeResult
         {
             Id          = Guid.NewGuid(),
@@ -357,14 +360,100 @@ public class SponsorService
         _db.ChallengeResults.Add(result);
         await _db.SaveChangesAsync(ct);
 
-        string? playerName = null;
-        if (request.PlayerId.HasValue)
+        return MapToChallengeResultResponse(result, team.Name, playerName);
+    }
+
+    /// <summary>
+    /// Makes the given team (and optionally player) the challenge's winner.
+    /// An existing winner row is overwritten in place rather than deleted and
+    /// re-added, so the one-winner unique index is never briefly violated.
+    /// </summary>
+    public async Task<ChallengeResponse> SetWinnerAsync(
+        Guid orgId, Guid eventId, Guid challengeId,
+        SetChallengeWinnerRequest request, CancellationToken ct = default)
+    {
+        var challenge = await GetChallengeAsync(orgId, eventId, challengeId, ct);
+
+        var teamExists = await _db.Teams.AnyAsync(t => t.Id == request.TeamId && t.EventId == eventId, ct);
+        if (!teamExists)
+            throw new NotFoundException("Team", request.TeamId);
+
+        await RequirePlayerOnTeamAsync(eventId, request.TeamId, request.PlayerId, ct);
+
+        var isTest = await _db.Events
+            .Where(e => e.Id == eventId)
+            .Select(e => e.IsTestMode)
+            .FirstAsync(ct);
+
+        var winner = await _db.ChallengeResults
+            .FirstOrDefaultAsync(r => r.ChallengeId == challenge.Id && r.IsWinner, ct);
+        if (winner is null)
         {
-            var player = await _db.Players.FindAsync([request.PlayerId.Value], ct);
-            playerName = player is null ? null : $"{player.FirstName} {player.LastName}";
+            winner = new ChallengeResult
+            {
+                Id          = Guid.NewGuid(),
+                ChallengeId = challenge.Id,
+                IsWinner    = true,
+            };
+            _db.ChallengeResults.Add(winner);
         }
 
-        return MapToChallengeResultResponse(result, team.Name, playerName);
+        winner.TeamId      = request.TeamId;
+        winner.PlayerId    = request.PlayerId;
+        winner.ResultValue = request.ResultValue;
+        winner.ResultNotes = string.IsNullOrWhiteSpace(request.ResultNotes) ? null : request.ResultNotes.Trim();
+        winner.RecordedAt  = DateTime.UtcNow;
+        winner.IsTest      = isTest;
+
+        await _db.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Set winner of challenge {ChallengeId} in event {EventId} to team {TeamId}",
+            challengeId, eventId, request.TeamId);
+
+        return await LoadChallengeResponseAsync(challenge.Id, ct);
+    }
+
+    /// <summary>Removes the challenge's winner. Other recorded results are kept.</summary>
+    public async Task<ChallengeResponse> ClearWinnerAsync(
+        Guid orgId, Guid eventId, Guid challengeId, CancellationToken ct = default)
+    {
+        var challenge = await GetChallengeAsync(orgId, eventId, challengeId, ct);
+
+        var winners = await _db.ChallengeResults
+            .Where(r => r.ChallengeId == challenge.Id && r.IsWinner)
+            .ToListAsync(ct);
+        if (winners.Count > 0)
+        {
+            _db.ChallengeResults.RemoveRange(winners);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        return await LoadChallengeResponseAsync(challenge.Id, ct);
+    }
+
+    /// <summary>
+    /// Null when no player was named. Otherwise the player's display name,
+    /// after checking they are on that team in this event — a result must not
+    /// credit a golfer from another team.
+    /// </summary>
+    private async Task<string?> RequirePlayerOnTeamAsync(
+        Guid eventId, Guid teamId, Guid? playerId, CancellationToken ct)
+    {
+        if (!playerId.HasValue) return null;
+
+        var player = await _db.Players
+            .AsNoTracking()
+            .Where(p => p.Id == playerId.Value && p.EventId == eventId)
+            .Select(p => new { p.TeamId, p.FirstName, p.LastName })
+            .FirstOrDefaultAsync(ct);
+
+        if (player is null)
+            throw new NotFoundException("Player", playerId.Value);
+        if (player.TeamId != teamId)
+            throw new ValidationException("That golfer is not on the selected team.");
+
+        return $"{player.FirstName} {player.LastName}".Trim();
     }
 
     public async Task<List<ChallengeResultResponse>> GetResultsAsync(
@@ -506,7 +595,9 @@ public class SponsorService
             .Include(c => c.Results).ThenInclude(r => r.Team)
             .FirstAsync(c => c.Id == challengeId, ct);
 
-        return MapToChallengeResponse(challenge);
+        var names = await LoadResultPlayerNamesAsync([challenge], ct);
+
+        return MapToChallengeResponse(challenge, names);
     }
 
     private static string? NullIfBlank(string? value) =>
@@ -537,21 +628,48 @@ public class SponsorService
         };
     }
 
-    private static ChallengeResponse MapToChallengeResponse(HoleChallenge c) => new()
+    /// <summary>Display names of every golfer named on these challenges' results (one query).</summary>
+    private async Task<IReadOnlyDictionary<Guid, string>> LoadResultPlayerNamesAsync(
+        IEnumerable<HoleChallenge> challenges, CancellationToken ct)
     {
-        Id                  = c.Id,
-        EventId             = c.EventId,
-        HoleNumber          = c.HoleNumber,
-        ChallengeType       = c.ChallengeType.ToString(),
-        Description         = c.Description,
-        PrizeDescription    = c.PrizeDescription,
-        SponsorId           = c.SponsorId,
-        SponsorName         = c.SponsorName ?? c.Sponsor?.Name,
-        SponsorLogoUrl      = c.SponsorLogoUrl ?? c.Sponsor?.LogoUrl,
-        DonationAmountCents = c.DonationAmountCents,
-        Results             = c.Results.Select(r =>
-            MapToChallengeResultResponse(r, r.Team.Name, null)).ToList(),
-    };
+        var ids = challenges
+            .SelectMany(c => c.Results)
+            .Where(r => r.PlayerId.HasValue)
+            .Select(r => r.PlayerId!.Value)
+            .Distinct()
+            .ToList();
+        if (ids.Count == 0) return new Dictionary<Guid, string>();
+
+        return await _db.Players
+            .AsNoTracking()
+            .Where(p => ids.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => $"{p.FirstName} {p.LastName}".Trim(), ct);
+    }
+
+    private static ChallengeResponse MapToChallengeResponse(
+        HoleChallenge c, IReadOnlyDictionary<Guid, string> playerNames)
+    {
+        ChallengeResultResponse Map(ChallengeResult r) => MapToChallengeResultResponse(
+            r, r.Team.Name,
+            r.PlayerId is { } pid && playerNames.TryGetValue(pid, out var n) ? n : null);
+
+        var winner = c.Results.FirstOrDefault(r => r.IsWinner);
+        return new ChallengeResponse
+        {
+            Id                  = c.Id,
+            EventId             = c.EventId,
+            HoleNumber          = c.HoleNumber,
+            ChallengeType       = c.ChallengeType.ToString(),
+            Description         = c.Description,
+            PrizeDescription    = c.PrizeDescription,
+            SponsorId           = c.SponsorId,
+            SponsorName         = c.SponsorName ?? c.Sponsor?.Name,
+            SponsorLogoUrl      = c.SponsorLogoUrl ?? c.Sponsor?.LogoUrl,
+            DonationAmountCents = c.DonationAmountCents,
+            Results             = c.Results.Select(Map).ToList(),
+            Winner              = winner is null ? null : Map(winner),
+        };
+    }
 
     private static ChallengeResultResponse MapToChallengeResultResponse(
         ChallengeResult r, string teamName, string? playerName) => new()
@@ -565,6 +683,7 @@ public class SponsorService
         ResultValue = r.ResultValue,
         ResultNotes = r.ResultNotes,
         RecordedAt  = r.RecordedAt,
+        IsWinner    = r.IsWinner,
     };
 
     private static DonationResponse MapToDonationResponse(Donation d) => new()

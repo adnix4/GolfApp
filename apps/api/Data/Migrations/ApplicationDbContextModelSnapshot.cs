@@ -376,6 +376,10 @@ namespace GolfFundraiserPro.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_test");
 
+                    b.Property<bool>("IsWinner")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_winner");
+
                     b.Property<Guid?>("PlayerId")
                         .HasColumnType("uuid")
                         .HasColumnName("player_id");
@@ -400,6 +404,10 @@ namespace GolfFundraiserPro.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ChallengeId");
+
+                    b.HasIndex(new[] { "ChallengeId" }, "IX_challenge_results_challenge_id_winner")
+                        .IsUnique()
+                        .HasFilter("is_winner");
 
                     b.HasIndex("TeamId");
 
@@ -613,6 +621,10 @@ namespace GolfFundraiserPro.Api.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("AwardsConfigJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("awards_config");
 
                     b.Property<string>("ConfigJson")
                         .IsRequired()

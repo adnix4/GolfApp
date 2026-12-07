@@ -189,6 +189,17 @@ public class Event
     [Column("sponsors_version")]
     public int SponsorsVersion { get; set; }
 
+    /// <summary>
+    /// The organizer's player-award choices:
+    /// <c>[{ "key": "mvp", "enabled": true, "name": "MVP", "winnerPlayerId": null }]</c>.
+    /// Null until the Awards page is first saved — the catalog defaults apply.
+    /// Its own column, not part of <see cref="ConfigJson"/>: the event PATCH
+    /// re-serializes config through EventConfigDto, which would drop a key it
+    /// does not know. Parsed by Features/Awards/AwardsService.
+    /// </summary>
+    [Column("awards_config", TypeName = "jsonb")]
+    public string? AwardsConfigJson { get; set; }
+
     // Foreign key + navigation
     [ForeignKey(nameof(OrgId))]
     public Organization Organization { get; set; } = null!;
@@ -816,6 +827,13 @@ public class ChallengeResult
 
     [Column("recorded_at")]
     public DateTime RecordedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// True for the challenge's winning result, set from the admin Awards page.
+    /// At most one per challenge (filtered unique index).
+    /// </summary>
+    [Column("is_winner")]
+    public bool IsWinner { get; set; }
 
     /// <summary>True for admin-generated test data; cleared when moving to Active.</summary>
     [Column("is_test")]

@@ -93,6 +93,7 @@ const TAB_GROUPS = [
     tabs: [
       { name: 'Scoring',     desc: 'Manual score entry for any team, hole by hole — a backup when a phone is lost or for paper cards. Also where you resolve score conflicts and confirm holes-in-one.' },
       { name: 'Leaderboard', desc: 'Standings by golfer or by team, ranked by score to par (points for Stableford). Click Refresh for the latest scores.' },
+      { name: 'Awards',      desc: 'Record hole-challenge winners and present player awards (MVP, Big Hitter, Cup Whisperer, Green Monster and more) ranked from the shots each golfer had used. Rename awards, turn them on or off, and pick winners for ties.' },
       { name: 'Shotgun',     desc: 'For Shotgun Start events only. Give each team a starting hole. Auto-Assign gives every team without a hole a random one and keeps the holes you set. Duplicate holes are flagged.' },
       { name: 'QR Import',   desc: 'Import a golfer\'s whole scorecard from the QR code on their phone — scan it with a USB barcode scanner or paste the code. No manual entry needed.' },
     ],

@@ -126,6 +126,16 @@ const TAB_REFERENCE = [
         ],
       },
       {
+        name: 'Awards',
+        when: 'Scoring through Completed',
+        desc: 'Record the winner of each hole challenge (team, optional golfer, measurement), and present player awards ranked from the shots each golfer had used: MVP, Big Hitter (drives), Cup Whisperer (putts), Green Monster (approaches) and more. Turn awards on or off, rename them, and pick a winner to settle a tie.',
+        tips: [
+          "Player awards are for Scramble events. MVP compares each golfer's share of the team's shots to a fair share for the team's size, so 2- and 4-player teams compete evenly.",
+          'The drive, approach and putt awards use the split golfers enter on their phones; holes typed here as totals only count toward MVP.',
+          'Event staff can record challenge winners; only organizers can change the player awards.',
+        ],
+      },
+      {
         name: 'Shotgun',
         when: 'Before Go Active (Shotgun Start only)',
         desc: 'Give each team a starting hole. Auto-Assign gives every team without a hole a random one and keeps the holes you have already set. Two teams on the same hole are flagged and block saving.',

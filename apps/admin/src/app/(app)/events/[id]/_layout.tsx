@@ -37,6 +37,7 @@ const GROUPS: Group[] = [
     tabs: [
       { label: 'Scoring',     path: 'scoring'     },
       { label: 'Leaderboard', path: 'leaderboard' },
+      { label: 'Awards',      path: 'awards'      },
       { label: 'Shotgun',     path: 'shotgun'     },
       { label: 'QR Import',   path: 'qr-import'   },
     ],
