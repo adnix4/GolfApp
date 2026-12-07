@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@expo/metro-runtime": "~58.0.17",
+    "@expo/metro-runtime": "~58.0.18",
     "@gfp/shared-types": "*",
     "@gfp/theme": "*",
     "@gfp/ui": "*",
@@ -20,10 +20,10 @@
     "@stripe/react-stripe-js": "^6.8.0",
     "@stripe/stripe-js": "^9.12.1",
     "@tanstack/react-query": "^5.108.4",
-    "expo": "~58.1.0",
+    "expo": "~58.1.1",
     "expo-constants": "~58.0.16",
     "expo-linking": "~58.0.17",
-    "expo-router": "~58.0.32",
+    "expo-router": "~58.0.34",
     "expo-status-bar": "~58.0.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
