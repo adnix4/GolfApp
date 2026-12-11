@@ -19,6 +19,7 @@
     "check-updates:platform": "node scripts/check-platform-versions.js",
     "update-plan": "node scripts/update-plan.js",
     "check-lock-downgrades": "node scripts/check-lock-downgrades.js",
+    "check-swiftpm": "node scripts/check-swiftpm-readiness.js",
     "test:scripts": "node --test \"scripts/__tests__/*.test.js\"",
     "e2e": "node scripts/e2e-clean.js",
     "e2e:fast": "node scripts/e2e-clean.js --fast",

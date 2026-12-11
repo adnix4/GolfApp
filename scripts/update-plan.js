@@ -206,6 +206,17 @@ function applySecurity() {
   return { applied, lockfileOnly, waivedApplied: lockfileOnly.length > 0 };
 }
 
+/** The SwiftPM readiness line for the plan PR, or null when the report can't run. */
+function swiftpmSummary() {
+  try {
+    const report = require('./check-swiftpm-readiness').collect();
+    return { line: report.summary.line, trunk: report.trunk.filter((t) => !t.conditional).map((t) => t.name) };
+  } catch (err) {
+    console.error('update-plan: SwiftPM readiness skipped: ' + (err.message || err));
+    return null;
+  }
+}
+
 function body() {
   const summary = summarize({ npm: readJson(opt.npm), nuget: readJson(opt.nuget), platform: readJson(opt.platform) });
   const validation = opt.validation ? fs.readFileSync(path.resolve(opt.validation), 'utf8') : '';
@@ -217,7 +228,9 @@ function body() {
     const a = opt.applied ? readJson(opt.applied) : {};
     return securityBody(summary, { date, stackedOn, validation, applied: a.applied || [], lockfileOnly: a.lockfileOnly || [] });
   }
-  if (opt.kind === 'plan') return planBody(summary, { date, stackedOn, validation, cutoff: npm && npm.cooldownCutoff, hours });
+  if (opt.kind === 'plan') {
+    return planBody(summary, { date, stackedOn, validation, cutoff: npm && npm.cooldownCutoff, hours, swiftpm: swiftpmSummary() });
+  }
   throw new Error('--kind=plan or --kind=security is required');
 }
 

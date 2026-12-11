@@ -101,6 +101,10 @@ test('bodies: draft instructions, follow-ups, waived marker, stacking note', () 
   assert.match(plan, /\| nuget \| QRCoder/);
   assert.match(plan, /Stripe\.net \| 45\.14\.0 \| 53\.0\.0/);
   assert.match(plan, /type-check: pass/);
+  assert.doesNotMatch(plan, /SwiftPM readiness/, 'no section when the report did not run');
+  const withSpm = planBody(s, { swiftpm: { line: 'iOS SwiftPM readiness: 27/43 native modules ready.', trunk: ['ReachabilitySwift'] } });
+  assert.match(withSpm, /## iOS SwiftPM readiness \(informational\)\n\niOS SwiftPM readiness: 27\/43/);
+  assert.match(withSpm, /CocoaPods trunk \(read-only since 2026-12-02\): ReachabilitySwift\./);
   const sec = securityBody(s, { date: '2026-12-04', applied: [{ ecosystem: 'npm', name: 'cross-spawn', result: 'fixed: now 7.1.0' }] });
   assert.match(sec, /\*\*WAIVED\*\*/);
   assert.match(sec, /fixed: now 7\.1\.0/);
