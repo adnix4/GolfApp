@@ -121,7 +121,7 @@ public class TeamController : ControllerBase
     public async Task<ActionResult<TeamInvitePreviewResponse>> GetInvitePreview(
         [FromRoute] Guid eventId,
         [FromRoute] Guid teamId,
-        [FromQuery] string token,
+        [FromQuery, System.ComponentModel.DataAnnotations.MaxLength(GolfFundraiserPro.Api.Common.Validation.InputLimits.MaxTokenLength)] string token,
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(token))
@@ -147,7 +147,7 @@ public class TeamController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<TeamInvitePreviewResponse>> GetInvitePreviewByToken(
         [FromRoute] Guid eventId,
-        [FromQuery] string token,
+        [FromQuery, System.ComponentModel.DataAnnotations.MaxLength(GolfFundraiserPro.Api.Common.Validation.InputLimits.MaxTokenLength)] string token,
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(token))

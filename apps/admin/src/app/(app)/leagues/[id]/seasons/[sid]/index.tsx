@@ -17,7 +17,7 @@ import {
   type AddMemberFields, type AddSubFields,
 } from '@/components/seasonModals';
 import {
-  buildFlightPayload, changedHoles, flightRangeLabel, holeInputsFrom, parseSkinsPot, scorableMembers,
+  buildFlightPayload, changedHoles, checkHandicapOverride, flightRangeLabel, holeInputsFrom, parseSkinsPot, scorableMembers,
   EMPTY_FLIGHT, type FlightFields, type HoleInputs,
 } from '@/lib/leagueAdmin';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
@@ -54,6 +54,7 @@ export default function SeasonDashboardScreen() {
   const [showHcModal, setShowHcModal]   = useState(false);
 
   const [overrideIdx, setOverrideIdx]       = useState('');
+  const [overrideError, setOverrideError]   = useState<string | null>(null);
   const [overrideReason, setOverrideReason] = useState('');
   const [showOverride, setShowOverride]     = useState(false);
   const [overrideSaving, setOverrideSaving] = useState(false);
@@ -255,13 +256,18 @@ export default function SeasonDashboardScreen() {
   }
 
   async function handleOverrideHandicap() {
-    if (!id || !sid || !selMember || !overrideReason) return;
+    if (!id || !sid || !selMember) return;
+    // Used to send parseFloat(overrideIdx) unchecked, and do nothing at all
+    // when the reason was blank.
+    const { error: problem, index } = checkHandicapOverride(overrideIdx, overrideReason);
+    setOverrideError(problem ?? null);
+    if (problem) return;
     setOverrideSaving(true);
     try {
-      await leagueApi.overrideHandicap(id, sid, selMember.id, parseFloat(overrideIdx), overrideReason);
+      await leagueApi.overrideHandicap(id, sid, selMember.id, index!, overrideReason.trim());
       setShowOverride(false); setOverrideIdx(''); setOverrideReason('');
       await markLeagueStale();
-    } catch (e: unknown) { setError((e as Error).message); }
+    } catch (e: unknown) { setOverrideError((e as Error).message); }
     finally { setOverrideSaving(false); }
   }
 
@@ -738,9 +744,10 @@ export default function SeasonDashboardScreen() {
         overrideIdx={overrideIdx}
         overrideReason={overrideReason}
         saving={overrideSaving}
+        error={overrideError}
         setOverrideIdx={setOverrideIdx}
         setOverrideReason={setOverrideReason}
-        onCancel={() => setShowOverride(false)}
+        onCancel={() => { setShowOverride(false); setOverrideError(null); }}
         onSave={handleOverrideHandicap}
       />
 

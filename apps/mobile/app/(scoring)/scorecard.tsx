@@ -23,6 +23,7 @@ import {
   teamHoleGross, teamHolePar, teamStablefordPoints, aceGolferIds, countingPlayerId, MAX_GOLFER_HOLE_STROKES,
 } from '@gfp/shared-types';
 import { holeCompleteHaptic } from '@/lib/haptics';
+import { notify } from '@/lib/notify';
 
 /** Stable empty roster, so the layout hook keeps one identity before the session loads. */
 const NO_PLAYERS: PlayerCacheDto[] = [];
@@ -236,8 +237,15 @@ export default function ScorecardScreen() {
     if (!scoringEnabled) return;
     const existing = toBreakdown(playerBreakdown[playerId]);
     const updated  = { ...existing, [type]: Math.max(0, existing[type] + delta) };
-    // The server drops a golfer over the single-ball limit; stop the stepper there.
-    if (shotTotal(updated) > MAX_GOLFER_HOLE_STROKES) return;
+    // The server drops a golfer over the single-ball limit; stop the stepper
+    // there, and say why rather than leave the + button silently dead (TT13).
+    if (shotTotal(updated) > MAX_GOLFER_HOLE_STROKES) {
+      notify('Stroke limit reached',
+        `A golfer can record at most ${MAX_GOLFER_HOLE_STROKES} strokes on one hole. ` +
+        'If they picked up, leave the score at the limit.',
+        undefined, { kind: 'warning' });
+      return;
+    }
     writePlayerShots({ ...playerBreakdown, [playerId]: updated });
   }
 

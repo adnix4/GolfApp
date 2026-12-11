@@ -1,5 +1,8 @@
 using GolfFundraiserPro.Api.Domain.Enums;
 
+using System.ComponentModel.DataAnnotations;
+using GolfFundraiserPro.Api.Common.Validation;
+
 namespace GolfFundraiserPro.Api.Features.Auction;
 
 // ── AUCTION CHECKOUT ───────────────────────────────────────────────────────────
@@ -77,12 +80,14 @@ public record CheckoutLine
 /// <summary>Settles a winner's whole cart in one go at the desk.</summary>
 public record SettleCheckoutRequest
 {
+    [EnumDataType(typeof(SettlementMethod))]
     public SettlementMethod Method       { get; init; }
 
     /// <summary>Hand the items over at the same time — the common case at a desk.</summary>
     public bool             MarkPickedUp { get; init; }
 
     /// <summary>The check's number, for a Check settlement. Optional; ignored for Card and Cash.</summary>
+    [MaxLength(50)]
     public string?          CheckNumber  { get; init; }
 }
 
@@ -104,5 +109,6 @@ public record SettleCheckoutResult
 /// <summary>The golfer confirming their own payment method from the app.</summary>
 public record ConfirmCheckoutRequest
 {
+    [MaxLength(InputLimits.MaxTokenLength)]
     public string SessionToken { get; init; } = string.Empty;
 }

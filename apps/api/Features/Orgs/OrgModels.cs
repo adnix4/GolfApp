@@ -1,3 +1,6 @@
+using System.ComponentModel.DataAnnotations;
+using GolfFundraiserPro.Api.Common.Validation;
+
 namespace GolfFundraiserPro.Api.Features.Orgs;
 
 public record OrgResponse
@@ -18,10 +21,14 @@ public record OrgResponse
 /// </summary>
 public record UpdateOrgRequest
 {
+    [MinLength(1, ErrorMessage = "Organization name can't be blank."), MaxLength(200)]
     public string? Name             { get; init; }
+    [MaxLength(500)]
     public string? LogoUrl          { get; init; }
+    [MaxLength(1000)]
     public string? MissionStatement { get; init; }
     public bool?   Is501c3          { get; init; }
+    [MaxLength(InputLimits.MaxThemeJsonLength)]
     public string? ThemeJson        { get; init; }
 }
 

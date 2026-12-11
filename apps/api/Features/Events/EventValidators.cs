@@ -12,6 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 using FluentValidation;
+using GolfFundraiserPro.Api.Common.Validation;
 using GolfFundraiserPro.Api.Domain.Enums;
 
 namespace GolfFundraiserPro.Api.Features.Events;
@@ -34,7 +35,7 @@ public class CreateEventRequestValidator : AbstractValidator<CreateEventRequest>
             .WithMessage("StartType must be one of: Shotgun, TeeTimes.");
 
         RuleFor(x => x.Holes)
-            .Must(h => h == 9 || h == 18)
+            .OneOf((short)9, (short)18)
             .WithMessage("Holes must be either 9 or 18.");
 
         RuleFor(x => x.StartAt)
@@ -42,10 +43,8 @@ public class CreateEventRequestValidator : AbstractValidator<CreateEventRequest>
             .When(x => x.StartAt.HasValue)
             .WithMessage("StartAt must be a future date and time.");
 
-        RuleFor(x => x.Config!.EntryFeeCents)
-            .GreaterThanOrEqualTo(0)
-            .When(x => x.Config?.EntryFeeCents.HasValue == true)
-            .WithMessage("Entry fee must be zero or greater.");
+        // Config numbers (entry fee, max teams, tee interval) are bounded by
+        // [Range] on EventConfigDto, which MVC validates as a nested object.
     }
 }
 
@@ -71,7 +70,7 @@ public class UpdateEventRequestValidator : AbstractValidator<UpdateEventRequest>
             .WithMessage("Name must be under 200 characters.");
 
         RuleFor(x => x.Holes)
-            .Must(h => h == 9 || h == 18)
+            .OneOf((short?)9, (short?)18)
             .When(x => x.Holes.HasValue)
             .WithMessage("Holes must be either 9 or 18.");
 
@@ -80,16 +79,7 @@ public class UpdateEventRequestValidator : AbstractValidator<UpdateEventRequest>
             .When(x => x.StartAt.HasValue)
             .WithMessage("StartAt must be a future date and time.");
 
-        // Config entry fee must be non-negative if provided
-        RuleFor(x => x.Config!.EntryFeeCents)
-            .GreaterThanOrEqualTo(0)
-            .When(x => x.Config?.EntryFeeCents.HasValue == true)
-            .WithMessage("Entry fee must be zero or greater.");
 
-        RuleFor(x => x.Config!.MaxTeams)
-            .GreaterThan(0)
-            .When(x => x.Config?.MaxTeams.HasValue == true)
-            .WithMessage("MaxTeams must be greater than zero.");
     }
 }
 
@@ -112,6 +102,8 @@ public class AttachCourseRequestValidator : AbstractValidator<AttachCourseReques
         RuleFor(x => x.State)
             .NotEmpty()
             .MaximumLength(50);
+
+        RuleFor(x => x.Holes).MaxCount(18);
 
         // Validate each hole entry when holes are provided
         RuleForEach(x => x.Holes)
@@ -173,6 +165,8 @@ public class ShotgunAssignmentsRequestValidator : AbstractValidator<ShotgunAssig
             .NotEmpty()
             .WithMessage("At least one assignment is required.");
 
+        RuleFor(x => x.Assignments).MaxCount(EventLimits.MaxTeams);
+
         // No two teams can start on the same hole
         RuleFor(x => x.Assignments)
             .Must(a => a.Select(x => x.StartingHole).Distinct().Count() == a.Count)
@@ -203,6 +197,8 @@ public class TeeTimesRequestValidator : AbstractValidator<TeeTimesRequest>
         RuleFor(x => x.Assignments)
             .NotEmpty()
             .WithMessage("At least one tee time assignment is required.");
+
+        RuleFor(x => x.Assignments).MaxCount(EventLimits.MaxTeams);
 
         // No duplicate team IDs
         RuleFor(x => x.Assignments)

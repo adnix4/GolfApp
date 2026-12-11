@@ -115,7 +115,13 @@ builder.Services.AddControllers()
         // Required so callers can pass human-readable values in request bodies.
         opts.JsonSerializerOptions.Converters.Add(
             new System.Text.Json.Serialization.JsonStringEnumConverter());
-    });
+    })
+    // A rejected field answers in the API's standard error shape
+    // ({ error, code: VALIDATION_ERROR, details }) so the apps can show the
+    // actual reason ("Gross score must be between 1 and 12.").
+    .ConfigureApiBehaviorOptions(opts =>
+        opts.InvalidModelStateResponseFactory =
+            GolfFundraiserPro.Api.Common.Validation.ValidationErrorResponse.Create);
 
 // ── BUILD APP ────────────────────────────────────────────────────────────────
 var app = builder.Build();

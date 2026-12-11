@@ -19,6 +19,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 using System.ComponentModel.DataAnnotations;
+using GolfFundraiserPro.Api.Common.Validation;
 
 namespace GolfFundraiserPro.Api.Features.Auth;
 
@@ -92,9 +93,11 @@ public record LoginRequest
 {
     [Required]
     [EmailAddress]
+    [MaxLength(InputLimits.MaxEmailLength)]
     public string Email { get; init; } = string.Empty;
 
     [Required]
+    [MaxLength(1024)] // wider than the 128 set on new passwords: invite/reset had no cap before TT13
     public string Password { get; init; } = string.Empty;
 }
 
@@ -119,6 +122,7 @@ public record RefreshRequest
     /// The refresh token from expo-secure-store (mobile) or the request body.
     /// Admin web sends it via the httpOnly cookie — body field is optional for web.
     /// </summary>
+    [MaxLength(InputLimits.MaxTokenLength)]
     public string? RefreshToken { get; init; }
 }
 
@@ -130,6 +134,7 @@ public record RefreshRequest
 public record LogoutRequest
 {
     /// <summary>Refresh token to invalidate. Optional for web (reads from cookie).</summary>
+    [MaxLength(InputLimits.MaxTokenLength)]
     public string? RefreshToken { get; init; }
 }
 

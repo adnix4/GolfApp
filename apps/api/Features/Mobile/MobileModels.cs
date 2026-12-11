@@ -2,6 +2,8 @@ using System.Text.Json;
 using GolfFundraiserPro.Api.Features.Scores;
 using System.ComponentModel.DataAnnotations;
 
+using GolfFundraiserPro.Api.Common.Validation;
+
 namespace GolfFundraiserPro.Api.Features.Mobile;
 
 // ── REQUEST MODELS ─────────────────────────────────────────────────────────────
@@ -53,6 +55,7 @@ public record BatchSyncRequest
     /// team's score sync so a known eventId+teamId alone can't inject scores.
     /// </summary>
     [Required]
+    [MaxLength(InputLimits.MaxTokenLength)]
     public string SessionToken { get; init; } = string.Empty;
 
     [MaxLength(100)]
@@ -60,6 +63,7 @@ public record BatchSyncRequest
 
     [Required]
     [MinLength(1)]
+    [MaxLength(BatchSyncLimits.MaxScores, ErrorMessage = "Too many scores in one sync; send at most 100.")]
     public List<PendingScoreInput> Scores { get; init; } = new();
 }
 
@@ -79,6 +83,7 @@ public record PendingScoreInput
     /// Per-player shot breakdown: { "player-uuid": strokes }.
     /// Stored in scores.player_shots JSONB. Null if not tracked.
     /// </summary>
+    [MaxLength(InputLimits.MaxPlayerShotsJsonLength)]
     public string? PlayerShotsJson { get; init; }
 
     /// <summary>
@@ -93,6 +98,7 @@ public record PendingScoreInput
     public Dictionary<string, JsonElement>? PlayerShots { get; init; }
 
     /// <summary>Unix ms timestamp when the score was first written to SQLite on-device.</summary>
+    [Range(0L, 4_102_444_800_000L)] // up to 2100-01-01
     public long? ClientTimestampMs { get; init; }
 }
 
@@ -213,6 +219,7 @@ public record UpdateSelfRequest
     // against the player record before applying the edit, which stops anyone from
     // PATCHing an arbitrary playerId (IDOR).
     [Required]
+    [MaxLength(InputLimits.MaxTokenLength)]
     public string SessionToken { get; init; } = string.Empty;
 
     [MaxLength(100)]
@@ -352,4 +359,11 @@ public record TeamHoleScoreDto
     /// server's split instead of discarding it whenever the gross moves.
     /// </summary>
     public Dictionary<string, object>? PlayerShots { get; init; }
+}
+
+/// <summary>Batch sync limits (TestingToDoList TT13).</summary>
+public static class BatchSyncLimits
+{
+    /// <summary>A phone queues one row per hole (18) per team; 100 leaves room for re-edits.</summary>
+    public const int MaxScores = 100;
 }

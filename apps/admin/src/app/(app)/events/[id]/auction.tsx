@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTheme, MoneyInput, useClasses, Heading } from '@gfp/ui';
-import { dollarsToCents, formatCentsShort, centsToMoneyValue, formatDateTime } from '@gfp/shared-types';
+import { checkNumber, dollarsToCents, formatCentsShort, centsToMoneyValue, formatDateTime, NUMBER_LIMITS } from '@gfp/shared-types';
 import { auctionApi, resolveUrl, type AuctionItem, type CreateAuctionItemPayload } from '@/lib/api';
 import { bidIncrementWarning } from '@/lib/auctionSetup';
 import { useAuctionItemList } from '@/lib/queries';
@@ -172,6 +172,12 @@ export default function AuctionScreen() {
     const bid = dollarsToCents(form.startingBid);
     if (!form.startingBid.trim()) errs.startingBid = 'Starting bid is required.';
     else if (bid <= 0) errs.startingBid = 'Starting bid must be greater than $0.00.';
+    // The API refuses a buy-now at or below the opening bid: the first bid would buy it.
+    if (form.buyNowPrice.trim() && bid > 0 && dollarsToCents(form.buyNowPrice) <= bid) {
+      errs.buyNowPrice = 'Buy-now price must be more than the starting bid.';
+    }
+    const order = checkNumber(form.displayOrder, { label: 'Display order', ...NUMBER_LIMITS.auctionDisplayOrder, integer: true });
+    if (order.error) errs.displayOrder = order.error;
     if (showsClose) Object.assign(errs, closeErrors(form.closeDate, form.closeTime));
     setFieldErrors(errs);
     return Object.keys(errs).length === 0;
@@ -206,7 +212,7 @@ export default function AuctionScreen() {
         startingBidCents:    dollarsToCents(form.startingBid),
         bidIncrementCents:   dollarsToCents(form.bidIncrement) || 500,
         fairMarketValueCents: dollarsToCents(form.fairMarketValue),
-        displayOrder:        parseInt(form.displayOrder) || 0,
+        displayOrder:        checkNumber(form.displayOrder, { label: 'Display order', ...NUMBER_LIMITS.auctionDisplayOrder, integer: true }).value ?? 0,
         ...(form.buyNowPrice.trim()  ? { buyNowPriceCents:  dollarsToCents(form.buyNowPrice)  } : {}),
         ...(form.goal.trim()         ? { goalCents:         dollarsToCents(form.goal)          } : {}),
         ...(showsClose && closeChanged && form.closeDate
@@ -490,13 +496,14 @@ export default function AuctionScreen() {
           <Text style={styles.label}>Buy-Now Price ($) — optional</Text>
           <View style={styles.dollarRow}>
             <MoneyInput accessibilityLabel="Buy-now price, dollars"
-              style={[c.input, styles.input, styles.dollarInput]}
+              style={[c.input, styles.input, styles.dollarInput, fieldErrors.buyNowPrice && styles.inputError]}
               value={form.buyNowPrice}
               onChangeText={v => field('buyNowPrice', v)}
               placeholder="Leave blank for no buy-now option"
               placeholderTextColor={neutral.placeholder}
             />
           </View>
+          {fieldErrors.buyNowPrice && <Text style={styles.fieldError}>{fieldErrors.buyNowPrice}</Text>}
 
           {/* Closes At — only for silent types */}
           {showsClose && (
@@ -554,13 +561,14 @@ export default function AuctionScreen() {
           <Text style={styles.label}>Display Order</Text>
           <TextInput
             accessibilityLabel="Display Order"
-            style={[c.input, styles.input]}
+            style={[c.input, styles.input, fieldErrors.displayOrder && styles.inputError]}
             value={form.displayOrder}
             onChangeText={v => field('displayOrder', v.replace(/[^0-9]/g, ''))}
             keyboardType="number-pad"
             placeholder="0 = first"
             placeholderTextColor={neutral.placeholder}
           />
+          {fieldErrors.displayOrder && <Text style={styles.fieldError}>{fieldErrors.displayOrder}</Text>}
 
           {/* Photos */}
           <Text style={styles.label}>Photos</Text>

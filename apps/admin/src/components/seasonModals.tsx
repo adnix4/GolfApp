@@ -104,7 +104,7 @@ export function HandicapHistoryModal({
 // ── OVERRIDE HANDICAP ─────────────────────────────────────────────────────────
 
 export function OverrideHandicapModal({
-  visible, member, overrideIdx, overrideReason, saving,
+  visible, member, overrideIdx, overrideReason, saving, error,
   setOverrideIdx, setOverrideReason, onCancel, onSave,
 }: {
   visible:           boolean;
@@ -112,6 +112,8 @@ export function OverrideHandicapModal({
   overrideIdx:       string;
   overrideReason:    string;
   saving:            boolean;
+  /** Inline validation or save error. */
+  error?:            string | null;
   setOverrideIdx:    (v: string) => void;
   setOverrideReason: (v: string) => void;
   onCancel:          () => void;
@@ -141,6 +143,7 @@ export function OverrideHandicapModal({
         value={overrideReason} onChangeText={setOverrideReason}
         placeholder="e.g. Course adjustment" placeholderTextColor={PLACEHOLDER}
       />
+      {error ? <View style={[c.errorBox, mStyles.formError]}><Text style={c.errorText}>{error}</Text></View> : null}
     </FormModal>
   );
 }

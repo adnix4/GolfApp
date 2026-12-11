@@ -3,6 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 using FluentValidation;
+using GolfFundraiserPro.Api.Common.Validation;
 
 namespace GolfFundraiserPro.Api.Features.Teams;
 
@@ -18,7 +19,7 @@ public class RegisterTeamRequestValidator : AbstractValidator<RegisterTeamReques
         RuleFor(x => x.Players)
             .NotEmpty()
             .WithMessage("At least one player (the captain) is required.")
-            .Must(p => p.Count <= 8)
+            .MaxCount(8)
             .WithMessage("A team cannot have more than 8 players.");
 
         // No duplicate emails within the same registration request

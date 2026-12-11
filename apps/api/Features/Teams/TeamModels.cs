@@ -33,6 +33,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 using System.ComponentModel.DataAnnotations;
+using GolfFundraiserPro.Api.Common.Validation;
 using GolfFundraiserPro.Api.Domain.Enums;
 
 namespace GolfFundraiserPro.Api.Features.Teams;
@@ -119,6 +120,7 @@ public record JoinTeamRequest
     /// Expires when the event starts (see TeamService.InviteExpiry).
     /// </summary>
     [Required]
+    [MaxLength(InputLimits.MaxTokenLength)]
     public string InviteToken { get; init; } = string.Empty;
 
     /// <summary>The player joining the team.</summary>
@@ -142,9 +144,11 @@ public record RegisterFreeAgentRequest
     /// Self-reported skill level for auto-pair matching.
     /// The auto-pair algorithm groups players by skill then age for balanced teams.
     /// </summary>
+    [EnumDataType(typeof(SkillLevel))]
     public SkillLevel? SkillLevel { get; init; }
 
     /// <summary>Self-reported age group for auto-pair matching.</summary>
+    [EnumDataType(typeof(AgeGroup))]
     public AgeGroup? AgeGroup { get; init; }
 
     /// <summary>

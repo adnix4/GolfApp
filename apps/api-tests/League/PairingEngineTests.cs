@@ -49,6 +49,23 @@ public class PairingEngineTests
         return id;
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task A_group_size_below_one_is_rejected_instead_of_looping_forever(int maxPerGroup)
+    {
+        // BuildGroups steps by maxPerGroup, so 0 or a negative never ended (TT13).
+        var c = Build();
+        AddMember(c, "a", 10); AddMember(c, "b", 11);
+
+        // Task.Run so a regression fails after 5s instead of hanging the run.
+        var generate = Task.Run(() => c.Engine.GenerateAsync(c.RoundId, maxPerGroup, default));
+        var finished = await Task.WhenAny(generate, Task.Delay(TimeSpan.FromSeconds(5)));
+
+        Assert.Same(generate, finished);
+        await Assert.ThrowsAsync<GolfFundraiserPro.Api.Common.Middleware.ValidationException>(() => generate);
+    }
+
     [Fact]
     public async Task Splits_members_into_groups_of_the_max_size()
     {

@@ -3,7 +3,7 @@ import {
   View, Text, Pressable, Modal, TextInput, StyleSheet, ActivityIndicator, ScrollView,
 } from 'react-native';
 import { useTheme, useClasses, Heading } from '@gfp/ui';
-import { digitsOnly, fmtPhoneInput, isValidPhone, PHONE_INVALID } from '@gfp/shared-types';
+import { checkNumber, digitsOnly, fmtPhoneInput, isValidPhone, NUMBER_LIMITS, PHONE_INVALID } from '@gfp/shared-types';
 import { playersApi, type Team, type Player, type AddPlayerPayload } from '@/lib/api';
 import { formStyles } from './formStyles';
 import { fontSize, radius, spacing, neutral } from '@gfp/theme';
@@ -67,9 +67,8 @@ export function PlayerFormModal({ visible, eventId, teamId, teams, player, title
     if (digitsOnly(phone) && !isValidPhone(phone)) {
       setError(PHONE_INVALID); return false;
     }
-    if (handicap.trim() && isNaN(Number(handicap))) {
-      setError('Handicap must be a number.'); return false;
-    }
+    const hcp = checkNumber(handicap, { label: 'Handicap index', ...NUMBER_LIMITS.handicapIndex });
+    if (hcp.error) { setError(hcp.error); return false; }
     return true;
   }
 

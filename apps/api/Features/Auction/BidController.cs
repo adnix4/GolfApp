@@ -92,7 +92,7 @@ public class BidController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> GetPlayerBids(
         [FromRoute] Guid playerId,
-        [FromQuery] string? sessionToken,
+        [FromQuery, System.ComponentModel.DataAnnotations.MaxLength(GolfFundraiserPro.Api.Common.Validation.InputLimits.MaxTokenLength)] string? sessionToken,
         CancellationToken ct)
     {
         var history = await _auction.GetPlayerBidsAsync(playerId, sessionToken, ct);

@@ -135,6 +135,11 @@ function ChallengeWinnerCard({ eventId, challenge, teams, onSaved }: {
       setFormError('The measurement must be a number, e.g. 4.5.');
       return;
     }
+    // Matches the API's [Range(0, 1000)] on RecordChallengeResultRequest.ResultValue.
+    if (parsed != null && parsed > 1000) {
+      setFormError('The measurement must be 1,000 or less.');
+      return;
+    }
     setSaving(true);
     setFormError(null);
     try {
