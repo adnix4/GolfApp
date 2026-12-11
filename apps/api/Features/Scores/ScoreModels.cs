@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
+using GolfFundraiserPro.Api.Common.Validation;
+
 namespace GolfFundraiserPro.Api.Features.Scores;
 
 // ── REQUEST MODELS ─────────────────────────────────────────────────────────────
@@ -29,6 +31,7 @@ public record SubmitScoreRequest
     public string DeviceId { get; init; } = "admin-dashboard";
 
     /// <summary>Per-player shot totals as JSON: { "playerId": shots }. Null if not tracked.</summary>
+    [MaxLength(InputLimits.MaxPlayerShotsJsonLength)]
     public string? PlayerShotsJson { get; init; }
 }
 
@@ -42,6 +45,7 @@ public record UpdateScoreRequest
     public short? Putts { get; init; }
 
     /// <summary>Per-player shot totals as JSON: { "playerId": shots }. Null if not tracked.</summary>
+    [MaxLength(InputLimits.MaxPlayerShotsJsonLength)]
     public string? PlayerShotsJson { get; init; }
 }
 
@@ -74,6 +78,7 @@ public record QrCollectRequest
     /// The API decodes it, verifies the HMAC signature, and imports the scores.
     /// </summary>
     [Required]
+    [MaxLength(InputLimits.MaxQrPayloadLength)]
     public string Payload { get; init; } = string.Empty;
 }
 

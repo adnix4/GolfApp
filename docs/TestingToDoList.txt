@@ -70,6 +70,40 @@ Minor
          decode base64 without the fixed "==" padding. Small; no tests today.
          DONE 2026-10-24 with D23 (problemList); QrServiceTests covers it.
 
+Input validation
+[x] TT13 Every value a caller sends the API has a type and range check, and
+         an out-of-range value gets a message that names the limit.
+         DONE 2026-12-10 (branch chore/input-validation-coverage):
+         - Validators/InputBoundsAuditTests walks every controller action and
+           fails when a body/query number has no lower+upper bound, a string
+           no max length, an enum no defined-value check, or a list no max
+           count. It found 146; all are now bounded. New fields must be too.
+           Shared limits: Common/Validation/InputLimits.cs (money capped at
+           $999,999.99, Stripe's single-charge maximum). Use OneOf/MaxCount there
+           instead of Must() so the audit can see the bound.
+         - API errors: a rejected field now answers { error, code:
+           VALIDATION_ERROR, details } (Common/Validation/
+           ValidationErrorResponse.cs) instead of ValidationProblemDetails. The
+           apps used to show "Some entries are invalid"; they now show the
+           reason. Wrong JSON types read "Hole number must be a whole number…"
+           instead of System.Text.Json's internals.
+         - Bugs found: generate-pairings with maxPerGroup <= 0 looped forever
+           (PairingEngine); auction items took a negative starting bid or a
+           $0 increment, and $0/negative bids and pledges were accepted on a
+           donation item with no minimum; sponsor EDIT had no validator (any
+           logo/website string, and create accepted javascript: websites);
+           theme-override colors in event config were never checked; season
+           StandingMethod was stored unchecked; integer enum values (e.g.
+           "status": 42) bound to undefined enums.
+         - Forms: shared-types checkNumber()/NUMBER_LIMITS replace
+           parseInt(x) || default in admin league/season/override/auction
+           forms (bad text used to become a default silently); the mobile
+           stroke stepper warns at its limit instead of ignoring the tap.
+         Tests: API 954 → 1020 (InputBoundsAudit, InputLimitValidator,
+         ValidationErrorResponse, pairing guard); JS +20. API line coverage
+         62.0% excluding migrations (was 54.3% after TT2/TT3); every
+         *Validators.cs file 93–100%.
+
 ## The evaluation (2026-10-05)
 
 ### Method

@@ -703,7 +703,7 @@ public class LeagueService
 
     // ── SCORING ───────────────────────────────────────────────────────────────
 
-    private const int MaxGrossPerHole = 20;
+    private const int MaxGrossPerHole = LeagueLimits.MaxGrossPerHole;
 
     public async Task SubmitScoreAsync(
         Guid orgId, Guid leagueId, Guid seasonId, Guid roundId,

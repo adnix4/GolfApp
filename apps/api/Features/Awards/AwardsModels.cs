@@ -1,5 +1,8 @@
 using System.Text.Json.Serialization;
 
+using System.ComponentModel.DataAnnotations;
+using GolfFundraiserPro.Api.Common.Validation;
+
 namespace GolfFundraiserPro.Api.Features.Awards;
 
 // ── STORED (events.awards_config) ────────────────────────────────────────────
@@ -23,14 +26,17 @@ public sealed record StoredAward
 /// </summary>
 public sealed record SaveAwardsRequest
 {
+    [MaxLength(50)]
     public List<SaveAwardItem> Awards { get; init; } = new();
 }
 
 public sealed record SaveAwardItem
 {
+    [Required, MaxLength(50)]
     public string  Key            { get; init; } = string.Empty;
     public bool    Enabled        { get; init; }
     /// <summary>Blank or the default name stores no override.</summary>
+    [MaxLength(100)]
     public string? Name           { get; init; }
     public Guid?   WinnerPlayerId { get; init; }
 }

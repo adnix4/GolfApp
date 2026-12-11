@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildFlightPayload, changedHoles, flightRangeLabel, holeInputsFrom, parseSkinsPot, scorableMembers,
+  buildFlightPayload, changedHoles, checkHandicapOverride, flightRangeLabel, holeInputsFrom, parseSkinsPot,
+  scorableMembers, MAX_SKINS_POT_CENTS,
 } from '../lib/leagueAdmin';
 import type { LeagueMember, LeagueScorecard, RoundAbsence } from '../lib/api';
 
@@ -70,6 +71,11 @@ describe('parseSkinsPot', () => {
   it.each(['-1', 'two'])('rejects %s', value => {
     expect(parseSkinsPot(value).error).toBeTruthy();
   });
+
+  it('caps the pot at the API limit of $1,000 per golfer per hole (TT13)', () => {
+    expect(parseSkinsPot('1000')).toEqual({ cents: MAX_SKINS_POT_CENTS });
+    expect(parseSkinsPot('1000.01').error).toBe('The skins pot can be at most $1000 per golfer per hole.');
+  });
 });
 
 describe('buildFlightPayload', () => {
@@ -87,6 +93,31 @@ describe('buildFlightPayload', () => {
   it('rejects a backwards range and non-numbers', () => {
     expect(buildFlightPayload({ name: 'A', minHandicap: '10', maxHandicap: '5' }).error).toBeTruthy();
     expect(buildFlightPayload({ name: 'A', minHandicap: 'low', maxHandicap: '' }).error).toBeTruthy();
+  });
+
+  it('keeps flight bounds within -10 and 54, as the API does (TT13)', () => {
+    expect(buildFlightPayload({ name: 'A', minHandicap: '-10.5', maxHandicap: '' }).error)
+      .toBe('Flight handicaps must be between -10 and 54.');
+    expect(buildFlightPayload({ name: 'A', minHandicap: '', maxHandicap: '60' }).error)
+      .toBe('Flight handicaps must be between -10 and 54.');
+    expect(buildFlightPayload({ name: 'A', minHandicap: '-10', maxHandicap: '54' }).error).toBeUndefined();
+  });
+});
+
+describe('checkHandicapOverride', () => {
+  it('accepts a 0-54 index with a reason', () => {
+    expect(checkHandicapOverride('12.4', ' Course adjustment ')).toEqual({ index: 12.4 });
+  });
+
+  it.each([
+    ['',    'r', 'New handicap index is required.'],
+    ['abc', 'r', 'New handicap index must be a number.'],
+    ['-1',  'r', 'New handicap index must be between 0 and 54.'],
+    ['55',  'r', 'New handicap index must be between 0 and 54.'],
+    ['10',  ' ', 'Give a reason for the override.'],
+  ])('index %j, reason %j -> %s', (idx, reason, message) => {
+    // Used to send parseFloat(idx) unchecked, and to do nothing when the reason was blank.
+    expect(checkHandicapOverride(idx, reason).error).toBe(message);
   });
 });
 

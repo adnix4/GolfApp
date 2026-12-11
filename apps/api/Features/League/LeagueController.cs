@@ -123,7 +123,10 @@ public class LeagueController : ControllerBase
     [HttpPost("{leagueId:guid}/seasons/{seasonId:guid}/rounds/{roundId:guid}/generate-pairings")]
     public async Task<IActionResult> GeneratePairings(
         Guid leagueId, Guid seasonId, Guid roundId,
-        [FromQuery] int maxPerGroup = 4, CancellationToken ct = default) =>
+        // 0 or less used to loop forever in PairingEngine.BuildGroups (TT13).
+        [FromQuery, System.ComponentModel.DataAnnotations.Range(1, 5,
+            ErrorMessage = "Group size must be between 1 and 5 golfers.")] int maxPerGroup = 4,
+        CancellationToken ct = default) =>
         Ok(await _svc.GeneratePairingsAsync(OrgId, leagueId, seasonId, roundId, maxPerGroup, ct));
 
     [HttpPatch("{leagueId:guid}/seasons/{seasonId:guid}/rounds/{roundId:guid}/pairings")]
@@ -148,7 +151,10 @@ public class LeagueController : ControllerBase
     [HttpPost("{leagueId:guid}/seasons/{seasonId:guid}/rounds/{roundId:guid}/close")]
     public async Task<IActionResult> CloseRound(
         Guid leagueId, Guid seasonId, Guid roundId,
-        [FromQuery] int skinsPotCentsPerHolePerPlayer = 0, CancellationToken ct = default)
+        [FromQuery, System.ComponentModel.DataAnnotations.Range(0, LeagueLimits.MaxSkinsPotCents,
+            ErrorMessage = "Skins pot must be between $0 and $1,000 per hole per golfer.")]
+        int skinsPotCentsPerHolePerPlayer = 0,
+        CancellationToken ct = default)
     {
         await _svc.CloseRoundAsync(OrgId, leagueId, seasonId, roundId, skinsPotCentsPerHolePerPlayer, ct);
         return NoContent();

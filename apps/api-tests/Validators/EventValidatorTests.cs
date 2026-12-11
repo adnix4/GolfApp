@@ -70,11 +70,13 @@ public class EventValidatorTests
     [InlineData(0, true)]
     [InlineData(5000, true)]
     [InlineData(-1, false)]
-    public void Entry_fee_cannot_be_negative(int cents, bool valid)
-    {
-        var req = Create() with { Config = new EventConfigDto { EntryFeeCents = cents } };
-        Assert.Equal(valid, new CreateEventRequestValidator().Validate(req).IsValid);
-    }
+    public void Entry_fee_cannot_be_negative(int cents, bool valid) =>
+        // [Range] on EventConfigDto since TT13; MVC validates it as a nested object.
+        Assert.Equal(valid, ConfigIsValid(new EventConfigDto { EntryFeeCents = cents }));
+
+    private static bool ConfigIsValid(EventConfigDto config) =>
+        System.ComponentModel.DataAnnotations.Validator.TryValidateObject(
+            config, new System.ComponentModel.DataAnnotations.ValidationContext(config), null, validateAllProperties: true);
 
     // ── Update (every field optional) ───────────────────────────────────────
 
@@ -89,9 +91,9 @@ public class EventValidatorTests
         Assert.True(Fails(v, new UpdateEventRequest { Holes = 12 }, "Holes"));
         Assert.True(Fails(v, new UpdateEventRequest { Name = new string('x', 201) }, "Name"));
         Assert.True(Fails(v, new UpdateEventRequest { StartAt = DateTime.UtcNow.AddDays(-1) }, "StartAt"));
-        Assert.False(v.Validate(new UpdateEventRequest { Config = new EventConfigDto { EntryFeeCents = -5 } }).IsValid);
-        Assert.False(v.Validate(new UpdateEventRequest { Config = new EventConfigDto { MaxTeams = 0 } }).IsValid);
-        Assert.True(v.Validate(new UpdateEventRequest { Config = new EventConfigDto { MaxTeams = 1 } }).IsValid);
+        Assert.False(ConfigIsValid(new EventConfigDto { EntryFeeCents = -5 }));
+        Assert.False(ConfigIsValid(new EventConfigDto { MaxTeams = 0 }));
+        Assert.True(ConfigIsValid(new EventConfigDto { MaxTeams = 1 }));
     }
 
     // ── Course ──────────────────────────────────────────────────────────────

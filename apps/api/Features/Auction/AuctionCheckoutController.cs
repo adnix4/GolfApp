@@ -66,7 +66,7 @@ public class AuctionCheckoutController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> GetPlayerCart(
         [FromRoute] Guid playerId,
-        [FromQuery] string? sessionToken,
+        [FromQuery, System.ComponentModel.DataAnnotations.MaxLength(GolfFundraiserPro.Api.Common.Validation.InputLimits.MaxTokenLength)] string? sessionToken,
         CancellationToken ct)
     {
         var cart = await _checkout.GetPlayerCartAsync(playerId, sessionToken, ct);

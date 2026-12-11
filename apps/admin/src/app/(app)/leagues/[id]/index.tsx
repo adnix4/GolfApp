@@ -12,7 +12,7 @@ import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useLeagueName } from './_layout';
 import { DateTimeField } from '@/components/DateTimeField';
 import { validateDateRange } from '@/lib/dateTime';
-import { formatDateOnly } from '@gfp/shared-types';
+import { checkNumber, formatDateOnly, NUMBER_LIMITS } from '@gfp/shared-types';
 import { fontSize, radius, spacing, status, neutral } from '@gfp/theme';
 
 export default function LeagueDetailScreen() {
@@ -25,9 +25,8 @@ export default function LeagueDetailScreen() {
   const seasonList  = useSeasonList(id ?? '');
   const seasons     = seasonList.data ?? [];
   const loading     = seasonList.isPending;
-  const [actionError, setError]     = useState<string | null>(null);
-  const error = actionError
-    ?? (seasonList.error ? (seasonList.error.message || 'Failed to load seasons.') : null);
+  // Save errors show inside the New Season form (numErrs.save); this banner is for loading.
+  const error = seasonList.error ? (seasonList.error.message || 'Failed to load seasons.') : null;
   const [showCreate, setShowCreate] = useState(false);
 
   const [sName, setSName]     = useState('');
@@ -38,6 +37,7 @@ export default function LeagueDetailScreen() {
   const [counted, setCounted] = useState('0');
   const [method, setMethod]   = useState('TotalNet');
   const [saving, setSaving]   = useState(false);
+  const [numErrs, setNumErrs] = useState<{ name?: string; rounds?: string; counted?: string; save?: string }>({});
 
   const leagueName = useLeagueName();
   useDocumentTitle(leagueName ? `${leagueName} - Seasons` : 'GFP Leagues');
@@ -46,29 +46,41 @@ export default function LeagueDetailScreen() {
     if (!id) return;
     const errs = validateDateRange(start, end);
     setDateErrs(errs);
-    if (!sName.trim() || errs.start || errs.end) return;
+    // Used to be parseInt(rounds) || 18 and parseInt(counted) || 0: bad text was
+    // silently swapped for a default, and "-4" or "500" went to the API as-is.
+    const total   = checkNumber(rounds,  { label: 'Total rounds', ...NUMBER_LIMITS.seasonRounds, integer: true, required: true });
+    const counts  = checkNumber(counted, { label: 'Rounds counted', min: 0, max: total.value ?? NUMBER_LIMITS.seasonRounds.max, integer: true });
+    const nErrs = {
+      name:    sName.trim() ? undefined : 'Season name is required.',
+      rounds:  total.error ?? undefined,
+      counted: counts.error && total.value !== null && (counts.value ?? 0) > total.value
+        ? "Rounds counted can't be more than the total rounds."
+        : counts.error ?? undefined,
+    };
+    setNumErrs(nErrs);
+    if (nErrs.name || nErrs.rounds || nErrs.counted || errs.start || errs.end) return;
     setSaving(true);
     try {
       await leagueApi.createSeason(id, {
         name: sName.trim(),
-        totalRounds: parseInt(rounds) || 18,
+        totalRounds: total.value!,
         startDate: start,
         endDate: end,
-        roundsCounted: parseInt(counted) || 0,
+        roundsCounted: counts.value ?? 0,
         standingMethod: method,
       });
       setShowCreate(false);
       resetForm();
       await queryClient.invalidateQueries({ queryKey: leagueKeys.all });
     } catch (e: unknown) {
-      setError((e as Error).message);
+      setNumErrs({ save: (e as Error).message });
     } finally {
       setSaving(false);
     }
   }
 
   function resetForm() {
-    setSName(''); setRounds('18'); setStart(''); setEnd(''); setDateErrs({});
+    setSName(''); setRounds('18'); setStart(''); setEnd(''); setDateErrs({}); setNumErrs({});
     setCounted('0'); setMethod('TotalNet');
   }
 
@@ -158,6 +170,7 @@ export default function LeagueDetailScreen() {
           value={sName} onChangeText={setSName} placeholder="2026 Spring Season"
           placeholderTextColor={neutral.placeholder}
         />
+        {!!numErrs.name && <Text style={styles.fieldError}>{numErrs.name}</Text>}
 
         <View style={styles.row}>
           <View style={styles.half}>
@@ -198,6 +211,7 @@ export default function LeagueDetailScreen() {
               value={rounds} onChangeText={setRounds} keyboardType="numeric"
               placeholderTextColor={neutral.placeholder}
             />
+            {!!numErrs.rounds && <Text style={styles.fieldError}>{numErrs.rounds}</Text>}
           </View>
           <View style={styles.half}>
             <Text style={c.fieldLabel}>Rounds Counted (0=all)</Text>
@@ -207,6 +221,7 @@ export default function LeagueDetailScreen() {
               value={counted} onChangeText={setCounted} keyboardType="numeric"
               placeholderTextColor={neutral.placeholder}
             />
+            {!!numErrs.counted && <Text style={styles.fieldError}>{numErrs.counted}</Text>}
           </View>
         </View>
 
@@ -224,6 +239,7 @@ export default function LeagueDetailScreen() {
             </Pressable>
           ))}
         </View>
+        {!!numErrs.save && <Text accessibilityRole="alert" style={styles.fieldError}>{numErrs.save}</Text>}
       </FormModal>
     </View>
   );

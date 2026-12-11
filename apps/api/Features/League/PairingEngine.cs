@@ -21,6 +21,11 @@ public class PairingEngine
     public async Task<List<PairingGroupResponse>> GenerateAsync(
         Guid roundId, int maxPerGroup, CancellationToken ct)
     {
+        // BuildGroups steps by maxPerGroup: 0 or less never ends (TT13). The
+        // controller's [Range] stops it at the door; this guards every caller.
+        if (maxPerGroup < 1)
+            throw new Common.Middleware.ValidationException("Group size must be at least 1 golfer.");
+
         var round = await _db.LeagueRounds
             .Include(r => r.Season)
             .FirstOrDefaultAsync(r => r.Id == roundId, ct)

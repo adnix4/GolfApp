@@ -4,12 +4,12 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme, useClasses, AsyncSection, FormModal, PrimaryButton, MoneyInput, Heading } from '@gfp/ui';
-import { dollarsToCents } from '@gfp/shared-types';
+import { checkNumber, dollarsToCents, NUMBER_LIMITS } from '@gfp/shared-types';
 import { useQueryClient } from '@tanstack/react-query';
 import { leagueApi } from '@/lib/api';
 import { leagueKeys, useLeagueList } from '@/lib/queries';
 import { useResponsive } from '@/lib/responsive';
-import { fontSize, radius, spacing, neutral } from '@gfp/theme';
+import { fontSize, radius, spacing, neutral, status } from '@gfp/theme';
 
 const FORMATS    = ['Stableford', 'Stroke', 'Match'];
 const HC_SYSTEMS = ['Club', 'USGA'];
@@ -35,6 +35,8 @@ export default function LeaguesScreen() {
   const [hcCap, setHcCap]       = useState('36');
   const [dues, setDues]         = useState('');
   const [saving, setSaving]     = useState(false);
+  // Shown inside the form: the screen-level error sits behind the modal.
+  const [formError, setFormError] = useState<string | null>(null);
 
   const { refetch } = leagueList;
   const load = useCallback(() => {
@@ -43,22 +45,27 @@ export default function LeaguesScreen() {
   }, [refetch]);
 
   async function handleCreate() {
-    if (!name.trim()) return;
+    if (!name.trim()) { setFormError('League name is required.'); return; }
+    // Used to be parseFloat(hcCap) || 36: "abc" became 36 and 99 went to the API unchecked.
+    const cap = checkNumber(hcCap, { label: 'Handicap cap', ...NUMBER_LIMITS.handicapIndex, required: true });
+    if (cap.error) { setFormError(cap.error); return; }
+    setFormError(null);
     setSaving(true);
     try {
       await leagueApi.create({
         name: name.trim(),
         format,
         handicapSystem: hcSystem,
-        handicapCap: parseFloat(hcCap) || 36,
+        handicapCap: cap.value!,
         duesCents: dollarsToCents(dues),
       });
       setShowCreate(false);
+      setFormError(null);
       setName(''); setFormat('Stableford'); setHcSystem('Club');
       setHcCap('36'); setDues('');
       await queryClient.invalidateQueries({ queryKey: leagueKeys.all });
     } catch (e: unknown) {
-      setError((e as Error).message);
+      setFormError((e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -119,7 +126,7 @@ export default function LeaguesScreen() {
       <FormModal
         visible={showCreate}
         title="New League"
-        onClose={() => setShowCreate(false)}
+        onClose={() => { setShowCreate(false); setFormError(null); }}
         onSubmit={handleCreate}
         submitLabel="Create"
         loading={saving}
@@ -182,6 +189,9 @@ export default function LeaguesScreen() {
               </View>
             </View>
 
+            {!!formError && (
+              <Text accessibilityRole="alert" style={styles.formError}>{formError}</Text>
+            )}
       </FormModal>
     </View>
   );
@@ -189,6 +199,7 @@ export default function LeaguesScreen() {
 
 const styles = StyleSheet.create({
   root:         { flex: 1 },
+  formError:    { fontSize: fontSize.xs, color: status.dangerText, marginTop: spacing[3] },
   header:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing[5], borderBottomWidth: 1 },
   title:        { fontSize: fontSize.title, fontWeight: '700' },
   list:         { padding: spacing[3] },

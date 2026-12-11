@@ -21,6 +21,7 @@ public record CreateSponsorRequest
     public string? Tagline { get; init; }
 
     [Required]
+    [EnumDataType(typeof(SponsorTier))]
     public SponsorTier Tier { get; init; }
 
     /// <summary>Sponsor's committed donation to the event, in US cents.</summary>
@@ -40,6 +41,7 @@ public record UpdateSponsorRequest
     [MaxLength(500)] public string? LogoUrl    { get; init; }
     [MaxLength(500)] public string? WebsiteUrl { get; init; }
     [MaxLength(200)] public string? Tagline    { get; init; }
+    [EnumDataType(typeof(SponsorTier))]
     public SponsorTier?         Tier       { get; init; }
     [Range(0, 10_000_000)] public int? DonationAmountCents { get; init; }
     public SponsorPlacementsDto? Placements { get; init; }
@@ -75,6 +77,7 @@ public record CreateChallengeRequest
     public short? HoleNumber { get; init; }
 
     [Required]
+    [EnumDataType(typeof(ChallengeType))]
     public ChallengeType ChallengeType { get; init; }
 
     [Required, MaxLength(500)]
@@ -94,6 +97,7 @@ public record UpdateChallengeRequest
 {
     [Range(1, 18)]
     public short? HoleNumber { get; init; }
+    [EnumDataType(typeof(ChallengeType))]
     public ChallengeType? ChallengeType { get; init; }
     [MaxLength(500)] public string? Description      { get; init; }
     [MaxLength(500)] public string? PrizeDescription { get; init; }
@@ -152,6 +156,7 @@ public record RecordChallengeResultRequest
     ///   closest_to_pin / longest_drive → distance in yards
     ///   putting → total putts
     /// </summary>
+    [Range(0, 1000, ErrorMessage = "Result must be between 0 and 1,000.")]
     public float? ResultValue { get; init; }
 
     [MaxLength(500)]

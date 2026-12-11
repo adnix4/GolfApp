@@ -71,7 +71,7 @@ public class QrController : ControllerBase
     [ProducesResponseType(typeof(QrScanResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<QrScanResponse>> Scan(
-        [FromQuery] string token,
+        [FromQuery, System.ComponentModel.DataAnnotations.MaxLength(GolfFundraiserPro.Api.Common.Validation.InputLimits.MaxTokenLength)] string token,
         CancellationToken ct)
     {
         var response = await _qrService.ScanAsync(token, ct);

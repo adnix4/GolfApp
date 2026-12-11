@@ -15,6 +15,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 using System.ComponentModel.DataAnnotations;
+using GolfFundraiserPro.Api.Common.Validation;
 using System.Text.Json.Serialization;
 using GolfFundraiserPro.Api.Domain.Enums;
 
@@ -63,8 +64,10 @@ public record UpdateEventRequest
     [MaxLength(200)]
     public string? Name { get; init; }
 
+    [EnumDataType(typeof(EventFormat))]
     public EventFormat? Format { get; init; }
 
+    [EnumDataType(typeof(EventStartType))]
     public EventStartType? StartType { get; init; }
 
     public short? Holes { get; init; }
@@ -81,6 +84,7 @@ public record UpdateEventRequest
     ///   Any          → Cancelled
     /// Invalid transitions are rejected with 400 INVALID_TRANSITION.
     /// </summary>
+    [EnumDataType(typeof(EventStatus))]
     public EventStatus? Status { get; init; }
 
     /// <summary>Partial config update — only provided keys are merged into the JSONB.</summary>
@@ -160,9 +164,9 @@ public record CourseHoleRequest
     [Range(1, 18)]
     public short HandicapIndex { get; init; } = 1;
 
-    public int? YardageWhite { get; init; }
-    public int? YardageBlue  { get; init; }
-    public int? YardageRed   { get; init; }
+    [Range(1, InputLimits.MaxYardage)] public int? YardageWhite { get; init; }
+    [Range(1, InputLimits.MaxYardage)] public int? YardageBlue  { get; init; }
+    [Range(1, InputLimits.MaxYardage)] public int? YardageRed   { get; init; }
 }
 
 /// <summary>
@@ -221,10 +225,12 @@ public class EventConfigDto
 
     /// <summary>Maximum number of teams allowed.  null = unlimited.</summary>
     [JsonPropertyName("maxTeams")]
+    [Range(1, EventLimits.MaxTeams, ErrorMessage = "Max teams must be between 1 and {2}.")]
     public int? MaxTeams { get; set; }
 
     /// <summary>Minutes between tee times for tee_times-start events.</summary>
     [JsonPropertyName("teeIntervalMinutes")]
+    [Range(1, EventLimits.MaxTeeIntervalMinutes, ErrorMessage = "Tee interval must be between 1 and {2} minutes.")]
     public int? TeeIntervalMinutes { get; set; }
 
     /// <summary>If true, individual free agent registration is enabled.</summary>
@@ -247,17 +253,18 @@ public class EventConfigDto
 
     /// <summary>Per-golfer entry fee in cents.  e.g. 15000 = $150.00 per golfer.</summary>
     [JsonPropertyName("entryFeeCents")]
+    [Range(0, InputLimits.MaxMoneyCents, ErrorMessage = "Entry fee must be between $0.00 and $999,999.99.")]
     public int? EntryFeeCents { get; set; }
 }
 
 /// <summary>5-token theme override stored inside events.config JSONB.</summary>
 public class ThemeOverrideDto
 {
-    [JsonPropertyName("primary")]   public string? Primary   { get; set; }
-    [JsonPropertyName("action")]    public string? Action    { get; set; }
-    [JsonPropertyName("accent")]    public string? Accent    { get; set; }
-    [JsonPropertyName("highlight")] public string? Highlight { get; set; }
-    [JsonPropertyName("surface")]   public string? Surface   { get; set; }
+    [JsonPropertyName("primary")]   [MaxLength(7), RegularExpression(HexColor.Pattern, ErrorMessage = HexColor.Message)] public string? Primary   { get; set; }
+    [JsonPropertyName("action")]    [MaxLength(7), RegularExpression(HexColor.Pattern, ErrorMessage = HexColor.Message)] public string? Action    { get; set; }
+    [JsonPropertyName("accent")]    [MaxLength(7), RegularExpression(HexColor.Pattern, ErrorMessage = HexColor.Message)] public string? Accent    { get; set; }
+    [JsonPropertyName("highlight")] [MaxLength(7), RegularExpression(HexColor.Pattern, ErrorMessage = HexColor.Message)] public string? Highlight { get; set; }
+    [JsonPropertyName("surface")]   [MaxLength(7), RegularExpression(HexColor.Pattern, ErrorMessage = HexColor.Message)] public string? Surface   { get; set; }
 }
 
 // ── RESPONSE MODELS ───────────────────────────────────────────────────────────
@@ -275,9 +282,11 @@ public class ThemeOverrideDto
 public record UpdateEventBrandingRequest
 {
     /// <summary>Absolute URL or /uploads/… relative path. null = no change.</summary>
+    [MaxLength(InputLimits.MaxUrlLength)]
     public string? LogoUrl { get; init; }
 
     /// <summary>Serialized GFPTheme JSON. null = no change.</summary>
+    [MaxLength(InputLimits.MaxThemeJsonLength)]
     public string? ThemeJson { get; init; }
 
     /// <summary>Event-specific mission statement. null = no change.</summary>
@@ -777,4 +786,12 @@ public record PublicDonateIntentResponse
 
     /// <summary>Stripe PaymentIntent client secret for Elements in the browser.</summary>
     public string ClientSecret { get; init; } = string.Empty;
+}
+
+/// <summary>Event-level input limits (TestingToDoList TT13).</summary>
+public static class EventLimits
+{
+    /// <summary>A shotgun field tops out near 36–40 teams; tee-time events run longer, never this long.</summary>
+    public const int MaxTeams = 500;
+    public const int MaxTeeIntervalMinutes = 60;
 }
