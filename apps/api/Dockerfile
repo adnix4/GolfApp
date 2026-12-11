@@ -41,7 +41,7 @@
 # .NET patch, so a new runtime would ship with no 72h cooldown. sdk and aspnet
 # come from the SAME .NET release, which must match global.json's SDK.
 # npm run check-updates:platform picks the next one (and --apply writes it).
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
 
 WORKDIR /src
 
@@ -67,7 +67,7 @@ RUN --mount=type=secret,id=sixlabors_license_key,env=SixLaborsLicenseKey \
 
 # ── STAGE 2: RUNTIME ──────────────────────────────────────────────────────────
 # Use the ASP.NET runtime image (not SDK) — much smaller, no build tools.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS runtime
 
 WORKDIR /app
 
