@@ -84,13 +84,13 @@
   <ItemGroup>
     <!-- ── SWAGGER ── -->
     <PackageReference Include="AWSSDK.S3" Version="4.1.4" />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.16" />
     <PackageReference Include="StackExchange.Redis" Version="2.13.23" />
     <PackageReference Include="Stripe.net" Version="45.14.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="9.0.6" />
 
     <!-- ── EF CORE + POSTGRES ── -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
       <!--
         PrivateAssets="all" means this package is used at development time
         (for running migrations) but is NOT included in the published output.
@@ -108,8 +108,8 @@
     <PackageReference Include="NetTopologySuite" Version="2.6.0" />
 
     <!-- ── AUTHENTICATION ── -->
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
     <!-- Direct pin over the transitive 10.0.2 (via Microsoft.IdentityModel.Tokens)
          for GHSA-jhxf-6qff-p2jg (HIGH, .NET DoS), fixed in 10.0.16. Published
