@@ -110,7 +110,7 @@
     <!-- ── AUTHENTICATION ── -->
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
     <!-- Direct pin over the transitive 10.0.2 (via Microsoft.IdentityModel.Tokens)
          for GHSA-jhxf-6qff-p2jg (HIGH, .NET DoS), fixed in 10.0.16. Published
          2026-12-10, inside the 72h cooldown; pinned early with the user's approval.
