@@ -111,6 +111,11 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
+    <!-- Direct pin over the transitive 10.0.2 (via Microsoft.IdentityModel.Tokens)
+         for GHSA-jhxf-6qff-p2jg (HIGH, .NET DoS), fixed in 10.0.16. Published
+         2026-12-10, inside the 72h cooldown; pinned early with the user's approval.
+         Drop this line once IdentityModel brings in >= 10.0.16 itself. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 
     <!-- ── EMAIL ── -->
     <PackageReference Include="SendGrid" Version="9.29.3" />
