@@ -17,6 +17,7 @@ import {
   fetchMyCheckout, confirmMyCheckout,
   fetchInvitePreview, joinTeam,
   fetchTeammateInvite, issueTeammateInvite,
+  fetchPublicAwards,
 } from '../lib/api';
 import type { PendingScore } from '../lib/api';
 
@@ -133,6 +134,25 @@ describe('fetchLeaderboard', () => {
   it('throws when the server returns an error', async () => {
     mockErr(503, { error: 'Service unavailable' });
     await expect(fetchLeaderboard('CODE')).rejects.toThrow('Service unavailable');
+  });
+});
+
+// ── fetchPublicAwards (AW1) ───────────────────────────────────────────────────
+
+describe('fetchPublicAwards', () => {
+  it('reads the public awards endpoint and fills in missing lists', async () => {
+    mockOk({ final: true, challenges: [{ id: 'c1', teamName: 'Eagles' }] });
+    const result = await fetchPublicAwards('TESTCODE');
+    const [url] = mockFetch.mock.calls[0] as [string];
+    expect(url).toContain('/pub/events/TESTCODE/awards');
+    expect(result).toEqual({ final: true, awards: [], challenges: [{ id: 'c1', teamName: 'Eagles' }] });
+  });
+
+  it('is null on an error status or a network failure', async () => {
+    mockErr(404);
+    expect(await fetchPublicAwards('GONE')).toBeNull();
+    mockFetch.mockRejectedValueOnce(new Error('offline'));
+    expect(await fetchPublicAwards('CODE')).toBeNull();
   });
 });
 

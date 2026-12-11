@@ -11,11 +11,14 @@ import { confirmLeaveEvent, unsyncedHoleCount } from '@/lib/confirmLeave';
 // Same challenge popup as the scorecard (the shared DialogFrame, sponsor highlighted).
 import { ChallengeDetailModal } from '@/components/scorecardComponents';
 import { ColumnHeader, ColumnTip, useColumnTip } from '@/components/scorecard/ColumnTip';
+import { RoundWinners } from '@/components/RoundWinners';
 import {
+  fetchPublicAwards,
   fetchPublicChallenges,
   type SyncConflictDto,
   type ChallengeCacheDto,
 } from '@/lib/api';
+import type { PublicAwards } from '@gfp/shared-types';
 import { fontSize, radius, spacing, status, neutral } from '@gfp/theme';
 
 // ── CONFLICT CARD ─────────────────────────────────────────────────────────────
@@ -52,6 +55,7 @@ export default function SyncScreen() {
   const [conflicts,         setConflicts]         = useState<SyncConflictDto[]>([]);
   const [challenges,        setChallenges]        = useState<ChallengeCacheDto[]>([]);
   const [selectedChallenge, setSelectedChallenge] = useState<ChallengeCacheDto | null>(null);
+  const [winners,           setWinners]           = useState<PublicAwards | null>(null);
   const columnTip = useColumnTip();
 
   useEffect(() => {
@@ -65,6 +69,17 @@ export default function SyncScreen() {
     fetchPublicChallenges(session.event.eventCode).then(setChallenges).catch(() => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the closure reads only session.event.eventCode, which is already the dep
   }, [session?.event.eventCode]);
+
+  // Winners are announced once the event is Completed (AW1). The session
+  // follows status pushes, so this runs again when the round closes.
+  const eventCompleted = session?.event.status === 'Completed';
+  useEffect(() => {
+    if (!session || !eventCompleted) return;
+    let live = true;
+    void fetchPublicAwards(session.event.eventCode).then(w => { if (live) setWinners(w); });
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the closure reads only session.event.eventCode, which is a dep
+  }, [session?.event.eventCode, eventCompleted]);
 
   const holeOrder = useMemo(
     () => session?.team
@@ -222,6 +237,9 @@ export default function SyncScreen() {
             Sync failed — check your connection and try again.
           </Text>
         )}
+
+        {/* ── WINNERS (once the event is Completed) ── */}
+        {eventCompleted && <RoundWinners awards={winners} />}
 
         {/* ── SCORECARD TABLE ── */}
         <View style={styles.section}>

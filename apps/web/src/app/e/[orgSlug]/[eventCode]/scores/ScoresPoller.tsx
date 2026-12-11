@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveLeaderboard } from '@gfp/shared-types';
 import type {
-  PublicAuctionItem, PublicEventData, PublicIndividualEntry, PublicLeaderboard, PublicLeaderboardEntry,
+  PublicAuctionItem, PublicAwards, PublicEventData, PublicIndividualEntry, PublicLeaderboard, PublicLeaderboardEntry,
 } from '@/lib/api';
 import {
   deviceHeaders, fetchPublicAuctionItems, fetchPublicEventFresh, fetchPublicEventStatus,
@@ -14,6 +14,7 @@ import {
 import { ScoresRow, GolferScoresRow } from './ScoresRow';
 import EventTicker from './EventTicker';
 import UpdatedAgo from './UpdatedAgo';
+import AwardsCard from '../AwardsCard';
 import { useTvAutoScroll } from './tvAutoScroll';
 
 const FALLBACK_POLL_MS = 15_000; // spec: 15-second SSE/HTTP fallback when WebSocket unavailable
@@ -50,12 +51,15 @@ export default function ScoresPoller({
   event,
   initialLeaderboard,
   initialAuctionItems,
+  awards = null,
   eventCode,
   tvMode = false,
 }: {
   event:               PublicEventData;
   initialLeaderboard:  PublicLeaderboard | null;
   initialAuctionItems: PublicAuctionItem[];
+  /** Winners, fetched server-side once the event is Completed (AW1). */
+  awards?:             PublicAwards | null;
   eventCode:           string;
   tvMode?:             boolean;
 }) {
@@ -311,6 +315,14 @@ export default function ScoresPoller({
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {/* Final standings, then the winners. Normal mode only: the TV board
+              auto-scrolls the table and has no room for a second panel. */}
+          {!tvMode && isCompleted && (
+            <div style={{ marginTop: '1.5rem' }}>
+              <AwardsCard awards={awards} />
             </div>
           )}
         </main>

@@ -43,8 +43,8 @@ P4 — FEATURES / POLISH
           font scale 2.0; #183-#191). Left: VoiceOver (iPhone), real-phone
           hardware incl. haptics, the run sheet, the 4.1.2 dark-mode decision
           (needs a build — see D5)
-     Player awards follow-ups (2026-12-06) — out of scope for the Awards page:
-     AW1  show award + challenge winners publicly (web event page, mobile)
+     Player awards follow-ups (2026-12-06) — out of scope for the Awards page
+     (AW1 done 2026-12-11):
      AW2  drive/approach/putt split on the admin scorecard (paper cards)
      AW3  awards for own-ball formats (Stroke / Best Ball / Stableford)
 
@@ -92,9 +92,9 @@ entry it came from; the full reasoning is in git history for that entry.
 ## Follow-ups left by completed items
 Loose ends recorded inside entries that are otherwise done. None blocks the
 pilot; each is a decision or a small task.
-- D18: the two AsSplitQuery calls are the only ones in the API. Decide whether
-  a global UseQuerySplittingBehavior default is wanted instead of letting it
-  spread ad hoc.
+- D18: one AsSplitQuery call is left in the API (EventService; the other went
+  with AW1 on 2026-12-11). Decide whether a global UseQuerySplittingBehavior
+  default is wanted instead of letting it spread ad hoc.
 - U8: not built — "2 best balls of 4" / 1-2-3 variants, net scoring with
   handicap allowances, a max-score-per-hole cap. Never exercised at runtime:
   the mobile scorecard UI and web boards per format, and a phone sync end to end.
@@ -107,6 +107,11 @@ pilot; each is a decision or a small task.
   etc.) with no readable companion shades.
 - AX1-AX5, U2/U3, D20/D21: what phones and a real projector actually do is
   verified under AX6 / D4 / D5, and reset emails need D1 delivery.
+- AW1: the TV scoreboard (?tv=1) shows no winners — it auto-scrolls the table
+  and has no second panel; a ceremony slide there is its own small task. The
+  mobile round-summary Winners section is type-checked and lint-clean but has
+  not been seen on a device (D5). Challenge measurements are shown as entered:
+  the admin form takes a bare number with no unit.
 
 ## Deployment path — real-world pilot (2026-07-09)
 Goal: deploy Golf Fundraiser Pro for a real-world test event. Ordered phases;
@@ -692,21 +697,6 @@ Captured while filling API test-coverage holes. Mark [x] when done.
             The branch tests pin the copy, but they are client-side only — the
             lockstep comment at the head of auctionRules.ts names the server
             file to change with it.
-
-  AW1. (added 2026-12-06) AWARD AND CHALLENGE WINNERS ARE ADMIN-ONLY.
-        The Scoring > Awards page (feat/player-awards) computes the player
-        awards and records hole-challenge winners, but nothing shows them to
-        golfers or spectators. GET /pub/events/{code}/challenges returns
-        results without a player name and the web PublicChallenge type drops
-        results entirely (apps/web/src/lib/api.ts); the mobile
-        ChallengeCacheDto has no results field; there is no awards endpoint
-        under /pub.
-        WHY: the awards are meant for the post-round ceremony and the recap;
-        golfers can't see they won anything unless the organizer reads it out.
-        FIX: a public awards + challenge-winners endpoint (enabled awards only,
-        winners only, no standings), shown on the web event page / ScoresPoller
-        once the event is Completed and on mobile round-summary. Decide whether
-        winners show live during Scoring or only after Completed.
 
   AW2. (added 2026-12-06) ADMIN SCORECARD RECORDS TOTALS, NOT A SHOT SPLIT.
         apps/admin/src/app/(app)/events/[id]/scoring.tsx gives each golfer one

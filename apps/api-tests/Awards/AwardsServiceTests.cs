@@ -251,5 +251,164 @@ public class AwardsServiceTests
 
         Assert.Equal("EventStaff", Policy(nameof(AwardsController.Get)));
         Assert.Equal("OrgAdmin", Policy(nameof(AwardsController.Save)));
+        Assert.NotNull(typeof(AwardsController).GetMethod(nameof(AwardsController.GetPublic))!
+            .GetCustomAttribute<AllowAnonymousAttribute>());
+    }
+
+    // ── PUBLIC WINNERS (AW1) ──────────────────────────────────────────────────
+
+    private static void SetStatus(Ctx c, EventStatus status)
+    {
+        c.Db.Events.Find(c.EventId)!.Status = status;
+        c.Db.SaveChanges();
+    }
+
+    private static Guid AddChallenge(Ctx c, short? hole, string description)
+    {
+        var id = Guid.NewGuid();
+        c.Db.HoleChallenges.Add(new HoleChallenge
+        {
+            Id = id, EventId = c.EventId, HoleNumber = hole,
+            ChallengeType = ChallengeType.ClosestToPin, Description = description,
+            SponsorName = "Acme Golf",
+        });
+        c.Db.SaveChanges();
+        return id;
+    }
+
+    private static void AddResult(Ctx c, Guid challengeId, bool winner, Guid? playerId, float value)
+    {
+        c.Db.ChallengeResults.Add(new ChallengeResult
+        {
+            Id = Guid.NewGuid(), ChallengeId = challengeId, TeamId = c.TeamId,
+            PlayerId = playerId, ResultValue = value, IsWinner = winner,
+        });
+        c.Db.SaveChanges();
+    }
+
+    [Theory]
+    [InlineData(EventStatus.Draft)]
+    [InlineData(EventStatus.Cancelled)]
+    public async Task Public_winners_404_for_draft_and_cancelled(EventStatus status)
+    {
+        var c = Build();
+        SetStatus(c, status);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => c.Svc.GetPublicAsync("AWRD0001"));
+        await Assert.ThrowsAsync<NotFoundException>(() => c.Svc.GetPublicAsync("NOPE0000"));
+    }
+
+    [Theory]
+    [InlineData(EventStatus.Registration)]
+    [InlineData(EventStatus.Active)]
+    [InlineData(EventStatus.Scoring)]
+    public async Task Public_winners_stay_hidden_until_completed(EventStatus status)
+    {
+        var c = Build();
+        SetStatus(c, status);
+        AddHole(c, 1, Shots(c.Ann, (1, 1, 0), c.Bob, (0, 0, 1)));
+        AddResult(c, AddChallenge(c, 1, "Closest to the Pin"), winner: true, c.Ann, 3.5f);
+
+        var res = await c.Svc.GetPublicAsync("awrd0001");
+
+        Assert.False(res.Final);
+        Assert.Empty(res.Awards);
+        Assert.Empty(res.Challenges);
+    }
+
+    [Fact]
+    public async Task Public_awards_are_enabled_winners_only_no_ties_or_standings()
+    {
+        var c = Build();
+        // Ann: 2 drives (Big Hitter); Bob: 2 putts (Cup Whisperer); approaches tie (Green Monster).
+        AddHole(c, 1, Shots(c.Ann, (1, 1, 0), c.Bob, (0, 0, 1)));
+        AddHole(c, 2, Shots(c.Ann, (1, 0, 0), c.Bob, (0, 1, 1)));
+        // Disable Cup Whisperer and rename Big Hitter; Workhorse stays off (its default).
+        await c.Svc.SaveAsync(c.OrgId, c.EventId, new SaveAwardsRequest
+        {
+            Awards =
+            [
+                new SaveAwardItem { Key = AwardCatalog.CupWhisperer, Enabled = false },
+                new SaveAwardItem { Key = AwardCatalog.BigHitter, Enabled = true, Name = "Long Ball" },
+            ],
+        });
+        SetStatus(c, EventStatus.Completed);
+
+        var res = await c.Svc.GetPublicAsync("AWRD0001");
+
+        Assert.True(res.Final);
+        var keys = res.Awards.Select(a => a.Key).ToList();
+        Assert.Contains(AwardCatalog.BigHitter, keys);
+        Assert.DoesNotContain(AwardCatalog.CupWhisperer, keys);   // disabled
+        Assert.DoesNotContain(AwardCatalog.GreenMonster, keys);   // tied, nobody picked
+        Assert.DoesNotContain(AwardCatalog.Workhorse, keys);      // off by default
+        var big = res.Awards.Single(a => a.Key == AwardCatalog.BigHitter);
+        Assert.Equal("Long Ball", big.Name);
+        Assert.Equal("Ann Lee", big.PlayerName);
+        Assert.Equal("Eagles", big.TeamName);
+        Assert.False(string.IsNullOrEmpty(big.Display));
+    }
+
+    [Fact]
+    public async Task Public_pick_outside_the_ranking_shows_no_figure()
+    {
+        var c = Build();
+        AddHole(c, 1, Shots(c.Ann, (1, 1, 0), c.Bob, (0, 0, 1)));
+        await c.Svc.SaveAsync(c.OrgId, c.EventId, new SaveAwardsRequest
+        {
+            Awards = [new SaveAwardItem { Key = AwardCatalog.BigHitter, Enabled = true, WinnerPlayerId = c.Bob }],
+        });
+        SetStatus(c, EventStatus.Completed);
+
+        var big = (await c.Svc.GetPublicAsync("AWRD0001")).Awards.Single(a => a.Key == AwardCatalog.BigHitter);
+
+        Assert.Equal("Bob Ray", big.PlayerName);
+        Assert.Null(big.Display);
+    }
+
+    [Fact]
+    public async Task Public_challenges_list_winners_only_in_hole_order()
+    {
+        var c = Build();
+        var allDay = AddChallenge(c, null, "Hole in One");
+        var hole2  = AddChallenge(c, 2, "Longest Drive");
+        var hole1  = AddChallenge(c, 1, "Closest to the Pin");
+        AddChallenge(c, 3, "No winner yet");
+        AddResult(c, hole1, winner: false, c.Bob, 9f);    // a recorded result, not the winner
+        AddResult(c, hole1, winner: true, c.Ann, 3.5f);
+        AddResult(c, hole2, winner: true, null, 280f);    // team credit, no golfer
+        AddResult(c, allDay, winner: true, c.Bob, 0f);
+        SetStatus(c, EventStatus.Completed);
+
+        var res = await c.Svc.GetPublicAsync("AWRD0001");
+
+        Assert.Equal(new[] { "Closest to the Pin", "Longest Drive", "Hole in One" },
+            res.Challenges.Select(x => x.Description).ToArray());
+        var first = res.Challenges[0];
+        Assert.Equal("Ann Lee", first.PlayerName);
+        Assert.Equal(3.5f, first.Value);
+        Assert.Equal("Eagles", first.TeamName);
+        Assert.Equal("Acme Golf", first.SponsorName);
+        Assert.Equal("ClosestToPin", first.ChallengeType);
+        Assert.Null(res.Challenges[1].PlayerName);
+    }
+
+    [Fact]
+    public async Task Public_non_scramble_shows_challenge_winners_but_no_player_awards()
+    {
+        var c = Build(EventFormat.Stroke);
+        AddHole(c, 1, Shots(c.Ann, (1, 1, 1), c.Bob, (1, 1, 2)));
+        await c.Svc.SaveAsync(c.OrgId, c.EventId, new SaveAwardsRequest
+        {
+            Awards = [new SaveAwardItem { Key = AwardCatalog.Mvp, Enabled = true, WinnerPlayerId = c.Ann }],
+        });
+        AddResult(c, AddChallenge(c, 1, "Closest to the Pin"), winner: true, c.Ann, 3.5f);
+        SetStatus(c, EventStatus.Completed);
+
+        var res = await c.Svc.GetPublicAsync("AWRD0001");
+
+        Assert.True(res.Final);
+        Assert.Empty(res.Awards);
+        Assert.Single(res.Challenges);
     }
 }

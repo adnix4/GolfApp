@@ -1096,16 +1096,13 @@ public class EventService
         string eventCode,
         CancellationToken ct = default)
     {
-        // Challenges and their Results are nested collections: in one query the
-        // rows are challenges x results. Split, and don't track — read-only.
+        // No results here: recorded results and winners stay private until the
+        // event is Completed, then GET /pub/events/{code}/awards announces the
+        // winners only (AW1). Read-only, so not tracked.
         var evt = await _db.Events
             .AsNoTracking()
-            .AsSplitQuery()
             .Include(e => e.HoleChallenges)
                 .ThenInclude(c => c.Sponsor)
-            .Include(e => e.HoleChallenges)
-                .ThenInclude(c => c.Results)
-                    .ThenInclude(r => r.Team)
             .FirstOrDefaultAsync(e => e.EventCode == eventCode.ToUpperInvariant(), ct);
 
         if (evt is null || evt.Status is EventStatus.Draft or EventStatus.Cancelled)
@@ -1122,15 +1119,6 @@ public class EventService
                 PrizeDescription = c.PrizeDescription,
                 SponsorName      = c.Sponsor?.Name,
                 SponsorLogoUrl   = c.Sponsor?.LogoUrl,
-                Results = c.Results
-                    .OrderBy(r => r.RecordedAt)
-                    .Select(r => new PublicChallengeResultDto
-                    {
-                        TeamName  = r.Team.Name,
-                        Value     = r.ResultValue,
-                        Notes     = r.ResultNotes,
-                    })
-                    .ToList(),
             })
             .ToList();
 

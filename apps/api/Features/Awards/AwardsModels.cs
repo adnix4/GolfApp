@@ -95,3 +95,47 @@ public sealed record AwardEntryDto
     public double Value      { get; init; }
     public string Display    { get; init; } = string.Empty;
 }
+
+// ── PUBLIC (GET api/v1/pub/events/{code}/awards) ─────────────────────────────
+
+/// <summary>
+/// Award and hole-challenge winners for golfers and spectators (AW1). Winners
+/// only — no standings — and only once the event is Completed: mid-round
+/// leaders change hole by hole, so nothing is announced before the round ends.
+/// </summary>
+public sealed record PublicAwardsResponse
+{
+    /// <summary>False until the event is Completed; both lists are empty until then.</summary>
+    public bool Final { get; init; }
+    /// <summary>Enabled player awards that have a winner (organizer's pick or sole leader). Scramble only.</summary>
+    public List<PublicAwardWinnerDto> Awards { get; init; } = new();
+    /// <summary>Hole challenges with a recorded winner, in hole order (all-day challenges last).</summary>
+    public List<PublicChallengeWinnerDto> Challenges { get; init; } = new();
+}
+
+public sealed record PublicAwardWinnerDto
+{
+    public string  Key         { get; init; } = string.Empty;
+    public string  Name        { get; init; } = string.Empty;
+    public string  Description { get; init; } = string.Empty;
+    public string  PlayerName  { get; init; } = string.Empty;
+    public string  TeamName    { get; init; } = string.Empty;
+    /// <summary>The winning figure (e.g. "9 drives"); null when the organizer picked a golfer outside the ranking.</summary>
+    public string? Display     { get; init; }
+}
+
+public sealed record PublicChallengeWinnerDto
+{
+    public Guid    Id               { get; init; }
+    /// <summary>Null = an all-day challenge.</summary>
+    public short?  HoleNumber       { get; init; }
+    public string  ChallengeType    { get; init; } = string.Empty;
+    public string  Description      { get; init; } = string.Empty;
+    public string? PrizeDescription { get; init; }
+    public string? SponsorName      { get; init; }
+    public string  TeamName         { get; init; } = string.Empty;
+    /// <summary>Null when the organizer credited the team, not a golfer.</summary>
+    public string? PlayerName       { get; init; }
+    public float?  Value            { get; init; }
+    public string? Notes            { get; init; }
+}

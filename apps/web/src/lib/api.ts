@@ -1,4 +1,6 @@
-import { resolveMediaUrl, type PlayerInput, type SkillLevel, type AgeGroup } from '@gfp/shared-types';
+import {
+  normalizePublicAwards, resolveMediaUrl, type AgeGroup, type PlayerInput, type PublicAwards, type SkillLevel,
+} from '@gfp/shared-types';
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
 
 /** Organizer/admin app base URL for Sign-up / Log-in CTAs (separate app; a link, not SSO). */
@@ -350,6 +352,24 @@ export async function fetchPublicChallenges(eventCode: string): Promise<PublicCh
     return data.challenges ?? [];
   } catch {
     return [];
+  }
+}
+
+export type { PublicAwards, PublicAwardWinner, PublicChallengeWinner } from '@gfp/shared-types';
+
+/**
+ * Award and challenge winners — announced once the event is Completed, so
+ * callers only ask then. An error or a 404 is "nothing to show" (null).
+ */
+export async function fetchPublicAwards(eventCode: string): Promise<PublicAwards | null> {
+  try {
+    const res = await fetch(`${BASE}/api/v1/pub/events/${eventCode}/awards`, {
+      next: { revalidate: 60 },
+    });
+    if (!res.ok) return null;
+    return normalizePublicAwards(await res.json());
+  } catch {
+    return null;
   }
 }
 
