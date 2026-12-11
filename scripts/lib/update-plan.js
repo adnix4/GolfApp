@@ -219,7 +219,7 @@ function stackSection(stackedOn) {
 }
 
 /** Markdown body of the plan PR. */
-function planBody(summary, { date, stackedOn, validation, cutoff, hours = 72 } = {}) {
+function planBody(summary, { date, stackedOn, validation, cutoff, hours = 72, swiftpm = null } = {}) {
   const L = [];
   L.push(`# Update plan ${date || ''} — needs your approval`.trim(), '');
   L.push('The weekly routine found updates it may not merge on its own: platform pins (Actions, Node, .NET, images, workflow CLIs), NuGet minor versions and npm same-major range edits. Every version below has been public for at least ' + hours + ' hours' + (cutoff ? ` (cutoff ${cutoff})` : '') + '. They are applied on this branch and validated, but this PR is a **draft**.', '');
@@ -249,6 +249,7 @@ function planBody(summary, { date, stackedOn, validation, cutoff, hours = 72 } =
     for (const h of summary.held) L.push(`- ${cell(h.what)}${h.security ? ' [security release]' : ''} — eligible in ~${h.eligibleIn ?? '?'}h`);
     L.push('');
   }
+  L.push(...swiftpmSection(swiftpm));
   if (summary.majors.length) {
     L.push('## Major updates available (NOT applied — each is its own project)', '', '| Ecosystem | Package | From | Newest past the cooldown | Age |', '|---|---|---|---|---|');
     for (const m of summary.majors) L.push(`| ${cell(m.ecosystem)} | ${cell(m.name)} | ${cell(m.from)} | ${cell(m.to)} | ${cell(m.age)} |`);
@@ -256,6 +257,21 @@ function planBody(summary, { date, stackedOn, validation, cutoff, hours = 72 } =
   }
   L.push('🤖 Generated with [Claude Code](https://claude.com/claude-code)');
   return L.join('\n');
+}
+
+/**
+ * The weekly SwiftPM readiness line (scripts/check-swiftpm-readiness.js), so
+ * the move off CocoaPods is tracked instead of discovered during an SDK upgrade.
+ * Informational; omitted when the report could not run.
+ */
+function swiftpmSection(swiftpm) {
+  if (!swiftpm || !swiftpm.line) return [];
+  const L = ['## iOS SwiftPM readiness (informational)', '', swiftpm.line, ''];
+  if (swiftpm.trunk && swiftpm.trunk.length) {
+    L.push(`Still fetched from CocoaPods trunk (read-only since 2026-12-02): ${swiftpm.trunk.join(', ')}.`, '');
+  }
+  L.push('Details: `npm run check-swiftpm`.', '');
+  return L;
 }
 
 function notCheckedSection(summary) {
