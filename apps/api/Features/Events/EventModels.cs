@@ -701,15 +701,6 @@ public record PublicChallengeDto
     public string? PrizeDescription { get; init; }
     public string? SponsorName     { get; init; }
     public string? SponsorLogoUrl  { get; init; }
-    public List<PublicChallengeResultDto> Results { get; init; } = new();
-}
-
-public record PublicChallengeResultDto
-{
-    public string  TeamName   { get; init; } = string.Empty;
-    public string? PlayerName { get; init; }
-    public float? Value       { get; init; }
-    public string? Notes      { get; init; }
 }
 
 /// <summary>

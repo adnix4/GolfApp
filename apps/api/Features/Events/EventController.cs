@@ -408,7 +408,8 @@ public class EventController : ControllerBase
     // ── PUBLIC CHALLENGES (no auth) ───────────────────────────────────────────
 
     /// <summary>
-    /// Public challenges live view: all hole contests and recorded results.
+    /// Public hole contests (no results: winners are announced by
+    /// GET /pub/events/{code}/awards once the event is Completed).
     /// No authentication required.
     /// 404 for Draft and Cancelled events.
     /// </summary>

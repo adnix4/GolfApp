@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { fetchPublicAuctionItems, fetchPublicEvent, fetchPublicLeaderboard } from '@/lib/api';
+import { fetchPublicAuctionItems, fetchPublicAwards, fetchPublicEvent, fetchPublicLeaderboard } from '@/lib/api';
 import ScoresPoller from './ScoresPoller';
 
 export async function generateMetadata(
@@ -45,7 +45,11 @@ export default async function ScoresPage({
   // Sequential because it keys off event.id. The ticker tolerates an empty
   // first paint — the client refetches on the first auction signal — but SSR
   // means a TV left on the board shows the lots even before a bid lands.
-  const auctionItems = await fetchPublicAuctionItems(event.id);
+  // Winners only exist once the event is Completed (AW1).
+  const [auctionItems, awards] = await Promise.all([
+    fetchPublicAuctionItems(event.id),
+    event.status === 'completed' ? fetchPublicAwards(eventCode) : Promise.resolve(null),
+  ]);
 
   return (
     <>
@@ -56,6 +60,7 @@ export default async function ScoresPage({
         event={event}
         initialLeaderboard={leaderboard}
         initialAuctionItems={auctionItems}
+        awards={awards}
         eventCode={eventCode}
         tvMode={tvMode}
       />

@@ -21,15 +21,113 @@ public class AwardsService
 
     public AwardsService(ApplicationDbContext db) => _db = db;
 
+    /// <summary>What computing the awards needs from the event row.</summary>
+    private sealed record EventRow(Guid Id, EventFormat Format, short Holes, Guid? CourseId, string? AwardsConfigJson);
+
     public async Task<AwardsResponse> GetAsync(Guid orgId, Guid eventId, CancellationToken ct = default)
     {
         var evt = await _db.Events
             .AsNoTracking()
             .Where(e => e.Id == eventId && e.OrgId == orgId)
-            .Select(e => new { e.Id, e.Format, e.Holes, e.CourseId, e.AwardsConfigJson })
+            .Select(e => new EventRow(e.Id, e.Format, e.Holes, e.CourseId, e.AwardsConfigJson))
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Event", eventId);
 
+        return await BuildAsync(evt, ct);
+    }
+
+    /// <summary>
+    /// GET /pub/events/{code}/awards (AW1): the winners only, and only once the
+    /// event is Completed. Before that the lists are empty — a mid-round leader
+    /// is not a winner, and announcing one early would have to be taken back.
+    /// Draft (test mode) and Cancelled events are not public: 404, as for the
+    /// other /pub event endpoints.
+    /// </summary>
+    public async Task<PublicAwardsResponse> GetPublicAsync(string eventCode, CancellationToken ct = default)
+    {
+        var code = eventCode.ToUpperInvariant();
+        var head = await _db.Events
+            .AsNoTracking()
+            .Where(e => e.EventCode == code)
+            .Select(e => new { e.Id, e.Format, e.Holes, e.CourseId, e.AwardsConfigJson, e.Status })
+            .FirstOrDefaultAsync(ct);
+
+        if (head is null || head.Status is EventStatus.Draft or EventStatus.Cancelled)
+            throw new NotFoundException($"No event found with code '{eventCode}'.");
+        if (head.Status != EventStatus.Completed)
+            return new PublicAwardsResponse { Final = false };
+
+        var full = await BuildAsync(
+            new EventRow(head.Id, head.Format, head.Holes, head.CourseId, head.AwardsConfigJson), ct);
+
+        // Outside Scramble the awards page hides player awards (AW3), so an
+        // organizer's pick there was never shown to them either.
+        var awards = !full.Supported ? [] : full.Awards
+            .Where(a => a.Enabled && a.Winner is not null)
+            .Select(a => new PublicAwardWinnerDto
+            {
+                Key         = a.Key,
+                Name        = a.Name,
+                Description = a.Description,
+                PlayerName  = a.Winner!.PlayerName,
+                TeamName    = a.Winner.TeamName,
+                Display     = a.Winner.Rank is null ? null : a.Winner.Display,
+            })
+            .ToList();
+
+        var challengeRows = await _db.HoleChallenges
+            .AsNoTracking()
+            .Where(c => c.EventId == head.Id)
+            .Select(c => new
+            {
+                c.Id, c.HoleNumber, c.ChallengeType, c.Description, c.PrizeDescription,
+                SponsorName = c.SponsorName ?? (c.Sponsor != null ? c.Sponsor.Name : null),
+                Winner = c.Results
+                    .Where(r => r.IsWinner)
+                    .OrderBy(r => r.RecordedAt)
+                    .Select(r => new { TeamName = r.Team.Name, r.PlayerId, r.ResultValue, r.ResultNotes })
+                    .FirstOrDefault(),
+            })
+            .ToListAsync(ct);
+
+        var winnerIds = challengeRows
+            .Where(c => c.Winner?.PlayerId != null)
+            .Select(c => c.Winner!.PlayerId!.Value)
+            .Distinct()
+            .ToList();
+        var names = winnerIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : (await _db.Players
+                .AsNoTracking()
+                .Where(p => winnerIds.Contains(p.Id))
+                .Select(p => new { p.Id, p.FirstName, p.LastName })
+                .ToListAsync(ct))
+                .ToDictionary(p => p.Id, p => $"{p.FirstName} {p.LastName}".Trim());
+
+        var challenges = challengeRows
+            .Where(c => c.Winner is not null)
+            .OrderBy(c => c.HoleNumber ?? 99)
+            .Select(c => new PublicChallengeWinnerDto
+            {
+                Id               = c.Id,
+                HoleNumber       = c.HoleNumber,
+                ChallengeType    = c.ChallengeType.ToString(),
+                Description      = c.Description,
+                PrizeDescription = c.PrizeDescription,
+                SponsorName      = c.SponsorName,
+                TeamName         = c.Winner!.TeamName,
+                PlayerName       = c.Winner.PlayerId is { } pid ? names.GetValueOrDefault(pid) : null,
+                Value            = c.Winner.ResultValue,
+                Notes            = c.Winner.ResultNotes,
+            })
+            .ToList();
+
+        return new PublicAwardsResponse { Final = true, Awards = awards, Challenges = challenges };
+    }
+
+    private async Task<AwardsResponse> BuildAsync(EventRow evt, CancellationToken ct)
+    {
+        var eventId   = evt.Id;
         var stored    = ParseStored(evt.AwardsConfigJson);
         var supported = evt.Format == EventFormat.Scramble;
 

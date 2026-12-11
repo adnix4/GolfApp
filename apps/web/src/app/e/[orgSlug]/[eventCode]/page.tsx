@@ -1,12 +1,13 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { fetchPublicChallenges, fetchPublicEvent, fetchPublicLeaderboard } from '@/lib/api';
+import { fetchPublicAwards, fetchPublicChallenges, fetchPublicEvent, fetchPublicLeaderboard } from '@/lib/api';
 import { formatDate } from '@gfp/shared-types';
 import EventRegistrationSection from './EventActions';
 import EventHeader from './EventHeader';
 import EventInfoCard from './EventInfoCard';
 import LiveScoresBanner from './LiveScoresBanner';
 import LeaderboardCard from './LeaderboardCard';
+import AwardsCard from './AwardsCard';
 import EventSidebar from './EventSidebar';
 import { buildHoleChallengeRows } from './holeChallenges';
 import { buildThemeCss, gridCss, s } from './eventPageStyles';
@@ -54,9 +55,12 @@ export default async function EventPage(
   if (!event) notFound();
 
   const showLeaderboard = ['active', 'scoring', 'completed'].includes(event.status);
-  const [leaderboard, challenges] = await Promise.all([
+  // Winners are announced once the round is over (AW1); the API returns
+  // empty lists before Completed anyway, so don't ask until then.
+  const [leaderboard, challenges, awards] = await Promise.all([
     showLeaderboard ? fetchPublicLeaderboard(eventCode) : Promise.resolve(null),
     fetchPublicChallenges(eventCode),
+    event.status === 'completed' ? fetchPublicAwards(eventCode) : Promise.resolve(null),
   ]);
   const holeChallenges  = buildHoleChallengeRows(event.sponsors, challenges);
   const showDonate      = ['registration', 'active', 'scoring', 'completed'].includes(event.status);
@@ -162,6 +166,8 @@ export default async function EventPage(
                 orgSlug={orgSlug}
                 eventCode={eventCode}
               />
+
+              <AwardsCard awards={awards} />
 
               <section style={{ ...s.card, textAlign: 'center' }} id="contact">
                 <h2 style={s.cardTitle}>Get Involved</h2>

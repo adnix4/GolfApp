@@ -1,4 +1,6 @@
-import { ApiError, type PlayerInput, type SkillLevel, type AgeGroup } from '@gfp/shared-types';
+import {
+  ApiError, normalizePublicAwards, type AgeGroup, type PlayerInput, type PublicAwards, type SkillLevel,
+} from '@gfp/shared-types';
 import { useAuthStore } from './authStore';
 import { getDeviceId } from './store';
 
@@ -421,6 +423,21 @@ export async function fetchPublicChallenges(eventCode: string): Promise<Challeng
     return (data.challenges ?? []) as ChallengeCacheDto[];
   } catch {
     return [];
+  }
+}
+
+/**
+ * Award and hole-challenge winners (AW1). The API announces them only once
+ * the event is Completed; before that, or on any error, this is "nothing to
+ * show" (null) — the round summary just leaves the section out.
+ */
+export async function fetchPublicAwards(eventCode: string): Promise<PublicAwards | null> {
+  try {
+    const res = await gfpFetch(`${BASE}/api/v1/pub/events/${eventCode}/awards`);
+    if (!res.ok) return null;
+    return normalizePublicAwards(await res.json());
+  } catch {
+    return null;
   }
 }
 

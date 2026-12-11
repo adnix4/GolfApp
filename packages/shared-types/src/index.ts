@@ -56,6 +56,7 @@ export * from './useLiveLeaderboard';
 export * from './useLiveAuction';
 export * from './messageTiming';
 export * from './tournamentHubEvents';
+export * from './awards';
 
 // ── ENUMS ─────────────────────────────────────────────────────────────────────
 
