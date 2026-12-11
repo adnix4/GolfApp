@@ -2,24 +2,17 @@
 
 ## Priority order (set 2026-08-01)
 Ranked across every OPEN item in this file. Numbers are chronological and are
-referenced by git history and by other entries, so nothing is renumbered —
-this section is the running order, the entries below stay where they are.
-Tiers are ordered by what breaks a real event soonest; work top-down.
+referenced by git history, code comments and other entries, so nothing is
+renumbered — this section is the running order, the entries below stay where
+they are. Tiers are ordered by what breaks a real event soonest; work top-down.
+Completed items are summarised in docs/completedFixes.txt (consolidated
+2026-12-11; full write-ups in git history before that date).
 
 P0 — BREAKS A LIVE EVENT, SMALL FIX, DO FIRST
-     [x] D17  client + server halves both fixed 2026-08-01
-     [x] D15  session poll split 2026-08-01
-     [x] D14  pledges now summed 2026-08-01
-     [x] D16  fee UI hidden on free events 2026-08-01
-     [x] U1   strokes sum + Hole Complete / Edit Score 2026-08-01
-     [x] U8   scoring follows the organizer's format 2026-09-23 — Scramble
-          sum, Best Ball lowest ball, Stableford per-golfer points, Stroke
-          Play individual board. Server recomputes on every write.
-     This tier is clear.
+     Tier clear (D14, D15, D16, D17, U1, U8 done).
 
 P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
      D1   accounts / domain / Apple / Stripe / email — start now, rest waits
-     [x] D2  already complete — verified 2026-08-01, nothing to write
      D3   staging environment — hosting DEFERRED by user 2026-10-24 (no URLs
           yet; Railway Hobby priced, not bought). Development continues locally.
      D4   dress rehearsal — the pilot succeeds or fails here
@@ -31,68 +24,20 @@ P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
           task, SQLite migrations). D4 needs a build from here, so D5 gates it.
      D6   pilot ops — runbook drafted 2026-10-04 (docs/PilotRunbook.md); backups,
           error monitoring, uptime still need accounts/hosting
-     [x] D20 staff invites (EventStaff / co-organizer) 2026-10-04
-     [x] D21 password reset 2026-10-04 (email delivery itself still D1)
-     [x] D22 QR scorecard transfer works: signature dropped by decision 2026-10-05
 
-P2 — CORRECTNESS THE ORGANIZER WILL HIT ON THE DAY  (tier clear)
-     [x] U5  auto-assigned on the Active transition 2026-08-01
-     [x] D11 per-golfer fee endpoint at EventStaff 2026-08-01
+P2 — CORRECTNESS THE ORGANIZER WILL HIT ON THE DAY
+     Tier clear (U5, D11 done).
 
 P3 — PERFORMANCE BEFORE A REAL CROWD
-     [x] D18  both queries split 2026-08-01
-     [x] PF1 status/theme/check-in pushed over SignalR 2026-11-20; poll is a 5 min fallback
+     Tier clear (D18, PF1 done).
 
 P4 — FEATURES / POLISH
-     [x] U4  proxy bidding, Silent items only, steps by the item's increment 2026-08-01
-     [x] U2  }  one combined marquee (sponsors + open lots), normal AND
-     [x] U3  }  TV mode, on the existing socket 2026-08-01
      U6   evaluate buy-it-now — what triggers it, what it bills, and whether it
           belongs on a proxy lot at all. Decision needed, not a coded fix.
-     [x] D23 check-in token shortened to 66 chars (fits varchar(128), no
-          migration); TT12 fixed with it; e2e checks it on Postgres 2026-10-24
-     [x] U9  League tab kept as a preview by decision 2026-11-06; promo, header
-          and help now say it is a preview (wiring it up stays a future feature)
-     [x] U10 admin hole-by-hole league score entry 2026-11-02 (was: Open Scoring /
-          Close Round exist, but only the API accepts the scores.
-     [x] U11 admin creates flights + assigns members 2026-11-02 (was: the API and the
-          standings support them, the admin client's createFlight is unused.
      U7   follow-ups from the 2026-08-02/03 work (sponsors, ticker, TV branding,
-          bid confirmation). (a) was the security item and is FIXED 2026-08-15 —
-          it was pulled forward out of this tier, as the note said to. (b)-(m)
-          remain, and are decisions or polish rather than defects. (b) and (d)
-          FIXED 2026-11-06; (k) decided 2026-11-06 (keep the words).
-     Test-structure review (2026-10-03) — work in this order:
-     [x] T6  harness refuses busy ports + requires its own servers 2026-10-03
-     [x] T5  CI exports admin + mobile web bundles on every PR 2026-10-03
-     [x] T8  e2e drives mobile scorecard + admin sign-in in a browser 2026-10-03
-     [x] T7  CI runs the e2e harness (real Postgres/Redis + browser) 2026-10-03
-     [x] T9 e2e: formats + conflict 2026-10-03, Stripe webhooks 2026-10-04; league 2026-10-26; SignalR 2026-11-06
-     [x] T10 web + ui have tests (logic-level, node env) 2026-10-03
-     [x] T11 lap timings; API coverage in CI; turbo staleness moot 2026-10-03
-     [x] T12 harness-only: fresh Edge profile's extensions abort requests; flags fix 2026-10-03
-     Expo-skills / efficiency review (2026-10-24) — Tiers 1-2 shipped, see E-entries:
-     [x] E1 React Query for the remaining admin screens (event tabs #131/#132;
-          Auction Items + Live Auction, Fundraising, Challenges, Checkout,
-          Overview 2026-10-24, Email Builder, events list, leagues, SuperAdmin
-          2026-10-25; Settings + accept-invite left on purpose)
-     [x] E2 spacing / radius / type tokens in packages/theme 2026-10-25
-          (teams.tsx + scorecard.tsx done after E3 2026-10-26; hex colours not started)
-     [x] E3 split the two largest screens (admin teams.tsx, mobile scorecard.tsx) 2026-10-26
+          bid confirmation). (a), (b), (d), (k) and (l) are done; (c), (e)-(j)
+          and (m) remain, and are decisions or polish rather than defects.
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
-     [x] E5 shared style classes (useClasses) — pilot + rollout 2026-10-27,
-          margins unified + league popups folded in 2026-10-27
-     Accessibility audit (2026-11-18, MCAG) — work in this order:
-     [x] AX1 motion + announcements 2026-11-18 (on-device VoiceOver/TalkBack
-          speech + haptic still to hear/feel — folded into AX6)
-     [x] AX2 roles, names, states 2026-11-19 (state now via aria-* props —
-          accessibilityState never reached the browser); 5 lint rules
-     [x] AX3 headings 2026-11-19: <Heading> in @gfp/ui, 145 titles converted,
-          title-is-heading lint rule
-     [x] AX4 contrast + brand colors 2026-11-19: 260 text colours fixed,
-          companion shades keep brands readable, brandPriority override
-     [x] AX5 message timing 2026-11-19: useTimedMessage (6 s floor) +
-          LiveRegion; save results moved under their buttons; lint rule
      AX6  device pass: VoiceOver, TalkBack, max text size on the scorer flow.
           ANDROID HALF DONE 2026-11-20 on an emulator (TalkBack speech log +
           font scale 2.0; #183-#191). Left: VoiceOver (iPhone), real-phone
@@ -110,8 +55,8 @@ P5 — BLOCKED OR DEFERRED (no action available yet)
      T4   thin-service test coverage — low ROI, deliberate defer
 
 ## Standing rules (extracted 2026-08-15)
-Completed entries below were compressed to one line each. These are the durable
-decisions that came out of them — the parts that govern code not yet written.
+These are the durable decisions that came out of completed entries (see
+docs/completedFixes.txt) — the parts that govern code not yet written.
 Breaking one of these re-opens a bug that was already paid for. Each names the
 entry it came from; the full reasoning is in git history for that entry.
 
@@ -144,11 +89,30 @@ entry it came from; the full reasoning is in git history for that entry.
   Properties/launchSettings.json, which pins ASPNETCORE_ENVIRONMENT=Development
   and silently masks them (D2). Use --no-launch-profile.
 
+## Follow-ups left by completed items
+Loose ends recorded inside entries that are otherwise done. None blocks the
+pilot; each is a decision or a small task.
+- D18: the two AsSplitQuery calls are the only ones in the API. Decide whether
+  a global UseQuerySplittingBehavior default is wanted instead of letting it
+  spread ad hoc.
+- U8: not built — "2 best balls of 4" / 1-2-3 variants, net scoring with
+  handicap allowances, a max-score-per-hole cap. Never exercised at runtime:
+  the mobile scorecard UI and web boards per format, and a phone sync end to end.
+- T9: the web/admin/mobile clients' own SignalR handlers and the polling
+  fallback when the socket drops have unit tests only.
+- E2: the ~630 hex colour literals were a separate pass (semantic colour
+  tokens); E5 moved most status colours onto tokens, about 95 remain.
+- E5: mobile scorecardComponents still has 7 per-modal style sheets.
+- AX4: email templates still substitute raw brand colours ({{ACTION_COLOR}}
+  etc.) with no readable companion shades.
+- AX1-AX5, U2/U3, D20/D21: what phones and a real projector actually do is
+  verified under AX6 / D4 / D5, and reset emails need D1 delivery.
+
 ## Deployment path — real-world pilot (2026-07-09)
 Goal: deploy Golf Fundraiser Pro for a real-world test event. Ordered phases;
 mark [x] as completed. D1 items have external lead times — start them first,
-they run in parallel with everything else. Completed entries are one-liners;
-their standing decisions are in the section above.
+they run in parallel with everything else. Completed entries are in
+docs/completedFixes.txt; their standing decisions are in the section above.
 
 [ ] D1. DECISIONS & ACCOUNTS (user actions; longest lead times)
         - Hosting choice. Spec default: API on Railway (any container host
@@ -172,8 +136,6 @@ their standing decisions are in the section above.
         - Email provider (SendGrid or similar) + SPF/DKIM domain auth.
           CRITICAL PATH: join email-verification codes must actually arrive
           once the dev bypass code is off (see A3 history in git).
-
-[x] D2. CODE HARDENING — every bullet was already shipped; verified per-bullet 2026-08-01, nothing written.
 
 [ ] D3. STAGING ENVIRONMENT (after D1 hosting/domain decided)
         - Provision managed Postgres WITH PostGIS (plain postgres breaks GPS
@@ -364,136 +326,6 @@ their standing decisions are in the section above.
         2026-10-04; the runbook's access section now describes invites and
         "Forgot password?".
 
-[x] D20. NO WAY TO ADD STAFF: EVERY DESK VOLUNTEER SHARES THE ORGANIZER LOGIN (2026-10-04)
-        VERIFIED: the API defines an EventStaff role (AuthService.cs:58, and the
-        "EventStaff" policy that check-in, score entry and hole completion use),
-        but nothing creates a staff user. /auth/register always creates an
-        OrgAdmin of a NEW org, and there is no invite or add-member endpoint or
-        screen. So on the day, every desk volunteer signs in as the organizer,
-        with full organizer power (settings, auction, cancel event).
-        Pilot workaround (in the runbook): one shared login, signed in on each
-        desk device the day before. VERIFY IN D4 that several sessions stay
-        signed in together. Real fix: an org-member invite that creates
-        EventStaff users.
-        BUILT 2026-10-04:
-        - API: org_invites table (migration Phase18_OrgInvites, additive; only a
-          SHA-256 of the link token is stored). OrgAdmin endpoints under
-          /orgs/me: members (list with roles + pending invites), invites
-          (create as EventStaff or OrgAdmin; emails the link AND returns it, so
-          it can be shared by hand when email fails), revoke invite, remove
-          member (signs them out everywhere, deletes the account; never
-          yourself or the last organizer). Anonymous /auth/invites/{token}
-          (preview) and /auth/invites/accept (creates the account in the
-          inviting org with the invite's role, then signs in). Links work once,
-          expire in 7 days, and re-inviting replaces the old link. A bad, used,
-          revoked or expired link is one identical 404.
-        - GET /orgs/me now allows EventStaff (read-only: the admin app loads it
-          on every page for the org name and theme). Updating stays OrgAdmin.
-        - Admin: Settings → Team members card (list, invite with role, copy
-          link, cancel invite, remove). /accept-invite screen. A staff login
-          gets Events + Help only (no Leagues or org Settings) and no event
-          Settings tab. The rest is enforced by the API's existing
-          EventStaff/OrgAdmin policies (staff can't change status or resolve
-          conflicts, for example).
-        - ADMIN_BASE_URL (new, in .env.example) builds the links; it falls back
-          to localhost:8081 in Development and app.golffundraiser.pro elsewhere.
-        VERIFIED: 21 API tests (StaffAndResetTests; breaking the single-use
-        check fails one); e2e "Staff invites + password reset" (invite →
-        accept → staff GET events/org 200, status PATCH and members 403, reused
-        link 404) plus a browser check that accepts an invite through the real
-        form and lands in the staff view without Leagues.
-        FOUND ON THE WAY: `ef migrations add` wanted to DROP
-        IX_donations_stripe_payment_intent_id (created by hand in Phase15,
-        never declared in the model). It is now declared in
-        ApplicationDbContext, so the new migration only adds org_invites.
-
-[x] D21. NO PASSWORD RESET (2026-10-04)
-        VERIFIED: no forgot/reset-password flow in apps/api Features/Auth or
-        apps/admin. An organizer who forgets the password is locked out with
-        no self-service recovery, which on event day stops check-in and desk
-        scoring (D20 means there is only one login). Pilot workaround (in the
-        runbook): store the password where two people can reach it. Real fix
-        needs email delivery (D1) for a reset link.
-        BUILT 2026-10-04: POST /auth/forgot-password (always 202 with the same
-        body, so it can't reveal which emails exist) emails a link to
-        /reset-password; POST /auth/reset-password sets the new password with
-        Identity's reset token (1-hour lifespan, single use: the reset changes
-        the security stamp), then revokes every refresh token and clears any
-        lockout. Admin: "Forgot password?" on sign-in, /forgot-password and
-        /reset-password screens. In Development the link is also LOGGED
-        ("DEV password reset link for …"), because local SendGrid keys are
-        placeholders; never outside Development.
-        VERIFIED: API tests (sets the password and kills old sessions; link works
-        once; bad token and unknown email give the same message; weak password
-        says why; reset unlocks a locked account) and the e2e phase above (same
-        202 for real and unknown emails; reads the dev link from api.log; old
-        password and refresh token dead; new password signs in).
-        STILL DEPENDS ON D1: real email delivery. Until then a second organizer
-        (D20) is the fallback, as the runbook says.
-
-[x] D22. QR SCORECARD TRANSFER IS BROKEN, AND ITS SIGNATURE CAN'T STOP FORGERY (2026-10-05)
-        Found while writing unit tests for it (docs/TestingToDoList.txt TT1).
-        QR transfer is the runbook's fallback when a team had no signal: the
-        phone shows its scorecard as a QR code, the desk scans it on QR Import.
-        (1) BROKEN: the phone and the API sign differently.
-            Phone, apps/mobile/app/(round-end)/qr-transfer.tsx:70:
-              key = eventCode + teamId; message = JSON.stringify(payload)
-            API, apps/api/Features/Scores/ScoreService.cs:489-490:
-              key = "{eventCode}:{teamId}";
-              message = "v|ec|tid|did|ts|<scores, compact, by hole>"
-            Also: missing putts are "p":null on the phone but omitted on the
-            server. VERIFIED 2026-10-05 with a throwaway test through the real
-            QrCollectAsync: a payload built exactly as the phone builds it is
-            REJECTED ("QR signature is invalid… may have been tampered with");
-            one built the server's way is accepted. So every real QR import
-            fails. The Phase 2 spec gives the key (event_code + team_id, no
-            colon) but never defines the message, which is how the two drifted.
-            No test on either side, and nothing checks one against the other.
-        (2) FORGEABLE: the key is built from the event code (shared with every
-            golfer) and the team id (public: leaderboard and join responses).
-            Anyone can sign any scores they like, so the check catches
-            corruption, not tampering, despite its error message. A golfer
-            could show the desk a crafted QR with better scores.
-        DECISION NEEDED: fix (1) by making both sides agree on one documented
-        format, with a shared test vector run on both sides. For (2), the
-        golfer's /join session token is a per-golfer secret the phone and the
-        server both hold; keying the HMAC with it would make the signature
-        real. That changes the phone and the API together.
-        Related, smaller (QrService player check-in token, which IS keyed with
-        the server secret): it compares signatures with != instead of a
-        constant-time compare, and its base64 decode always appends "==",
-        which only works because the payload length never changes.
-        FIXED 2026-10-05. USER DECISION: no signature. Golfers enter their own
-        scores, so the QR only has to carry them reliably between the phone and
-        the server; security is not the goal (and the old key was public anyway).
-        - Phone: the builder moved to apps/mobile/src/lib/qrPayload.ts; no HMAC,
-          so no dependency on Web Crypto (crypto.subtle, which Hermes likely
-          lacks). Format v1: Base64 (UTF-8) JSON
-          { v, ec, tid, tn, did, ts, part?, total?, scores:[{h,g,p}] }.
-        - API: QrCollectAsync no longer checks a signature; a leftover "sig" is
-          ignored. Every structural check stays (Base64, JSON, version, event
-          code, team in event, event status, hole and score ranges, conflicts).
-        - CONTRACT: apps/api-tests/Fixtures/qr-payload-v1.txt is written by the
-          phone's real builder. The mobile test checks the builder still
-          produces it byte for byte; the API test imports it. VERIFIED: renaming
-          a field on either side fails a test.
-        - e2e "QR scorecard transfer": the two-part fixture, re-targeted at the
-          run's event, imports 6 holes on real Postgres and scores +3 thru 6.
-        Supersedes the Phase 2 spec line "signs with HMAC-SHA256" (the spec file
-        is not edited). The check-in token issues above are TestingToDoList TT12.
-
-[x] D23. PLAYER CHECK-IN QR GENERATION FAILED ON POSTGRES — fixed 2026-10-24 by
-        option (2): the token is base64url(playerId ‖ eventId as 32 raw bytes)
-        + "." + base64url(HMAC-SHA256 truncated to 16 bytes) = 66 chars, so it
-        fits QrCode.Token varchar(128) with no migration. No codes had ever been
-        stored (every insert failed), so nothing needed regenerating. TT12 done
-        in the same change (FixedTimeEquals, WebEncoders base64url decode, exact
-        byte lengths). Unit tests assert the length against the MaxLength
-        attribute (InMemory ignores it); e2e "Player check-in QR" generates
-        twice, scans (checked_in, already_in) and expects 400 for a forgery on
-        real Postgres. NOTE for a future forgery test: the signature's LAST
-        base64url char carries 4 unused bits, so flip an earlier char.
-
 [ ] D7. APP STORE LINKS — FINISH WHEN THE APP GOES LIVE (added 2026-07-31)
         The web app already has the "Get the App" UI in place; it is running in
         a deliberate pre-launch mode until the store listings exist.
@@ -518,10 +350,6 @@ their standing decisions are in the section above.
           platform ships first (e.g. Android live, iOS still in review): the
           chooser shows just the live store, which is intended.
 
-[x] D8. CHECKED-IN GOLFERS BID WITHOUT A SAVED CARD (2026-07-31) — three defects: dead Check In button (case mismatch), team check-in never cascaded to golfers, mobile stricter than server.
-
-[x] D9. OPEN-SCORING GATE + THE AUCTION OUTLIVES THE ROUND (2026-07-31) — check-in gate on Open Scoring, End Auction endpoint, and RegistrationType.Attendee for non-golfer guests.
-
 [ ] D10. COLLECT PAYMENT INFO AT CHECK-IN — BLOCKED ON D1 (STRIPE ACTIVATION)
         Asked 2026-07-31; deferred deliberately, not for lack of time.
         It cannot be built OR dress-rehearsed before Stripe is live:
@@ -543,22 +371,6 @@ their standing decisions are in the section above.
         variants need designing against a live account.
         Until then the fallbacks hold: cash entry fees via markFeePaid, and
         check-in waiving the auction card requirement (D8) with re-charge/waive.
-
-[x] D11. DESK STAFF COULD NOT RECORD A CASH FEE (2026-08-01) — new per-golfer POST /events/{id}/players/{playerId}/fee-paid at EventStaff; the team-level bulk endpoint stays OrgAdmin deliberately.
-
-[x] D12. NO ITEM COULD BE BID ON, INVISIBLY (2026-07-31) — bid modal quoted the wrong minimum, and Alert is a no-op on react-native-web so no error ever showed.
-
-[x] D13. REGISTRATION AND FUNDRAISING DISAGREED ON WHO PAID (2026-07-31) — dropped the sticky legacy teams.entry_fee_paid flag from both read paths.
-
-[x] D14. FUND-A-NEED ALWAYS SHOWED $0 RAISED (2026-08-01) — donation items never write current_high_bid_cents; totals now summed in one grouped query up front (MapItem is per-item, so watch the N+1).
-
-[x] D15. A GOLFER WITHOUT A TEAM NEVER LEARNED THEY WERE CHECKED IN (2026-08-01) — session.tsx now runs two effects, so status/check-in/theme polling is no longer gated on having a team.
-
-[x] D16. FEE UI SHOWED ON FREE EVENTS (2026-08-01) — registration.tsx hides the paid chip/pill/button when entryFeeCents is null or 0; the server is unchanged, the defect was offering the action.
-
-[x] D17. CONCURRENT TOKEN REFRESH COULD LOG THE ORGANIZER OUT MID-EVENT (2026-08-01, observed live) — client single-flight guard plus a 30s server replay grace on rotated tokens.
-
-[x] D18. TWO CARTESIAN-EXPLOSION QUERIES (2026-08-01) — .AsSplitQuery() + .AsNoTracking() on GetFundraisingAsync and GetPublicChallengesAsync. OPEN QUESTION: these two are the only AsSplitQuery in the API — decide whether a global UseQuerySplittingBehavior default is wanted rather than letting it spread ad hoc.
 
 [ ] D19. DEV-LOOP NOISE AND DEPENDENCY HYGIENE (2026-08-01)
         FIXED AND COMMITTED 2026-08-01 (re-verified still in place 2026-08-15):
@@ -638,196 +450,8 @@ their standing decisions are in the section above.
 ## Expo-skills & efficiency review (2026-10-24)
 Prompted by https://docs.expo.dev/skills/ — which Expo skills apply here, and
 what in the program could be faster or leaner. Tiers 1-2 and part of Tier 3
-shipped the same day; the open remainder is E1-E4. Mark [x] when done.
-
-SHIPPED 2026-10-24 (one line each; detail is in the PR):
-  [x] #124 mobile sync: markScoresSynced marks only the rows it sent (a score
-      edited mid-sync is no longer marked synced unsent); mergeServerScores
-      reads in one query; idx_pending_event_team; a pull-freshness guard;
-      dead build scripts and web images.remotePatterns removed.
-  [x] #125 API: QrService batched (no per-player query); AsNoTracking on the
-      Score/Team/Sponsor/Player/League read paths.
-  [x] #126 web: Stripe.js loads only on pages that pay; /events is server-
-      rendered with 30 s revalidation.
-  [x] #127 mobile: haptics on the score steppers and Complete Hole.
-  [x] #128 EAS project, eas.json, expo-updates, dev client, EAS Observe (see D5).
-  [x] #129 mobile: numbered SQLite migrations (PRAGMA user_version), one
-      transaction per step; a failed DB open retries instead of sticking.
-  [x] #130 mobile: expo-background-fetch (deprecated) → expo-background-task.
-  [x] #131/#132 admin: React Query cache for the event tabs (Leaderboard,
-      Scoring, Teams, Registration, Free Agents, Shotgun, Sponsors). Revisited
-      tabs render from cache in single-digit ms; one team-list fetch served a
-      9-tab walk. Local edits write into the cache and mark the event's other
-      lists stale (apps/admin/src/lib/queries.tsx).
-  DROPPED: converting the admin Checkout desk to a page-level FlatList. Measured
-      on react-native-web with 500 rows: the existing layout already rendered
-      ~100 of 500 and kept search focus, identical to the rewrite. No benefit.
-  DEVICE CHECKS for #127-#130 are listed under D5 — none has run on a phone.
-
-[x] E1. REACT QUERY FOR THE REST OF THE ADMIN SCREENS — DONE 2026-10-25
-        Still on hand-rolled useState + useEffect fetch, so each shows a full
-        spinner on every visit: event tabs Overview (index), Fundraising,
-        Challenges, Auction Items, Live Auction, Checkout, Email Builder; plus
-        events list, leagues (list, league, season), Settings, SuperAdmin,
-        accept-invite. Follow queries.tsx: keys under eventKeys, editable lists
-        via useEditableList so existing setState-style updates keep working.
-        Most value first: Auction Items + Live Auction, then Fundraising.
-        [x] Auction Items + Live Auction 2026-10-24: both read
-            eventKeys.auctionItems (one fetch serves both tabs; Live filters to
-            Live/DonationLive), the session is eventKeys.auctionSession and the
-            host's actions write it into the cache. After a save/cancel/end/award
-            the list refetches behind the screen instead of the old full-page
-            spinner. The called amount seeds once per visit, so a background
-            refresh can't overwrite what the host is typing. VERIFIED in Edge
-            on the static export: switching tabs made 0 item requests, a revisit
-            rendered with no spinner and no requests, and the stage matched the
-            server's session. The "SignalR updates" note was wrong: the admin
-            app has no SignalR connection, so there is nothing to wire in.
-        [x] Fundraising 2026-10-24: totals and failed charges are cached
-            (eventKeys.fundraising / failedCharges) with staleTime 0 ON PURPOSE:
-            money moves from screens outside this cache (Checkout, golfers'
-            bids and donations), so a revisit shows the last numbers at once and
-            always refetches behind them. Refresh / recharge / waive / clear
-            test data invalidate the whole event (refetching what's on screen)
-            and re-pull the event. VERIFIED in Edge: revisit = no spinner + one
-            refetch of each; Refresh = one request each, no duplicates.
-        [x] Challenges 2026-10-24: editable list on eventKeys.challenges, the
-            key Scoring already read, so an add/edit/delete shows on Scoring
-            without a refetch. VERIFIED in Edge: Challenges -> Scoring made 0
-            challenge requests; a revisit rendered with no spinner.
-        [x] Checkout 2026-10-24: the desk queue is an editable list
-            (eventKeys.checkoutDesk), staleTime 0 like the totals, and
-            refetchOnWindowFocus OFF ON PURPOSE: refreshInPlace keeps rows where
-            the desk clicked them while a cart is open, and a tab-focus refetch
-            would re-sort the queue under it. Settling writes the queue into the
-            cache, which marks Fundraising and the lots stale. VERIFIED in Edge
-            with three awarded winners: revisit = no spinner + one refetch;
-            settling cash kept the row order; a tab-focus event made 0 desk
-            requests (control: 1 with the flag removed, so the check is real).
-            NOTE for tests: TanStack v5 listens for visibilitychange on WINDOW;
-            dispatching it on document does nothing.
-        [x] Overview 2026-10-24: nothing to cache. It reads the event from
-            eventContext and its only fetches are the on-demand gates, which
-            stay as they are. It DID have a stale-cache bug from #131/#132:
-            Seed Test Data, a status change (U5 starting holes, test-data
-            clear), Edit Event (format/holes) and Attach Course (pars) never
-            told the cache, so a tab visited <10 s earlier came back stale.
-            VERIFIED in Edge: Teams (0) -> seed on Overview -> Teams showed
-            "Teams (8)" with one refetch; on main it still showed "Teams (0)"
-            with no request. They now invalidate eventKeys.all. QR Import had
-            the same gap for the leaderboard and now invalidates it.
-            RULE: any screen that changes event data must invalidate the keys
-            it touches, whether or not that screen reads the cache itself.
-        [x] Email Builder 2026-10-25: useEmailBuilderData on
-            eventKeys.emailBuilder, staleTime 0 (Settings/Overview edit the
-            event, branding and course without touching this key). The default
-            subject is derived from the event name until the organizer types
-            one, so a rename shows up and a typed subject is never overwritten.
-            VERIFIED in Edge: revisit shows the preview with no spinner and one
-            background refetch; a rename made elsewhere updates the subject.
-        [x] Events list 2026-10-25: useEventList on orgKeys.events (outside
-            ['event', id]), staleTime 0 since every event screen changes a row
-            (name, status, date, team count) without touching it. Create and
-            Open Registration write the row into the cache; Open Registration
-            also invalidates that event's lists.
-            VERIFIED in Edge: back from an event shows the list with no
-            spinner and one refetch; a rename made inside shows after it; an
-            opened registration stays opened on revisit.
-        [x] Leagues 2026-10-25: leagueKeys (list, seasons, dashboard) with
-            useLeagueList/useSeasonList/useSeasonDashboard. The league layout's
-            tab-title name reads the cached list (no extra request). Every
-            league mutation invalidates leagueKeys.all, since member/round
-            changes move counts on the league and season screens too; the
-            season dashboard no longer flashes a full spinner after each one.
-            Found on the way: QueryProvider cleared the cache on a page load
-            (user null -> restored), so the first screen fetched twice. It now
-            clears only when leaving a signed-in user.
-            VERIFIED in Edge: league screen fetched only its seasons; sync
-            toggle with no spinner; a member added then showed "1 member" on
-            Back; Leagues list on reload 1 GET (2 before); sign out -> sign in
-            as another org showed none of the first org's leagues.
-        [x] SuperAdmin 2026-10-25: useAllOrganizations / useAllEvents on
-            superAdminKeys, staleTime 0 (every org writes to them); pull to
-            refresh refetches both. VERIFIED in Edge: Help -> Organizations
-            shows the lists with no spinner, and an event created meanwhile
-            appears in "All Events" after the background refetch.
-        LEFT ON PURPOSE (decided 2026-10-25):
-          Settings — an edit form seeded from the server. Seeding it from a
-            cached copy could put old values in the fields and a Save would
-            write them back over a newer change; it fetches fresh per visit.
-          accept-invite — a signed-out, one-time page for one token; nothing
-            to share or revisit, and the cache is per signed-in user.
-        LEAVE ALONE: Print Kit and the Overview's Mark Complete / Open Scoring
-        gates fetch on demand ON PURPOSE (they must be fresh at the moment of
-        the decision); the event itself stays in eventContext.tsx, which orders
-        background refreshes against Saves.
-
-[x] E2. DESIGN TOKENS: SPACING, RADIUS, TYPE IN packages/theme — DONE 2026-10-25
-        packages/theme/src/index.ts has colour tokens and the theming contract
-        only — no spacing, radius or type scale. Counted 2026-10-24 across admin
-        + mobile .tsx: ~1,670 literal padding/margin/gap values and ~630 hex
-        colours outside the theme. Add a small scale (e.g. space 4/8/12/16/24/32,
-        radius 6/8/12/16, type 12/13/15/17/22), then migrate the screens with
-        the most literals first. Keep the theming contract rules
-        (buttonLabel/ctaLabel/mutedText, accent is decorative) — the expo
-        design-system skill is the reference. Polish, not a defect.
-        DONE 2026-10-25: packages/theme/src/scales.ts, re-exported from
-        @gfp/theme: spacing (key x 4 px: 0.5,1,2,3,4,5,6,8,10,12 -> 2..48),
-        radius (xs 4, sm 6, md 8, lg 12, xl 16, xxl 20, full 999), fontSize
-        (xxs 11, xs 12, sm 13, md 14, lg 15, xl 17, xxl 20, title 22,
-        display 28). Steps come from the measured literal counts, not a
-        textbook ramp; 14 stays because it is the admin web body size.
-        MIGRATED 66 files (admin, mobile, packages/ui), 2,811 literals, by a
-        one-off codemod. 689 of them were off-scale and SNAPPED: spacing and
-        type to the nearest step, ties UP (10->12, 14->16, 16->17), so no
-        touch target shrank; radius always rounds UP so a circle stays a
-        circle, and two >20 radii on width = 2r circles became radius.full.
-        LEFT LITERAL ON PURPOSE: 0/1 (hairlines), negatives, spacing > 48,
-        fontSize >= 32 (hero numerals), one 24 radius on a scorecard modal.
-        NOT TOUCHED: admin teams.tsx and mobile scorecard.tsx (E3 splits them
-        first, per the note below; run the same scales over them after; DONE
-        2026-10-26 with E3: 213 more literals, 60 snapped), and
-        the ~630 hex colours, which are a separate pass (semantic colour
-        tokens for the fixed error/warning/success greys).
-        VERIFIED: theme/ui/admin/mobile type-check, lint, 497 tests green.
-        Both web exports built from main and from the branch and screenshotted
-        on 19 screens (admin login, events, 12 event tabs, leagues, settings;
-        mobile join, join-by-code, register) side by side in Edge: same
-        layouts, nothing clipped or wrapped; the branch is slightly roomier
-        (e.g. registration player rows ~2px taller, mobile input text 16->17).
-        Not checked on a phone (D5).
-
-[x] E3. SPLIT THE TWO LARGEST SCREENS — DONE 2026-10-26
-        apps/admin/src/app/(app)/events/[id]/teams.tsx (~1,000 lines: screen,
-        row, three modals) and apps/mobile/app/(scoring)/scorecard.tsx (~1,000
-        lines). Move the modals/rows into components/ files with no behaviour
-        change; teams.tsx's memoized TeamRow and stable handlers must survive.
-        Do E3 before E2 touches either file, so the diffs stay readable.
-        DONE 2026-10-26: teams.tsx 1,089 -> 246 lines. TeamRow (still memo),
-        RegisterTeamModal, EditTeamModal, PlayerFormModal (there were four
-        modals, not three) and ConfirmRemoveTeamModal now live in
-        apps/admin/src/components/teams/, with the shared form styles in
-        formStyles.ts. State and the useCallback handlers stay in the screen,
-        so a row still re-renders only when its own team changes. Moved
-        verbatim (line-multiset check against the original); four unused
-        confirmModal* styles dropped.
-        scorecard.tsx 1,104 -> 443 lines. ScorecardSummary (pre-scoring
-        table), ScoringHeader, HoleSponsorBadge, HoleChipsRow, HoleNotices,
-        PlayerShotsCard and HoleNavBar now live in
-        apps/mobile/src/components/scorecard/ and only render props; all
-        state, sync and scoring logic stays in the screen. strokesByPlayer
-        moved to src/lib/holeUtils.ts.
-        Then the E2 scales were run over both screens and the new files, as a
-        separate commit.
-        VERIFIED: admin + mobile type-check, lint, 445 tests green. Web
-        exports of main and of the split (before scales) screenshotted in Edge
-        on 7 views (Teams, Register Team, Edit Team, Edit Player, scoring
-        view, pre-scoring summary, summary column tip): 0 pixels differ.
-        Scoring driven on the split build: Next -> hole 2, Edit Score reopens
-        the hole and shows the organizer-edit notice, Drive + sets 1, Complete
-        Hole enables and completing brings Edit Score back. With the scales,
-        same layouts, slightly different padding (e.g. summary rows a few px
-        tighter as 9 -> 8). Not checked on a phone (D5).
+shipped by 2026-10-27; the open remainder is E4. Completed work is in
+docs/completedFixes.txt.
 
 [ ] E4. iOS APP CLIP FOR THE JOIN LINK — AFTER D5
         A golfer scanning the event QR could score without installing the full
@@ -835,110 +459,6 @@ SHIPPED 2026-10-24 (one line each; detail is in the PR):
         (D5, bundle pro.golffundraiser.scorer), an apple-app-site-association
         file on the web domain (D3), and a scoped-down join + scorecard target.
         The expo-app-clip skill covers it. Not before the pilot.
-
-[x] E5. SHARED STYLE CLASSES INSTEAD OF A STYLESHEET PER SCREEN — ROLLED OUT
-        Question (2026-10-27): replace per-screen StyleSheet.create blocks with
-        a "class" setup, where a style is defined once and applied by name?
-        CENSUS (main, after E2/E3): 1,833 style keys in admin + mobile + ui.
-        A few are copy-pasted almost verbatim: center 23x, page {flex:1} 26x,
-        errorText 21x, errorBox 24x (8 variants, same look, different
-        margins), plus the form-modal set (input, fieldLabel, cancel/submit
-        buttons, overlay). Most "same name" keys are NOT shared: card 20
-        variants, header 15, row 15, title 13, modal 8/8 different. Those
-        are layout and stay local. 958 hex literals; the status colours
-        repeat (#e74c3c x98, #27ae60 x68, #c0392b x58, #fdf2f2 x37). 32 keys
-        are dead (16 in events/index.tsx alone, left over when it moved to
-        FormModal; 11 in leagues/index.tsx).
-        CHOSEN: our own classes, not NativeWind/Tailwind. Tailwind would be a
-        second styling system in three apps, depends on NativeWind supporting
-        RN 0.88, can only reach the runtime org/event palette through CSS
-        variables, and pays off only after rewriting ~80 files.
-        BUILT: @gfp/theme `status` + `neutral` colour tokens (the values the
-        screens already used). @gfp/ui `useClasses()` returns a StyleSheet
-        built from the active ThemeContextValue (buildClasses), cached per
-        palette. Theme colours are part of the class, so
-        `[formStyles.input, { borderColor: theme.colors.accent }]` becomes
-        `c.input`, and submitText uses buttonLabel instead of '#fff'. Classes:
-        page, screen, center, title, muted, emptyText, errorBox, errorText,
-        overlay, modalTitle, fieldLabel, fieldHint, input, inputError,
-        inputLg (mobile), formActions, cancelBtn/Text, submitBtn/Text.
-        PILOT: admin Teams screen + its 3 form modals (formStyles.ts cut to the
-        5 layout-only keys), admin Events list + New Event form, mobile Join.
-        7 screen files: +106 / -239 lines. The shared code is 196 lines,
-        tests included.
-        VERIFIED: lint, type-check and tests green (admin, mobile, ui, theme;
-        ui adds 4 classes tests incl. "no colour literals in classes.ts").
-        Web exports of main and the pilot screenshotted in Edge on 12 views
-        (Events, New Event, New Event with field errors, Teams, Register Team,
-        Register Team error, Edit Team, Edit Player, mobile Join, manual code,
-        email step, email error): 10 are pixel-identical. The 2 New Event views
-        differ ONLY by intent: field hints moved from #888 (3.5:1, fails AA)
-        to the theme's mutedText, with a 17px line height. Repeated with a
-        navy/gold event theme on the Teams views: 0 px differ, and the classes
-        follow the event palette (navy labels/Save, gold borders).
-        FINDINGS: (1) it works and removes noise at call sites; (2) the win is
-        concentrated in admin forms. Mobile has far less duplication, and its
-        inputs are deliberately bigger (hence inputLg); (3) near-misses are
-        the real cost. Many screens use the same class with a 4px different
-        margin, so either keep a local override (no pixel change, less gain)
-        or unify the margin (small visible change). That is a design call,
-        made per area during rollout.
-        ROLLOUT (if GO): ~32 admin + ~13 mobile files still define a shared
-        candidate; one commit per area with the same screenshot diff; delete
-        the 32 dead keys; move the remaining status literals onto `status`.
-        ROLLED OUT 2026-10-27 (same day). Compared with Expo's "centralized
-        theme file (built-in StyleSheet)" advice first: it is the same pattern.
-        The two differences are forced: the org/event palette is runtime data,
-        so the shared sheet is built per palette by a hook instead of being a
-        static module, and it lives in packages/ so admin and mobile share it.
-        DONE, 43 files, +516 / -639: admin event tabs (16), leagues (4), auth
-        + public register + org settings + admin home + help + AuthCard /
-        TeamMembersCard / AddCardModal, mobile (13). Rule used everywhere: an
-        exact match becomes `c.<class>`; a near-miss keeps ONLY its difference
-        locally, composed after the class (`[c.errorBox, styles.errorBox]` with
-        `errorBox: { marginBottom: 0 },   // over c.errorBox`), so no pixel
-        moves. Field-error borders became `[c.input, !!err && c.inputError]`.
-        Dead keys removed (leagues/index.tsx 11, plus a few singles). Status
-        literals used as a style colour moved to `status.*`: 281 -> 95 left
-        (untouched files, data maps like the sponsor tier palette, and
-        ternaries).
-        VERIFIED: turbo lint + type-check + test 12/12. Screenshot diff of
-        main vs the branch, web exports in Edge: 22 admin event-tab views
-        (tabs + Add Sponsor / Add Challenge / Add Free Agent / New Auction
-        Item / Walk-Up / Edit Event popups), 17 admin league/auth/settings/
-        help views (incl. the login, register and forgot-password error
-        states), 14 mobile views. All 0 px except the mobile QR transfer code,
-        whose modules encode live data (layout identical). Repeated with the
-        navy/gold event theme: 0 px. Harness note: a full-page capture can
-        leave the NEXT view in the narrow (top-nav) layout for a frame; it hit
-        main and the branch alike, so wait for the sidebar ("Sign out")
-        before shooting.
-        FOLLOW-UP 2026-10-27 (user: "make the margins consistent but don't
-        cut off visual elements; fold the league popups into the shared
-        styles"). Visible changes, all intended:
-        - Near-miss gaps BETWEEN stacked elements now use the class value:
-          error boxes (mb 8/16 -> 12), form labels (mt 16 -> 12), input text
-          inset (16 -> 12), popup title/action gaps (Sponsors, Challenges).
-        - Kept on purpose, with the reason in the `// over c.x` comment:
-          side/top insets that keep an error box off the edge of a page with
-          no padding (Challenges, Free Agents, Registration, Scoring,
-          Shotgun), `marginBottom: 0` where the parent's `gap` already spaces
-          the box, and title + subtitle pairs (QR Import, Print: 4px).
-        - FormModal (packages/ui) now builds on the classes too (Cancel
-          radius/colour, action gap, buttonBackground) and gained
-          `submitDisabled`. Every league popup is a FormModal now: New League,
-          New Season and the 7 season-dashboard popups (Pairings, HC History,
-          Override HC, Add Member, Add Sub, Absences, Add Round). Same white
-          panel, title, labels, inputs, error box and Cancel/Submit pair as
-          the rest of admin; 0.4 scrim instead of 0.5.
-        - Cut-off check: each popup opened in a 1280x560 window, its title
-          and last button scrolled into view and measured. All pass. MAIN
-          FAILED ONE: Add Challenge was clipped top and bottom (title and Save
-          unreachable); its overlay now scrolls, like FormModal.
-        VERIFIED: turbo 12/12; screenshots main vs branch reviewed by eye for
-        every changed view, plus a navy/gold branded run of the league
-        popups; mobile Join/Register error box checked at 390px.
-        Still separate: mobile scorecardComponents' 7 per-modal sheets (E3).
 
 ## Accessibility audit (2026-11-18)
 Code-level audit of apps/mobile, apps/admin, packages/ui and apps/web against
@@ -949,300 +469,6 @@ Result: 7 criteria failing, 7 partly met, 6 met, 5 groups need a device test.
 Counts come from an automated scan of every .tsx file plus a reading of the
 flagged screens; they may be off by a few where a role is set indirectly.
 Re-check each site before fixing it. Mark [x] when done.
-
-AX1. MOTION AND ANNOUNCEMENTS (MCAG 4.1.3, 2.3.2, 1.3.1, 1.3.2, 2.3.1)
-        - Mobile never reads Reduce Motion (AccessibilityInfo.isReduceMotionEnabled
-          unused). The hole-in-one celebration (src/components/
-          scorecardComponents.tsx ~108) scales in on a bouncy spring.
-        - Web: the prefers-reduced-motion rule covers only the ticker. The
-          hole-in-one banner slide / flag wobble / glow (scores/
-          scoresPollerStyles.ts ~127-176) and the "live" dots
-          (eventPageStyles.ts ~103, scoresPollerStyles.ts ~209, 274) keep
-          running; the flag and glow loop for the banner's full 30 s and the
-          dots pulse forever. Motion over 5 s needs a way to stop it.
-        - Neither hole-in-one alert is announced: the web banner
-          (ScoresPoller.tsx ~231) has no role="status"; the mobile popup never
-          calls announceForAccessibility. expo-haptics is wired up
-          (src/lib/haptics.ts) but not used for hole-in-ones.
-        - The mobile hole-in-one alert closes itself after 5 s with no way to
-          extend it (MCAG minimum is 5 s + 1 s per 120 words).
-        Fix: shared useReducedMotion() hook; spring -> fade when on; extend
-        the web reduced-motion rule to every keyframe animation and stop the
-        decorative loops after a few cycles; announce both hole-in-one alerts;
-        haptic on the mobile one; no auto-close while a screen reader is on.
-        [x] DONE 2026-11-18:
-        - apps/mobile/src/lib/a11y.ts: watchA11ySetting + useReducedMotion /
-          useScreenReaderEnabled, announce(), autoDismissMs() (6 s floor, null
-          under a screen reader). RN Web always reports a screen reader as ON
-          and announceForAccessibility is a no-op there, so on web the
-          screen-reader flag is forced OFF and announcing goes through
-          accessibilityRole="alert" instead.
-        - Scorecard celebration (own ace): Reduce Motion = fade only, no
-          zoom/bounce; card moved out of the "Dismiss" button (role alert,
-          pointerEvents none so tapping it still dismisses); announced on
-          open; hint text 0.4 -> 0.7 white (was ~3.7:1). No extra haptic: Complete
-          Hole has already buzzed.
-        - Leaderboard live alert (someone's ace): announced + haptic
-          (holeInOneAlertHaptic), alert role, "Amazing!" is a button, closes
-          after 8 s (was 5) and never by itself under VoiceOver/TalkBack.
-        - Auction bid sheet fades instead of sliding under Reduce Motion.
-        - Web: .gfp-motion class + reduced-motion rule on both pages (inline
-          animations, so !important); the live dots, the hole-in-one glow and
-          flag stop by themselves inside 5 s; the banner sits in an
-          always-present role="status" region (a live region inserted with
-          its text is often skipped); the close button is named; emoji and
-          dots are aria-hidden.
-        - Admin has no animations (none found), nothing to change there.
-        VERIFIED: mobile 22 / web 4 test files green (new a11y.test.ts,
-        motion.test.ts, haptics case). Browser (Edge, mobile web export + web
-        dev server, real API, organizer-entered ace): web 16/16 — loops
-        finite (pulse x3, glow x2, flag x4), all "none" under emulated
-        prefers-reduced-motion, banner inside the status region, close button
-        named; mobile alert role + button, still up at 6.5 s, closed itself at
-        7.8 s. Scorecard 13/13 by tapping one Drive + Complete Hole: first
-        frame scale 0.39 normally vs 1.0 under reduced motion; tapping the
-        card dismisses it. NOT verified: what VoiceOver/TalkBack actually say
-        and the haptic — needs a phone (AX6).
-
-AX2. ROLES, NAMES AND STATES (MCAG 1.1.2, 1.1.3, 1.1.4, 1.2.1, 2.1.7)
-        - 183 of 298 Pressable/Touchable* have no accessibilityRole, so screen
-          readers don't say "button" and RN Web renders plain divs. Mostly
-          admin: leagues/[id]/seasons/[sid]/index.tsx (20), events/[id]/
-          index.tsx (13), registration.tsx (12), auction.tsx (10). Mobile:
-          (scoring)/auction.tsx (6), (auth)/register.tsx (4), (round-end)/
-          qr-transfer.tsx (3), the "Amazing!" hole-in-one button.
-        - Unnamed: icon-only back button (edit-profile.tsx ~92), the web
-          hole-in-one close button. The mobile hole-in-one text sits inside a
-          "Dismiss" button, so a screen reader may say only "Dismiss".
-        - Label differs from visible text: "Dismiss hole-in-one alert" on a
-          button that shows "Amazing!" (Voice Control users say what they see).
-        - 8 images without a text alternative: auction photos (mobile
-          auction.tsx ~68, 492, 716; admin auction.tsx ~344, 578), logo
-          previews in both settings screens, GfpLogo.tsx.
-        - 17 selected/toggled elements without accessibilityState: HoleNavBar
-          (~60), PlayerFormModal chips (~202, 221), scoring and sponsor
-          filters, admin top nav ((app)/_layout.tsx ~90, current page not
-          exposed). The event sub-tabs already do it right — copy them.
-        Fix: role at each site (button/link/tab/checkbox), labels, states, and
-        a lint rule so new code keeps them.
-        [x] DONE 2026-11-19:
-        - Found a bigger gap than the audit: react-native-web ignores
-          accessibilityState completely, so no selected/checked/expanded state
-          reached the browser anywhere — including the event sub-tabs the
-          audit called correct. All 47 uses converted to aria-selected /
-          aria-checked / aria-expanded / aria-busy / aria-disabled, which RN
-          >= 0.71 maps to the native state and RN Web writes to the DOM.
-          Radios that used `selected` now use aria-checked.
-        - 181 Pressables given a role (38 files): button by default, tab +
-          aria-selected inside a tablist (filters, view toggles, admin/super-
-          admin tabs, QR parts, auction tabs), radio + aria-checked inside a
-          radiogroup (pick-one chips: format, start, holes, tier, method,
-          skill/age, bid amounts, auction type, team picker), switch for the
-          season handicap sync, expanded on accordions and the team picker,
-          link on the public landing/register pages. 19 containers given
-          tablist/radiogroup, plus both event tab rows in events/[id]/_layout.
-        - Names: icon-only ✕ / ↑ / ↓ / back buttons; spinner buttons keep their
-          name while busy; repeated row actions name their row ("Check in Ava
-          Stone", "Edit Role Call", "Override Ava Stone"), each starting with
-          the visible word so Voice Control still matches. 7 Switches named
-          after their visible title. Sponsor hole picker had state baked into
-          the label (", selected") — now aria-checked.
-        - Images: photos inside an already-named button and the list thumbnail
-          next to the item title are aria-hidden; edit-modal photos and both
-          logo previews labelled. GfpLogo already had a label (both apps).
-        - Admin nav (top bar + sidebar) marks the current page with
-          aria-current="page". Completed hole on HoleNavBar reads "Hole N
-          done"; Complete Hole exposes aria-busy.
-        - Already fixed in AX1: "Amazing!" (name now = visible text), the web
-          hole-in-one close button, the celebration text outside "Dismiss".
-        - Lint: eslint-rules/gfp-a11y.mjs (local, no new dependency —
-          eslint-plugin-react-native-a11y is unmaintained, no ESLint 10),
-          enabled as errors for apps/mobile, apps/admin, packages/ui:
-          pressable-has-role, image-has-alt, switch-has-label,
-          no-accessibility-state, state-matches-role (radio/checkbox/switch
-          need aria-checked, tab needs aria-selected). Opt-outs:
-          accessible={false} for backdrops, aria-hidden for decorative images.
-        VERIFIED: lint 0 errors in all three workspaces; a probe file with a
-        bare Pressable + Image fails both rules and the opt-outs pass. tsc
-        clean; mobile 288 / admin 238 / ui 10 tests green. Browser (Edge,
-        admin + mobile web exports, real API, throwaway org/event) 40/40:
-        on 9 admin screens and 4 mobile screens every focusable element has a
-        role and a name; tabs carry aria-selected inside a tablist (event tab
-        rows, registration filters, scoring teams, mobile auction/leaderboard);
-        the edit-event modal has 3 radiogroups with one aria-checked each;
-        settings switches read "501(c)(3) Non-Profit" etc. with their state;
-        sidebar aria-current = Events; edit-profile back button = "Back".
-        NOT verified: what VoiceOver/TalkBack say on a device (AX6).
-
-AX3. HEADINGS (MCAG 3.1.6)
-        No accessibilityRole="header" in mobile or admin (one in packages/ui).
-        Scorecard, leaderboard, event overview and the long admin forms have
-        visual section titles that the heading rotor can't find.
-        Fix: a shared heading text component in @gfp/ui; use it for every
-        screen and section title.
-        [x] DONE 2026-11-19
-        - <Heading level={1|2|3}> (packages/ui Heading.tsx): Text with
-          accessibilityRole="header" + aria-level. iOS/Android announce
-          "heading"; react-native-web renders a real <h1>-<h4>. Styling stays
-          with the caller, so nothing moved visually.
-        - Levels: 1 = the screen's own title (one per screen), 2 = section,
-          card or modal title, 3 = sub-section / repeated card inside one.
-        - 145 titles converted across 56 files: 143 by codemod (parser-
-          located, so multi-line tags and nested Text are safe), plus the
-          FormModal and DialogFrame titles by hand. Includes the titles the
-          audit named: scorecard (team name h1, "Hole N Par M" h2, Player
-          Shots h3), mobile leaderboard (empty-state and hole-in-one
-          headlines; the screen itself has no visible title — the tab says
-          "Standings"), event overview (event name h1; Details / Course /
-          Event Status / Event Setup h2), and the long admin forms (event and
-          org settings, season manager). FormModal and DialogFrame titles are
-          h2, so every form modal and popup gets one for free.
-        - Not headings, marked accessibilityRole="text": the "GFP Scorer"
-          logo wordmark, checkout line items, the title inside the create-
-          event radio cards, and the event-name band on DialogFrame.
-        - Lint: gfp-a11y/title-is-heading — a <Text> whose style names a
-          *title / *heading class (styles.sectionTitle, c.modalTitle, ...)
-          must be a <Heading> or say accessibilityRole="text". Subtitles are
-          exempt. A heading styled under another name (eventName, teamName,
-          profileName) isn't caught; those 16 were found by type size and
-          converted by hand.
-        VERIFIED: lint 0 errors; probe file — styles.title, c.modalTitle and
-        a conditional sectionTitle reported, subtitle / role="text" / Heading
-        pass. tsc clean; mobile 288 / admin 238 / ui 10 tests green. Browser
-        (Edge, admin + mobile web exports, real API, throwaway org/event)
-        30/30: login, events, event overview, edit-event modal, teams,
-        fundraising, event settings, org settings, leagues, and mobile
-        scorecard / team / help / league / edit profile each show the
-        expected h1-h2 outline with exactly one h1 and no role=heading
-        lacking a level. Screenshots unchanged.
-        NOT verified: VoiceOver rotor / TalkBack heading navigation on a
-        device (AX6).
-
-AX4. CONTRAST (MCAG 1.4.1)
-        ~43 hard-coded text colours under 4.5:1 on white: #888 (3.54:1, 21
-        uses, mostly mobile auction.tsx + admin events/index.tsx), #aaa
-        (2.32:1, 6), #999 (2.85:1, 5), #e67e22 (2.85:1, 5, e.g.
-        round-summary.tsx ~37), #e74c3c (3.82:1, 3), #27ae60 (2.87:1, 2),
-        and the default theme's action colour as link text (3.57:1 on cream,
-        22 uses).
-        Fix: greys -> theme mutedText (7.56:1); errors -> dangerText (#c0392b,
-        5.44:1); branded text through the existing ensureContrast helper.
-        Follows the theming contract (light-surface rule; accent decorative-only).
-        Also: web registration inputs drop the focus outline with no
-        replacement (EventActions.tsx ~818, MCAG 1.4.3).
-        [x] DONE 2026-11-19 — widened at the user's request: organizers keep
-        their brand colors; where a brand color would fail, pair it with a
-        readable companion; when that isn't possible, warn, offer fixes, and
-        let them choose brand over accessibility.
-        - packages/theme split: color.ts (contrast maths) + brand.ts (audit).
-          brandTextColors() derives the text companions — actionText (links /
-          text buttons: a darker shade of action), highlightText (highlight
-          text on primary headers), highlightLabel / highlightMuted (text ON a
-          highlight fill: primary or the muted grey when they read, else
-          black/white). Fills always keep the exact brand color. ThemeContext
-          and the CSS vars (--color-action-text, --color-highlight-text,
-          --color-on-highlight[-muted]) carry them; web buildThemeCss too.
-        - auditTheme(): blocking = primary on surface < 4.5:1 or surface too
-          dark (the two the apps can't pair around), each with one-tap fixes
-          that keep the hue (Darker Primary, Paler Surface, Swap Primary and
-          Surface). paired = action / highlight, shown with the companion and
-          its ratio. GFPTheme.brandPriority (stored in the theme JSON) turns
-          blocking into accepted and drops the companions — brand colors used
-          as entered. Labels on fills stay black/white either way.
-        - Admin: one BrandColorEditor shared by org and event settings (was
-          duplicated) — live check panel (aria-live), fixes, "Prioritize my
-          brand colors" switch behind a warning popup (confirmAction, kind
-          warning), and a preview using the real derived colors.
-        - API ThemeValidation: brandPriority waives the contrast/surface gates;
-          hex validation stays. +3 tests.
-        - readableTextOn bug: a 0.179 luminance cutoff assumed pure black but
-          returned #1a1a1a, so mid-tone fills got 4.2–4.47:1 (the default Leaf
-          Green CTA label: 4.47). Now compares real ratios, pure black as last
-          resort — ≥ 4.5:1 on every fill.
-        - Text colours: 220 literals/status fills converted by codemod
-          (greys -> neutral.mutedText, placeholders -> neutral.placeholder
-          #6b7280, reds/greens/ambers/blues -> status.dangerText/successText/
-          warningText/infoText), 37 brand-colored text sites -> companions,
-          44 texts inside highlight fills -> highlightLabel/Muted. StatusPill
-          and the web event status badge derive their label per fill; event
-          status/help colour tables moved to text tokens; LIVE/FINAL badges and
-          two orange buttons darkened so white reads. TV board kept its dark
-          palette (all ≥ 5.1:1 on #161b22) and #484f58 (2.2:1 there) raised.
-        - Web: global :focus-visible ring in --color-action-text; the input's
-          inline outline:none removed.
-        - Lint gfp-a11y/no-low-contrast-text (mobile, admin, ui, web): text
-          colours in style objects that fail 4.5:1 on white AND on the default
-          dark fill; status fills used as text; text/fill pairs in one style
-          object; placeholderTextColor. Dark-background exceptions carry a
-          disable comment with the measured ratio.
-        NOT DONE: email templates still substitute raw brand colors
-        ({{ACTION_COLOR}} etc.) — server-side, no companion shades yet.
-        VERIFIED: lint 0 errors (probe-free: the rule found the 260 sites).
-        tsc clean everywhere. Tests: theme 61, ui 10, mobile 288, admin 238,
-        web 43, API ThemeValidation 10. Browser 30/30 (Edge; admin + mobile
-        exports and Next on a branch API at :5001): computed-colour audit of
-        every visible text node on 9 admin, 5 mobile screens and the web event
-        page (1,000+ nodes) — all at their minimum; editor flow: pale Primary
-        blocked with "Darker Primary" fix, save refused client-side; dark
-        Surface offers Swap; priority asks first, then saves with
-        brandPriority:true (API accepted; refused without it); mobile header
-        uses the adjusted Highlight, and the exact one under brandPriority;
-        web --color-action-text darker than a light action; keyboard focus
-        ring drawn.
-
-AX5. MESSAGE TIMING (MCAG 1.3.2)
-        Under the 5 s minimum: "Saved" 3 s (admin settings.tsx ~199,
-        events/[id]/settings.tsx ~185), "Copied" 2 s (web EventActions.tsx
-        ~263), column tips 2 s (mobile ScorecardSummary.tsx ~40,
-        round-summary.tsx ~65), "Hand raised" 3 s (mobile auction.tsx ~208).
-        Fix: >= 6 s, announced as they appear, follow the popup standard.
-        [x] DONE 2026-11-19
-        - @gfp/shared-types useTimedMessage(holdMs = 6 s): show / clear, a
-          floor of MIN_MESSAGE_MS (6 s; mobile a11y.ts re-exports it), a new
-          message restarts the clock, unmount cancels it. The old sites set
-          un-cancelled timeouts, so a second "Saved" was cut short by the
-          first one's timer. Clock logic is createMessageTimer (tested alone).
-        - @gfp/ui <LiveRegion message>: a View with aria-live, mounted empty so
-          the text that appears inside is announced (Android, web); iOS has no
-          live regions, so `message` goes to VoiceOver via
-          announceForAccessibility.
-        - Admin org + event settings: the result now shows UNDER the Save
-          button (it sat at the top of a long page, out of view when the
-          organizer pressed Save — the AX4 "colors are hard to read" refusal
-          too). New admin <SaveStatus>: "✓ Settings saved." 6 s; errors stay
-          until the next save or edit. "Save Event Options" had no success
-          message at all and put its error at the top; it now has its own.
-        - Mobile scorecard summary + round summary column tips: shared
-          ColumnHeader / ColumnTip (scorecard/ColumnTip.tsx). Header cells are
-          buttons named with the full column name ("Yds" -> "Yardage"); the
-          tip is 6 s, and stays until the next tap under VoiceOver/TalkBack
-          (autoDismissMs, as AX1). Tip fill is solid primary with buttonLabel
-          (was primary + 'cc' alpha with hard-coded white).
-        - Mobile live auction "Hand raised": 6 s, plus a line under the button
-          ("Hand raised. The auctioneer can see you're bidding.") in a live
-          region; the raised fill moved from status.success (white 2.9:1) to
-          status.successText (5.0:1).
-        - Web invite "✓ Copied": 6 s, announced through a visually hidden
-          role="status" span ("Invite link copied.").
-        - Popup standard: these stay inline status messages, not popups — a
-          popup for "Saved" would need a tap every time. Wording is plain.
-        - Lint gfp-a11y/no-short-message-timer: a setTimeout of 1-6 s whose
-          callback only clears state (set*(false|null|''|undefined)). Under
-          1 s is treated as animation cleanup (Walkthrough's 260 ms).
-        VERIFIED: lint 0 errors (probe: 3000 and 2_000 ms clears flagged;
-        260 ms, 6000 ms and a non-clearing set pass). tsc clean; all suites
-        green (shared-types +5 timer tests). Browser 33/33 (Edge; admin +
-        mobile exports and Next on :3000, against the API on :5000): each
-        message measured still up at 5.5 s and gone by 6.7 s, inside an
-        aria-live region that was mounted empty beforehand — org "Settings
-        saved.", event "Branding saved." and "Event options saved." (each
-        under its own button), a refused save's error under Save and still
-        there after 7 s, scorecard tips (header cell is a button named
-        "Yardage"; a second tap replaces the tip and gets its own 6 s),
-        "Hand raised" during a real live-auction session (fill
-        rgb(26,127,67)), web invite Copy (hidden status text announced, label
-        back to "Copy" after 6 s). No page errors.
-        NOT verified: what VoiceOver/TalkBack actually say (AX6).
 
 AX6. DEVICE PASS (MCAG 4.1.1, 3.3.2, 2.1.1, 3.1.2-3.1.5, 3.5, 1.1.6, 1.4.4, 2.1.2-2.1.6, 2.5)
         Needs a build on real phones (D5). VoiceOver + TalkBack + maximum text
@@ -1344,279 +570,6 @@ Captured while filling API test-coverage holes. Mark [x] when done.
         (create/update/status machine, leaderboard, public event/challenges/
         fundraising) still untested; defer.
 
-[x] T5. (CI) NOTHING BUILDS THE ADMIN OR MOBILE WEB BUNDLE BEFORE MERGE (2026-10-03).
-        VERIFIED: ci.yml runs lint, type-check, vitest, dotnet build/test, the
-        audit and the SDK pin check. None of them run Metro. `expo export` for
-        admin runs only in deploy-admin.yml, on push to main, so a broken admin
-        bundle surfaces at deploy time, after merge. apps/mobile has no `build`
-        script at all, so its web export ran nowhere. That is how the
-        wa-sqlite.wasm resolve failure in mobile web went unnoticed until #97.
-        apps/web is covered, because the Vercel preview runs `next build` per PR.
-        FIXED 2026-10-03: ci.yml `web-bundles` job (matrix admin/mobile, runs
-        `npm run build -w @gfp/<app>` directly, NOT via turbo, so no cache
-        replay), required by all-checks-passed. apps/mobile gained
-        `"build": "expo export --platform web"`, the same as admin.
-        VERIFIED locally: `expo export` exits 1 on an unresolvable import (CI
-        relies on that exit code), and both builds exit 0. Does NOT fail on
-        Metro WARN lines (that would be brittle).
-
-[x] T6. (E2E) THE HARNESS CAN PASS AGAINST AN ALREADY-RUNNING DEV API (2026-10-03).
-        VERIFIED by reading scripts/e2e-clean.js: phaseBoot spawns
-        `dotnet run`, then waitFor() accepts ANY server answering 404 on :5000
-        (and 200 on :3000). If a dev API is already up, the harness's own API
-        fails to bind (its log shows it, and nothing reads that log), the wait
-        succeeds against the dev process, and every tournament phase runs
-        against golf_fundraiser (the developer's data), not golf_fundraiser_e2e.
-        The run still prints "all passed". It does not destroy data (the clean
-        phase drops only the e2e DB), but the green result is false and test
-        orgs land in dev. The same applies to web on :3000.
-        FIXED 2026-10-03, two layers in scripts/e2e-clean.js:
-        - phasePorts runs FIRST (before clean/gates) and fails if :5000 or :3000
-          answers on 127.0.0.1 or ::1, naming the owning PID.
-        - Boot readiness (waitForOwn) needs OUR process alive AND its own log
-          line ("Now listening on: http://localhost:5000"; Next's
-          "Local: http://localhost:3000", because Next silently moves to :3001),
-          not just an HTTP answer.
-        VERIFIED: dummy 404 servers on both ports → fails in under 1s, exit 1, naming
-        the PID; preflight disabled + dummy on :5000 → "✗ API on :5000 / api
-        exited" (log: address already in use) instead of a false green; ports
-        free → e2e:fast passes all checks.
-
-[x] T7. (INTEGRATION) CI NEVER RUNS E2E; ALL 700 API TESTS USE EF INMEMORY (2026-10-03).
-        InMemory has no transactions, constraints or SQL translation. So
-        migrations from zero, SELECT … FOR UPDATE on bids, unique constraints
-        and query translation are checked only when someone runs `npm run e2e`
-        by hand. FIX: a CI job running the harness in --fast mode against
-        Postgres (PostGIS) and Redis service containers. The harness hard-codes
-        `docker exec gfp-postgres` / `gfp-redis`, so either run compose in CI or
-        make the container names and connection strings configurable.
-        FIXED 2026-10-03: ci.yml `e2e` job ("End-to-End (harness)"), required
-        by all-checks-passed. It copies .env.example to .env.local for
-        placeholder secrets (the harness's DATABASE_URL/REDIS_URL win) and runs
-        `e2e-clean.js --fast --skip-gates` (other jobs run the gates; the API
-        build stays), uploading /tmp/gfp-e2e/*.log on failure. Harness changes
-        for a fresh runner: compose starts only postgres+redis, pg_isready goes
-        over TCP (the first-boot init server is socket-only), Redis is pinged
-        before FLUSHDB, the browser gets --no-sandbox under CI, and any uncaught
-        exception still tears down. Kept the compose container names: the
-        runner has Docker, so no configurability was needed.
-        VERIFIED locally: 10/10 CI-mode runs (1 visible T12 retry). The API unit
-        tests are still InMemory; this job is what covers real Postgres.
-
-[x] T8. (UI) NO TEST EVER LOADS THE MOBILE SCORER OR ADMIN IN A BROWSER (2026-10-03).
-        The harness's own header records #56 (a hook below an early return
-        crashed the scorer) as green across 551 tests. puppeteer-core plus the
-        installed Edge works on this box: on 2026-10-03 it drove mobile web
-        with a session seeded into localStorage and reached /scorecard. FIX: an
-        e2e phase that seeds the joined session, loads mobile web, and fails on
-        any pageerror or a missing scorecard. Same for the admin login page.
-        Needs an `expo export` (or Metro on 8200) served during the run.
-        FIXED 2026-10-03: "Browser UI smoke" phase in scripts/e2e-clean.js.
-        It exports admin + mobile, serves dist/ on 8081/8200 (origins the
-        GfpDevelopment CORS policy already allows), launches Edge/Chrome
-        headless and connects via the DevTools port (GFP_E2E_BROWSER
-        overrides), then:
-        - mobile: seeds the /join session into localStorage, expects /scorecard
-          with "Edit score for hole 1" (the synced holes);
-        - admin: signs in through the real form, expects this run's event.
-        Fails on any pageerror or console.error. puppeteer-core is now a root
-        devDependency. 8081/8200 are added to the port guard.
-        VERIFIED: green run; a render throw in the scorecard → "✗ mobile
-        scorecard" showing the ErrorBoundary text; a render throw in admin
-        events → "✗ admin sign-in". Both probes reverted.
-        NOT RUN IN CI until T7 (the harness itself is local-only).
-
-[x] T9. (E2E SCOPE) THE TOURNAMENT PHASE PLAYS ONE FORMAT, HAPPY PATH ONLY (2026-10-03).
-        ALL PARTS DONE 2026-11-06 (SignalR was the last).
-        It plays Scramble, 9 holes, no conflicts. Exercised only by InMemory
-        unit tests, or not at all: BestBall/Stableford/Stroke (U8), the admin-wins
-        conflict and proposed_score approval, Stripe webhooks (the verify skill
-        shows how to sign them locally), the SignalR leaderboard push, and a
-        league round from pairings to close. Cheapest high-value additions: a
-        Stroke or Stableford pass, and a conflict round-trip.
-        DONE 2026-10-03 (scripts/e2e-clean.js, each on its own event so the main
-        event's -3 stays intact for the scores page):
-        - "Scoring formats (U8)": Stroke Play ranks golfers on the individual
-          board (Ava E/12 1st, Ben +3/15, 3 back); Stableford sums per-golfer
-          points (9 thru 3); Best Ball takes the low ball (12/E, not the 27 sum).
-        - "Score conflict round-trip": the admin enters and COMPLETES hole 3 (entry
-          and completion are separate, U1), the phone syncs a different value →
-          1 conflict, admin value kept, proposed shown on the public scorecard,
-          hole off the leaderboard; admin approval → back on the board at +1.
-        FOUND ON THE WAY (not a bug): the public leaderboard is a 2s-TTL Redis
-        cache that nothing invalidates, so a read within 2s of a change is stale
-        by design. The checks poll (boardRowUntil) instead of reading once.
-        STRIPE WEBHOOKS DONE 2026-10-04 ("Stripe webhooks" phase). The harness
-        starts the API with its own STRIPE_WEBHOOK_SECRET and signs events the
-        way Stripe does (t=…,v1=HMAC-SHA256; api_version 2024-06-20):
-        - forgeries refused: no signature, wrong secret, a 10-minute-old
-          timestamp, and a tampered body all get 400, and none marks anyone paid;
-        - entry fee: exactly the two named golfers are marked $50, and a
-          redelivered event changes nothing;
-        - donation: a public pledge of $25 is collected at Stripe's $30;
-        - auction: after the auction ends (nothing charges on close) the
-          winner's line goes Pending → Failed → Succeeded with its webhooks.
-        VERIFIED: removing signature verification from the controller fails the
-        forgery check (400,200,200,200).
-        Note: these run in the e2e job, so the T11 coverage table (unit tests
-        only) still shows Features/Webhooks at 0%.
-        LEAGUE ROUND DONE 2026-10-26 ("League round (T9)" phase): a Stableford,
-        Club-handicap league with 4 members (index 0/4/10/18) and hand-picked
-        scores, so every number is known in advance. Pairings cover the
-        roster, and locking them moves the round Scheduled -> Open; then
-        open-scoring -> Scoring. A score before Scoring is refused (400). 72
-        hole scores give the expected gross/net/Stableford per member
-        (strokes on holes 1..course handicap). The close runs all three
-        engines on real Postgres:
-        - handicaps: gross - 72 after one round (Ben 4->3, Cleo 10->18,
-          Dev 18->16), with one history row each and none for an unchanged
-          index (Ava 0);
-        - standings: ranked by Stableford points (Dev 38, Ben 37, Ava 36,
-          Cleo 28);
-        - skins: low net wins, ties carry (Ben's hole 6 is worth 3 holes'
-          pot; holes 7-18 tie through to 4800c with no winner).
-        A score after close and a second close are refused (400).
-        This is the first time the handicap engine's query has run on
-        Postgres in a test. It works; the 2026-06 note about a GroupBy that
-        might not translate predates the batched LoadClosedResultsAsync.
-        VERIFIED: making ties stop carrying (SkinsCalculator) fails the skins
-        check; adding 1 to the differential (HandicapEngine) fails the
-        handicaps check. Full harness green with neither change.
-        SIGNALR PUSH DONE 2026-11-06 ("Live leaderboard push (T9)" phase): a real
-        @microsoft/signalr client (resolved from apps/web) joins the event group on
-        /hubs/tournament, through the Redis backplane on Postgres:
-        - a phone sync of holes 1-2 → LeaderboardRefreshed with the team at
-          E / 9 / thru 2 (about 40 ms after the sync);
-        - an admin entry + completion of hole 3 → ScoreUpdated (team, hole 3,
-          gross 3, toParTotal 0, rank 1) and a board at thru 3 / 12;
-        - a scramble ace on hole 6 → HoleInOneAlert;
-        - a concurrent burst of 5 syncs → at most 2 broadcasts inside the 1.5 s
-          coalescing window (1 in the first run), ending on the final board
-          -2 / 34 / thru 9. The count is only asserted when the burst itself
-          took under 1.2 s, so a slow runner cannot make it flaky;
-        - a client joined to a DIFFERENT event hears nothing.
-        VERIFIED: making LeaderboardBroadcaster.SendAsync return before sending
-        fails the phase at "phone sync pushes the board" (got []). Full harness
-        green without that change (--fast --skip-gates, 1.4 min).
-        NOT COVERED: the web/admin/mobile clients' own SignalR handlers (they are
-        exercised only by unit tests); the polling fallback when the socket drops.
-
-[x] T10. (COVERAGE) apps/web AND packages/ui HAVE NO TESTS (2026-10-03).
-        apps/web has 29 source files and no `test` script. packages/ui has 13
-        components and no tests, including AdaptiveLogoFrame (logo colour
-        sampling, platform-specific).
-        FIXED 2026-10-03, following the repo's convention: logic-level vitest in
-        a node environment, no component rendering.
-        - apps/web gains `test` + vitest.config.mts. tests: lib/api.ts through
-          its public fetchers with a stubbed fetch: status lowercased,
-          root-relative /uploads URLs absolutized against the API (the
-          relative-logo 404 bug), absolute and null left alone, null/[] on
-          404/5xx/network errors, deviceHeaders empty under SSR. Also the
-          scoreboard marquee rules: buildCells moved unchanged from
-          EventTicker.tsx to scores/tickerCells.ts (sponsors lead, empty runs
-          omitted, Fund-a-Need never quotes a bid, first photo as thumbnail,
-          unique keys).
-        - packages/ui gains `test` + vitest.config.mts. AdaptiveLogoFrame's
-          decision moved unchanged to components/logoBackground.ts
-          (pickLogoBackground: per-platform sample, 2:1 contrast line against
-          white). The component only calls it.
-        VERIFIED: 20 web + 6 ui tests; breaking resolveUploadUrl and the
-        donation rule fails 4 tests; repo lint/type-check/test pass (666 JS
-        tests); `next build` creates no route for __tests__ (an underscore
-        folder is private in the App Router).
-
-[x] T11. (SMALL) HARNESS AND REPORTING POLISH (2026-10-03).
-        - pass() measures from the phase start, and phaseStart is reset per
-          step only inside the gates loop. Elsewhere the times add up
-          ("dotnet clean 150.8s" includes npm ci), which undermines the
-          "durations must look like real work" check.
-        - coverlet.collector is installed but its output is never reported, and
-          no vitest workspace configures coverage, so nobody can see what the
-          tests miss.
-        - CI uses turbo remote cache and `test` declares no `inputs`. Probably
-          correct, but a cache hit replays an old result; consider a scheduled
-          `--force` run.
-        RESOLVED 2026-10-03, bullet by bullet:
-        - TIMINGS FIXED: pass() is now a lap timer (it resets phaseStart), so
-          each step shows its own time, e.g. "web on :3000" 2.7s instead of
-          9.1s including the API.
-        - COVERAGE, API: CI's dotnet test now collects coverlet output, and
-          scripts/coverage-summary.js writes a per-area table to the run summary
-          (EF migrations excluded: 9,156 generated lines) and uploads the
-          Cobertura artifact. Informational, never fails. First reading: 50.8%
-          (6,612/13,025) excluding migrations (29.8% with them). ZERO coverage:
-          Features/Webhooks (Stripe), QR, RealTime, SuperAdmin; low: Payments
-          22.7%, Common 22.9%.
-        - COVERAGE, JS: deliberately NOT re-added. 7c177ccc dropped
-          @vitest/coverage-v8 because it pins vitest to one exact patch version
-          (every vitest bump would need both packages moved together). Re-add
-          only if someone will act on the numbers.
-        - TURBO CACHE: NOT AN ISSUE. The CI log says "Remote caching disabled"
-          and every task is a cache miss (TURBO_TOKEN/TURBO_TEAM are not set),
-          so each CI run starts cold and cannot replay an old result. Revisit
-          only if remote caching is ever turned on.
-
-[x] T12. (UNEXPLAINED) EVERY REQUEST IN THE MOBILE WEB PAGE IS SOMETIMES ABORTED AT STARTUP (2026-10-03).
-        Found while building T7. In about 1 harness run in 8 (Windows, Edge 154,
-        headless), the T8 mobile scorecard check failed. VERIFIED by the
-        harness's page trace (puppeteer request/requestfailed/framenavigated):
-        - the scorecard starts its API calls (status, active, challenges, two
-          team /scorecard GETs) around +580ms;
-        - ~10ms later ALL of them fail with net::ERR_ABORTED, mid CORS preflight,
-          and so does the icon font from the static server (a different origin);
-          @expo/vector-icons' componentDidMount then throws "DOMException:
-          NetworkError: A network error occurred";
-        - no page reload happens. The "/" requests seen around then are
-          NetInfo's HEAD / reachability fetches, aborted by NetInfo itself.
-        RULED OUT: --no-sandbox, CI=true, the API (never saw the requests), the
-        bundle (correct EXPO_PUBLIC_API_URL). A standalone probe of the same
-        page under the same API never failed: 0/40 pages in one browser and
-        0/20 fresh browsers. So it depends on something specific to the
-        harness's process or timing that is still unidentified.
-        USER EFFECT IF IT IS REAL: on mobile web the network tier is `degraded`
-        (useNetworkTier.ts: type is never wifi/ethernet on web), so the score
-        poll runs every 60s. A golfer whose first fetches are aborted sees an
-        empty scorecard for up to a minute.
-        ROOT CAUSE (2026-10-03): A TEST-ENVIRONMENT ARTIFACT, NOT AN APP BUG.
-        Captured with GFP_E2E_NETLOG=1 (Chromium NetLog) on a failing run:
-        - attempt 1's five API calls NEVER reached the network service. The
-          NetLog has no trace of them; every logged API request belongs to the
-          retry. So they were cancelled inside the browser, before the network.
-        - in the same second, the fresh Edge profile was signing in, syncing,
-          and installing/verifying its built-in extensions
-          (edge.microsoft.com/extensioninstallverifier,
-          logextensionreliability, bing shopping). When an extension that can
-          intercept web requests comes online, Chromium rebuilds the renderer's
-          request channels, and fetches still in flight on the old channel get
-          ERR_ABORTED without reaching the network. That matches every symptom:
-          all at once, any origin, nothing in the NetLog, intermittent.
-        - the harness used a fresh profile per run AND launched Edge itself,
-          so it never got the quieting flags puppeteer.launch adds by default.
-          A real golfer's browser is not starting a new profile while the
-          scorecard loads. Linux Chrome in CI never showed it.
-        FIX: launchBrowser passes --disable-extensions,
-        --disable-component-extensions-with-background-pages,
-        --disable-component-update, --disable-background-networking,
-        --disable-sync, --disable-default-apps, and
-        --disable-features=msEdgeShopping,EdgeCollections. The extension traffic
-        disappears from the NetLog (Edge's account/rewards calls remain;
-        harmless).
-        VERIFIED: 24/24 CI-mode runs with 0 aborts (before the fix: about 1 in
-        10, 4 of ~39 runs; chance of 24 clean runs at that rate ≈ 8%), plus
-        the mechanism above. The one-time retry added under T7 is REMOVED:
-        the mobile check is strict again, keeping only the page-activity trace.
-        If it ever reappears, rerun with GFP_E2E_NETLOG=1 and read
-        <tmp>/gfp-e2e/netlog.json.
-
-  [x] U1. STROKES NOW SUM INTO THE TEAM SCORE, PLUS HOLE COMPLETE / EDIT SCORE (2026-08-01) — new scores.completed_at; the admin transcribes paper cards, so completion had to be its own persisted state.
-        STILL OPEN → CARVED OUT AS U8 (2026-09-23, since FIXED), because a `[x]` entry hid it: the per-golfer count means "shots of yours the team used", which sums to the team score in a SCRAMBLE by construction. Stroke and BestBall have each golfer playing their own ball, where the team gross is the relevant individual score, NOT a sum. Nobody has exercised admin entry on those formats — check before running a non-scramble event. U8 is in P0; the detail lives there now.
-
-  [x] U2 + U3. ONE COMBINED SPONSOR/AUCTION TICKER (2026-08-01) — sponsors lead, on both the normal web scorecard and the ?tv=1 board, riding the existing leaderboard socket rather than a second one. NOT exercised: a real projector, and reduced-motion rendering (both belong in D4).
-
-  [x] U4. PROXY (MAX) BIDDING ON SILENT LOTS (2026-08-01) — bids.amount_cents now MEANS the golfer's private max; the public price is current_high_bid_cents, resolved by AuctionBidRules.ResolveProxy. No schema change. Closing, the SignalR broadcast and the outbid email all had to stop leaking or billing the max. Also shipped: an admin warning on an oversized bid increment, which under proxy is both the entry price and the step.
-
-  [x] U5. SHOTGUN STARTING HOLES ASSIGNED ON THE → ACTIVE TRANSITION (2026-08-01) — the mobile half already existed (holeUtils.getHoleOrder); nothing was assigning holes, so every team started at 1. Fills by lowest occupancy, never overwrites a hole set by hand, and re-entering Active is a no-op.
-
   [ ] U6. (OPEN, added 2026-08-03) EVALUATE BUY-IT-NOW. Not a reported bug —
         raised while adding the mobile bid-confirmation dialog (2026-08-03),
         which had to warn about this and made the design worth a decision.
@@ -1663,71 +616,19 @@ Captured while filling API test-coverage holes. Mark [x] when done.
         author of those changes, so nobody has to re-derive them. None of these
         block the work that shipped; each is a decision or a follow-up.
 
-        [x] (a) SECURITY — GET /api/v1/players/{id}/bids IS UNAUTHENTICATED AND NOW
-            POLLED CONTINUOUSLY. BidController.cs:76-87 is [AllowAnonymous] with
-            no session-token check: anyone holding a player's GUID can read that
-            golfer's bid history, INCLUDING their private Silent maxima. That
-            predates this work, but the mobile auction screen used to call it
-            only when the golfer opened My Bids and now calls it after every
-            auction refresh, so it is load-bearing and continuously exercised.
-            Two conflicts, not just an exposure: it contradicts U4's premise that
-            a max is private, and it is the only player-data endpoint left
-            without the per-player token every sibling uses (bids, score sync,
-            checkout cart — Phase11 / the 2026-06-22 security review). Fix is
-            small: PlayerSessionAuth.Matches, exactly as PlaceBidAsync does, plus
-            the token on the client call.
-            FIXED 2026-08-15. Done exactly as described above. GetPlayerBidsAsync
-            now loads the player and runs PlayerSessionAuth.Matches before reading
-            any bids, throwing NotFoundException("Player", id) on a mismatch — the
-            same answer a bad id gets, so the endpoint cannot be used to probe for
-            real players. The token rides the query string as [FromQuery], the
-            shape GetPlayerCart already uses on the checkout controller. Client
-            side, fetchPlayerBidHistory takes the token and auction.tsx passes
-            session.sessionToken with the same guard loadCart already had.
-            Covered by apps/api-tests/AuctionBidHistoryTests.cs (4 tests, verified
-            to fail 3/4 with the guard removed) plus three mobile api tests.
-            NOT closed by this: (i) still stands — personalizing
+        [x] (a) Bid history required no session token — FIXED 2026-08-15, see
+            docs/completedFixes.txt (U7a). Still open from it: personalizing
             AuctionItemResponse with the caller's max would remove the second
-            request altogether, and with it this endpoint's whole exposure.
+            request altogether (see (i)).
 
-        (b) [x] FIXED 2026-11-06 — the admin sponsor form now merges the holes
-            into the sponsor's existing placements (apps/admin/src/lib/
-            sponsorPlacements.ts, 4 tests). VERIFIED on the local API: a sponsor
-            with landingPage:false kept it through an edit and stayed off the
-            public page; the old payload ({holeNumbers} only) put it back on.
-            Original note:
-            A SPONSOR PLACEMENT TOGGLE WOULD BE WIPED BY THE ADMIN FORM.
-            IsLandingPageSponsor is now opt-OUT (absent key = show), because the
-            admin form never wrote landingPage at all and every sponsor on every
-            event was therefore hidden from the public page and the ticker. The
-            explicit `landingPage:false` escape hatch survives — but the sponsor
-            form posts `placements: { holeNumbers: selectedHoles }`
-            (admin sponsors.tsx:312), REPLACING the whole object, so the next
-            save from the UI drops it. Anyone adding placement checkboxes must
-            merge into the existing placements, not overwrite them.
+        (b) [x] FIXED 2026-11-06 — sponsor form merges placements (U7b).
 
         (c) EVERY EVENT'S PUBLIC PAGE GAINED ITS SPONSORS AT ONCE. Same change,
             wider blast radius than the ticker it was made for: the event
             landing page's sponsor banner was empty everywhere and now is not.
             Intended, but no organizer asked for it and none were told.
 
-        (d) [x] FIXED 2026-11-06 — the public event's sponsors now carry
-            holeNumbers (EventService.GetPublicEventAsync + an API test), and the
-            web page also fetches /pub/events/{code}/challenges, so the card shows
-            each contest on its hole (description, prize, sponsor), hole sponsors
-            with no contest, and all-day challenges last (holeChallenges.ts,
-            8 tests). The never-sent challengeDescription field was removed.
-            VERIFIED: rendered page for a seeded event listed Hole 3 Closest to the
-            Pin / Pin Co, Hole 7 Pin Co, Hole 12 Longest Drive, All day
-            Hole-in-One with its prize; the opted-out sponsor did not appear.
-            Original note:
-            PRE-EXISTING, NOW MORE VISIBLE — hole challenges can never render on
-            the event page. web PublicSponsorInfo declares optional holeNumbers /
-            challengeDescription, and page.tsx computes hasChallenges from
-            s.holeNumbers, but the API's PublicSponsorInfo (EventModels.cs:568)
-            carries only Name/LogoUrl/Tagline/Tier. The flag is always false.
-            The data exists on the mobile/public-sponsors DTO; this DTO just
-            never got the field.
+        (d) [x] FIXED 2026-11-06 — hole challenges on the event page (U7d).
 
         (e) TICKER CYCLE LENGTH SCALES WITH CONTENT. SECONDS_PER_CELL is 6 and
             the headings and section gaps are cells too, so St. Mark Classic
@@ -1780,22 +681,9 @@ Captured while filling API test-coverage holes. Mark [x] when done.
             "Your Max Bid" line — deliberately indistinguishable from "never bid
             on this", which is the safe direction but does hide the failure.
 
-        (k) [x] DECIDED 2026-11-06 — KEEP THE WORDS (user decision). Colour alone
-            fails a colour-blind golfer and reads poorly in sunlight. Do not
-            remove them. Original note:
-            THE "· Winning" / "· Outbid" WORD BESIDE THE AMOUNT WAS NOT ASKED
-            FOR. The request was colour only; the word was added because colour
-            alone fails a colour-blind golfer and reads poorly on a phone in
-            sunlight. One line in the card render if it should go.
+        (k) [x] DECIDED 2026-11-06 — keep the "Winning"/"Outbid" words (U7k).
 
-        (l) [x] FIXED 2026-10-28 — the queue was built: mobile src/lib/bidQueue.ts
-            (Silent lots + silent pledges, 30-minute expiry, live stays online-only)
-            with server de-duplication on bids.client_request_id (Phase19), and
-            the help copy now describes it. Original note:
-            STALE HELP COPY, STILL. help.tsx:51 and :96 tell golfers bids are
-            queued offline and sent on reconnect. handleBid has never done that,
-            and the confirmation dialog makes the online-only path more obvious.
-            Either build the queue or fix the copy.
+        (l) [x] FIXED 2026-10-28 — offline bid queue built (U7l).
 
         (m) THE CONFIRMATION COPY ENCODES SERVER PRICING. buildBidConfirmation
             quotes the buy-now price on a proxy lot and the typed amount on a
@@ -1804,215 +692,6 @@ Captured while filling API test-coverage holes. Mark [x] when done.
             The branch tests pin the copy, but they are client-side only — the
             lockstep comment at the head of auctionRules.ts names the server
             file to change with it.
-
-  [x] U8. SCORING FOLLOWS THE FORMAT THE ORGANIZER PICKED (2026-09-23).
-        USER DECISION: "the way the scores are calculated should be based on the
-        scoring format picked by the event organizer." Checked against the Rules
-        of Golf (what the PGA Tour plays under) and common charity practice:
-          Scramble   — local format; sum of the shots used (unchanged).
-          Best Ball  — Rule 23 four-ball: LOWEST golfer's strokes on the hole.
-          Stableford — Rule 21.1: points PER GOLFER (0/1/2/3/4/5 for double bogey
-                       or worse .. albatross), summed for the team. The old
-                       team-row math scored ~0 for every team.
-          Stroke     — Rule 3.3 is individual, and the admin hint already said
-                       "per player": a per-golfer board, team aggregate kept.
-        HOW. apps/api/Features/Scores/FormatScoring.cs is the rule; every write
-        path (admin submit/patch, mobile batch sync) recomputes GrossScore from
-        player_shots with it, so an old phone build's scramble-style sum is
-        corrected on arrival. TS twin: packages/shared-types/src/formatScoring.ts
-        (admin + mobile previews), same case table in both test suites. No
-        migration — player_shots already held per-golfer strokes.
-        FOUND ON THE WAY: the phone posts `playerShots` (an object) but the sync
-        DTO only bound `playerShotsJson` (a string), so EVERY phone breakdown was
-        silently dropped. PendingScoreInput.PlayerShots now binds it.
-        ALSO: score limits raised from single-ball (gross 20 / putts 10) to team
-        aggregate (160 / 80) — a Stroke foursome of sixes was a 400. Hole-in-one
-        is per golfer outside a scramble (an aggregate row is never 1) and names
-        the golfer. The format is locked once any score exists (API 400 + admin
-        pills disabled). Scorecard + leaderboard to-par use one par per ball on
-        an aggregate row. Stroke boards: admin (Golfers/Teams), print, mobile,
-        web scoreboard + event card; Stableford now shows points on all of them.
-        VERIFIED 2026-09-23 against the real API, one event per format, a
-        foursome at 4/5/5/6 on a par 4 with the client sending the sum (20):
-        BestBall stored 4; Stroke stored 20, team +4, golfers 4/5/5/6 ranked with
-        a shared rank; Stableford 4 points; format change → 400 on each. Best
-        Ball ace at 1/4/5/5 logged "Hole-in-one ... by 'Cal Tester'". Tests: API
-        694, shared-types 164, admin 200, mobile 183 — all green.
-        NOT DONE (follow-ups, not bugs): "2 best balls of 4" / 1-2-3 variants,
-        net scoring with handicap allowances, a max-score-per-hole cap. A
-        conflict resolved to a typed gross on a hole that has a breakdown keeps
-        the breakdown, which Stableford/Stroke still score from.
-        NOT EXERCISED at runtime: the mobile scorecard UI and the web boards
-        (type-checked and unit-tested only), and a phone sync end-to-end (unit
-        test covers the binding).
-
-        --- history: the entry as written before the fix ---
-        (was: OPEN, carved out of U1 2026-09-23) NON-SCRAMBLE ADMIN SCORE ENTRY IS
-        UNVERIFIED. Not new — this was U1's STILL OPEN note, and sitting under a
-        [x] entry it read as finished for seven weeks. Promoted to P0 because it
-        reports wrong scores on the day with nothing to notice: no error, no
-        empty screen, just numbers that are quietly the wrong sum.
-        THE CLAIM. Per-golfer strokes sum into the team score. That is right for
-        a SCRAMBLE by construction — the count means "shots of yours the team
-        used". Stroke and BestBall have each golfer playing their own ball,
-        where the team gross is the relevant individual score, NOT a sum.
-        NARROWER THAN THE U1 NOTE SUGGESTS (checked 2026-09-23). The server
-        leaderboard is already format-aware: Features/Events/Leaderboard/
-        LeaderboardCalculator.cs and LeaderboardLoader.cs both branch on format.
-        So the suspect layer is the ADMIN ENTRY path, not the leaderboard.
-        Establish which layer actually sums before writing any fix — the note
-        was written from the entry screen's behaviour, not from a trace.
-        HOW TO EXERCISE IT. Create a Stroke event and a BestBall event, enter
-        per-golfer strokes in admin, and compare the team total against the
-        leaderboard. Do not assume an existing demo event covers it —
-        .claude/skills/seed-demo-event never names a format, so whichever one
-        the seeding run happened to pick is what got exercised.
-
-        TRACED 2026-09-23 — CONFIRMED, AND WIDER THAN "ADMIN ONLY".
-        - apps/admin/src/lib/scoring.ts:40 resolveGrossScore sums the per-golfer
-          shots with NO format check; the screen calls it on every +/- tap
-          (events/[id]/scoring.tsx:115).
-        - apps/mobile/app/(scoring)/scorecard.tsx:330 does the same, summing
-          drive+approach+putt across all golfers. BOTH clients hard-code
-          scramble semantics — fixing admin alone leaves the phones wrong.
-        - The intended rule is already written down: Score.GrossScore
-          (Domain/Entities/AllEntities.cs:591) says "in scramble this is the
-          team's collective score; in stroke/best_ball, the relevant individual
-          score". The entity documents behaviour no client implements.
-        - The wrong number is produced AT ENTRY and persisted, so every reader
-          downstream inherits it. The leaderboard is innocent.
-        THE CONSTRAINT THAT SHAPES THE FIX. scores is keyed per TEAM per hole;
-        per-golfer numbers live only in the player_shots JSONB blob. The schema
-        cannot represent four individual scorecards today, so "just score it
-        properly" is a migration, not a patch.
-        RECOMMENDATION (decision needed — it changes the numbers an organizer
-        reads off the board, so it is not mine to settle):
-        (1) PREFERRED — keep the team row, make the math format-aware in the one
-            shared helper plus the mobile equivalent. BestBall takes the LOWEST
-            golfer's strokes on the hole; Stroke sums them as an aggregate team
-            total. No migration, and it delivers what AllEntities.cs:591 already
-            promises. Caveat: a Stroke event still shows TEAM standings, not
-            individual ones.
-        (2) STOPGAP if (1)'s Stroke reading is wrong for how these events are
-            actually run — disable the per-golfer +/- on non-scramble formats
-            and require the hole's gross to be typed directly. Cannot compute a
-            wrong number; adds no individual scoring either.
-        (3) FULL — per-player score rows and individual leaderboards. Migration,
-            both clients, new leaderboard paths. Phase-sized.
-        THE QUESTION THAT PICKS BETWEEN THEM: is a Stroke event here a TEAM
-        aggregate, or individual golfers who merely register as a team? If
-        individual, (1) is wrong for Stroke and (2) is the honest stopgap until
-        (3). BestBall is unambiguous either way — lowest ball counts.
-
-  [x] U9. (DECIDED 2026-11-06, added 2026-10-28) THE MOBILE LEAGUE TAB NEVER SHOWS REAL STATS.
-        DECISION: option (3), keep the promo and fix the copy. Done the same day:
-        the promo badge reads "Preview · not part of this event", the call to
-        action no longer promises stats "appearing automatically once linked"
-        (no such link exists), the screen title is "League Preview", and the
-        help entry says it is a preview of a separate season run by the
-        organizer. The tab label stays "League". If league play is ever wired
-        to golfer sessions, option (1) below is the plan; rewrite this copy then.
-        Found in the help-page audit. The League tab is always on the tab bar,
-        and apps/mobile/app/(scoring)/league.tsx shows the golfer's season
-        summary only when the session carries leagueId + seasonId + memberId;
-        otherwise it falls back to LeaguePromo. The mobile JoinEventResponse
-        type declares those three fields (apps/mobile/src/lib/api.ts:88), but
-        the API never sets them — nothing under apps/api/Features/Mobile/
-        mentions LeagueId, SeasonId or MemberId. So every golfer, in every
-        event, sees the promo screen. League rounds are not tournament events
-        (LeagueRound is its own entity), so there is no event for a join to
-        tie to a season today.
-        HELP COPY (2026-10-28): apps/mobile/app/(scoring)/help.tsx now carries
-        interim text — "A preview of league play. Season stats will appear here
-        when your organizer runs a league." Rewrite it once this is decided.
-        DECISION NEEDED — pick one:
-        (1) WIRE IT UP. Decide how a golfer's session links to a league member
-            (a league round played as an event, or a member looked up by
-            email), have the join return leagueId/seasonId/memberId, and
-            check that the member-summary endpoint
-            (/api/v1/leagues/{id}/seasons/{sid}/members/{mid}/summary) can be
-            reached with a player session token rather than an organizer JWT.
-        (2) HIDE IT. href: null on the League tab when the session has no
-            league ids (like the guest rule for Scorecard/Team), keeping the
-            promo off golfers' phones until (1) exists.
-        (3) KEEP THE PROMO, FIX THE COPY. Say on the tab and in help that it
-            is a preview of league play.
-        Whichever is chosen, update the help text to match.
-
-  [x] U10. (DONE 2026-11-02, added 2026-10-28) NO ADMIN SCREEN ENTERS LEAGUE SCORES.
-        DONE: Rounds tab > Enter Scores (Scoring rounds only): pick a member,
-        one gross box per hole, Save sends the changed holes. Absent members
-        are left out. API now rejects holes off the card and gross outside
-        1-20, and sends holeCount on each round. Whether golfers score league
-        rounds from mobile is still open under U9.
-        Found in the help-page audit. The season Rounds tab offers Generate
-        Pairings, Open Scoring and Close Round, but nothing in apps/admin sends
-        scores: the only way in is POST
-        /api/v1/leagues/{id}/seasons/{sid}/rounds/{rid}/scores
-        (apps/api/Features/League/LeagueController.cs:159), which the
-        seed-league-season skill and the e2e harness call directly. An
-        organizer can open a round but cannot fill it, so Close Round has
-        nothing to recalculate handicaps, standings or skins from.
-        HELP COPY: the admin Leagues section lists Open Scoring and Close
-        Round and does not mention entering scores. Add a line once this exists.
-        FIX: a per-round score grid (members from the pairings x holes, or a
-        gross total per member if the engine only needs that), plus an admin
-        api.ts method for the endpoint. Decide whether golfers can also score
-        league rounds from mobile — that ties into U9.
-
-  [x] U11. (DONE 2026-11-02, added 2026-10-28) NO ADMIN SCREEN CREATES LEAGUE FLIGHTS.
-        DONE: Roster tab > + Flight (name + optional range), and a Flight
-        button per member, including back to No flight (new clearFlight on
-        the member PATCH). The API checks the flight is in the season.
-        The handicap range is advisory: nothing auto-assigns from it.
-        Found in the help-page audit. POST .../seasons/{sid}/flights exists
-        (LeagueController.cs:63) and the admin client has createFlight
-        (apps/admin/src/lib/api.ts:1045), but no screen calls it, so flights
-        can only be made through the API. Standings and pairing already read
-        flights.
-        HELP COPY: the admin Leagues section says members are organized into
-        flights. Either add the screen (Roster or Overview tab: name + optional
-        handicap range, then assign members) or drop that phrase from the help.
-
-  [x] PF1. (FIXED 2026-11-20, added 2026-11-09) MOBILE LEARNS STATUS CHANGES BY POLLING, NOT PUSH.
-        Every golfer device polls GET /pub/events/{code}/status: the pre-scoring
-        waiting screen every 15 s (app/(scoring)/_layout.tsx POLL_MS) and the
-        session status/check-in/branding loop every 30 s on Wi-Fi, 60 s on cellular
-        (src/lib/session.tsx). Each request is ~2 ms, but 100+ phones at a shotgun
-        start make this the API's steadiest load.
-        ALREADY DONE 2026-11-09 (perf/quiet-api-polling): waiting screen 5 s -> 15 s;
-        both loops skip ticks while the app is backgrounded / the tab is hidden
-        and catch up on return (src/lib/foregroundPoll.ts); CORS preflight cached
-        10 min (SetPreflightMaxAge), which removed the OPTIONS before every web poll;
-        dev request/SQL logging dropped to Warning.
-        REMAINING FIX: apps/mobile has no SignalR client. The hub already pushes
-        ScoreUpdated / CheckInUpdated / SponsorsChanged to the event group; add an
-        EventStatusChanged (+ theme) broadcast on the status PATCH and a mobile hub
-        connection, then keep the poll only as a slow fallback like the web's 15 s.
-        (Correction: mobile did have SignalR, but only on the Standings and
-        Auction screens, via useLiveLeaderboard / useLiveAuction while open.)
-        FIXED 2026-11-20:
-        - API: EventStatusChanged { status, themeJson } on a status change
-          (EventService.UpdateAsync), an event theme change (UpdateBrandingAsync)
-          and an org theme change (OrgService, to each live event with no theme
-          of its own). The theme is read back from the DB so the push is
-          byte-identical to the status endpoint (jsonb reorders keys).
-          CheckInUpdated now carries playerIds, so only the checked-in golfer's
-          phone refetches — the whole group hears every check-in.
-        - Mobile: src/lib/eventHub.ts, one hub connection per joined event held
-          by the session (off for offline-mode events / no network). Pushed
-          theme applies straight away; pushed status reaches the waiting screen
-          only, never the scorecard mid-round (same rule as the poll). An own
-          check-in or SponsorsChanged triggers one status fetch; a (re)connect
-          catches up. While connected the waiting screen does not poll and the
-          session fetches status every 5 min (HUB_FALLBACK_POLL_MS); the
-          bid-queue flush keeps its own 30/60 s tick.
-        - Verified: 918 API tests (5 new); 317 mobile (6 new, eventHub.test.ts);
-          e2e T9 phase now checks branding / check-in / status pushes; a
-          SignalR client on a local API + Postgres + Redis 7/7 (status pushed
-          ~20 ms after the PATCH); on the Android emulator the "Scoring Not
-          Open Yet" screen opened ~3 s after scoring opened, the same whether
-          or not a poll was due (the old poll: up to 15 s).
 
   AW1. (added 2026-12-06) AWARD AND CHALLENGE WINNERS ARE ADMIN-ONLY.
         The Scoring > Awards page (feat/player-awards) computes the player

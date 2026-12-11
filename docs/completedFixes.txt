@@ -1,0 +1,141 @@
+# Completed Fixes
+
+A short record of every item closed in docs/problemList.txt: what was wrong
+and what was done, one entry per item, under the same IDs (code comments
+and other entries cite them). The full write-ups (traces, verification
+steps, test counts, history) are in git: docs/problemList.txt at commit
+17dd199d. The durable rules that came out of these fixes are kept in
+problemList.txt under "Standing rules"; follow-ups they left behind are
+listed there under "Follow-ups left by completed items".
+
+## Pilot path (D)
+
+D2.  CODE HARDENING (2026-08-01) — every planned hardening item was already
+     shipped; verified bullet by bullet, nothing written.
+D8.  CHECKED-IN GOLFERS BID WITHOUT A SAVED CARD (2026-07-31) — fixed the dead
+     Check In button (case mismatch), made team check-in cascade to its
+     golfers, and brought the mobile bid rule in line with the server.
+D9.  OPEN-SCORING GATE, AUCTION OUTLIVES THE ROUND (2026-07-31) — check-in gate
+     on Open Scoring, an End Auction endpoint, and RegistrationType.Attendee
+     for guests who don't play.
+D11. DESK STAFF COULD NOT RECORD A CASH FEE (2026-08-01) — per-golfer
+     POST /events/{id}/players/{playerId}/fee-paid for EventStaff; the team
+     bulk endpoint stays OrgAdmin.
+D12. NO ITEM COULD BE BID ON (2026-07-31) — the bid modal quoted the wrong
+     minimum, and its error never showed because Alert is a no-op on
+     react-native-web; golfer messages now go through notify().
+D13. REGISTRATION AND FUNDRAISING DISAGREED ON WHO PAID (2026-07-31) — stopped
+     reading the legacy teams.entry_fee_paid flag; fee state lives on the golfer.
+D14. FUND-A-NEED ALWAYS SHOWED $0 RAISED (2026-08-01) — pledges are summed in
+     one grouped query.
+D15. A GOLFER WITHOUT A TEAM NEVER SAW THEIR CHECK-IN (2026-08-01) — session
+     polling split so status, check-in and theme no longer need a team.
+D16. FEE UI SHOWED ON FREE EVENTS (2026-08-01) — hidden when the entry fee is
+     0 or unset.
+D17. CONCURRENT TOKEN REFRESH LOGGED THE ORGANIZER OUT (2026-08-01) — client
+     single-flight refresh plus a 30 s server replay grace on rotated tokens.
+D18. TWO CARTESIAN-EXPLOSION QUERIES (2026-08-01) — AsSplitQuery + AsNoTracking
+     on GetFundraisingAsync and GetPublicChallengesAsync.
+D20. NO WAY TO ADD STAFF (2026-10-04) — org invites: an OrgAdmin invites
+     EventStaff or OrgAdmin by a single-use 7-day link (emailed and copyable);
+     accept-invite screen; Settings → Team members lists, invites and
+     removes. Staff see Events and Help only.
+D21. NO PASSWORD RESET (2026-10-04) — Forgot password flow using Identity's
+     1-hour single-use reset token; a reset signs out every session and clears
+     lockout; unknown emails get the same answer. Delivery waits on D1 email.
+D22. QR SCORECARD TRANSFER WAS BROKEN (2026-10-05) — the phone and the API
+     signed differently, so every import failed. By decision the signature was
+     dropped: a documented v1 payload (Base64 JSON), a shared fixture tested on
+     both sides, and an e2e import on Postgres.
+D23. PLAYER CHECK-IN QR FAILED ON POSTGRES (2026-10-24) — token shortened to
+     66 chars to fit varchar(128), with a constant-time compare and exact
+     base64url decoding (TestingToDoList TT12).
+
+## Usability, scoring and performance (U, PF)
+
+U1.  STROKES SUM INTO THE TEAM SCORE (2026-08-01) — plus Hole Complete / Edit
+     Score as persisted state (scores.completed_at).
+U2 + U3. ONE SPONSOR/AUCTION TICKER (2026-08-01) — sponsors lead, on the web
+     scorecard and the TV board, over the existing leaderboard socket.
+U4.  PROXY (MAX) BIDDING ON SILENT LOTS (2026-08-01) — the golfer's max stays
+     private through closing, broadcasts and emails; steps by the item's
+     increment. Admin warns on an oversized increment.
+U5.  SHOTGUN STARTING HOLES (2026-08-01) — assigned on the move to Active,
+     lowest occupancy first, never overwriting a hole set by hand.
+U7a. BID HISTORY WAS UNAUTHENTICATED (2026-08-15) — GET /players/{id}/bids
+     exposed private maxima; it now checks the golfer's session token and
+     answers 404 on a mismatch.
+U7b. SPONSOR FORM WIPED PLACEMENTS (2026-11-06) — hole picks now merge into
+     the sponsor's existing placements.
+U7d. HOLE CHALLENGES NEVER SHOWED ON THE EVENT PAGE (2026-11-06) — public
+     sponsors carry their holes; the page lists each contest on its hole.
+U7k. "WINNING" / "OUTBID" WORDS (2026-11-06) — kept by decision; colour alone
+     fails colour-blind golfers and sunlight.
+U7l. OFFLINE BIDS (2026-10-28) — queue built for Silent lots and pledges
+     (30 min expiry, server de-duplication); help copy matches.
+U8.  SCORING FOLLOWS THE ORGANIZER'S FORMAT (2026-09-23) — Scramble sums shots
+     used, Best Ball takes the lowest ball, Stableford scores points per
+     golfer, Stroke Play has an individual board. The server recomputes the
+     gross on every write (FormatScoring.cs + its TypeScript twin). Also fixed
+     phones' shot breakdowns being dropped by the sync DTO; the format locks
+     once any score exists.
+U9.  MOBILE LEAGUE TAB (2026-11-06) — kept as a labelled preview by decision;
+     tab, screen title and help copy say so.
+U10. ADMIN LEAGUE SCORE ENTRY (2026-11-02) — Rounds → Enter Scores, one gross
+     per hole per member; the API checks holes and score range.
+U11. ADMIN LEAGUE FLIGHTS (2026-11-02) — Roster → + Flight, and a Flight button
+     per member (including back to no flight).
+PF1. STATUS CHANGES BY PUSH, NOT POLLING (2026-11-20) — status, theme and
+     check-in reach phones over SignalR (EventStatusChanged); polling is a
+     5-minute fallback.
+
+## Expo-skills & efficiency review (2026-10-24 to 10-27)
+
+#124-#132 (2026-10-24) — mobile sync marks only the rows it sent; API QR
+     batching and AsNoTracking reads; Stripe.js loads only on pay pages and
+     /events is server-rendered; haptics on the score steppers; EAS project,
+     eas.json, OTA updates, dev client and EAS Observe; numbered SQLite
+     migrations; expo-background-task; React Query cache for the event tabs.
+     Dropped: a FlatList checkout desk (measured, no benefit).
+E1.  REACT QUERY FOR THE REMAINING ADMIN SCREENS (2026-10-25) — auction,
+     fundraising, challenges, checkout, email builder, events list, leagues
+     and super admin read from the cache; Settings and accept-invite stay
+     fresh on purpose. Rule: a screen that changes event data invalidates the
+     keys it touches.
+E2.  DESIGN TOKENS (2026-10-25) — spacing, radius and type scales in
+     @gfp/theme; about 3,000 literals migrated.
+E3.  SPLIT THE TWO LARGEST SCREENS (2026-10-26) — admin teams.tsx and mobile
+     scorecard.tsx broken into components, no behaviour change (pixel-checked).
+E5.  SHARED STYLE CLASSES (2026-10-27) — useClasses() in @gfp/ui with status
+     and neutral colour tokens, rolled out over 43 files; margins unified and
+     every league popup moved onto FormModal.
+
+## Accessibility audit (2026-11-18 to 11-19)
+
+AX1. MOTION AND ANNOUNCEMENTS — Reduce Motion respected, web animations stop
+     within 5 s, hole-in-one alerts announced (with haptic) and never close
+     themselves under a screen reader.
+AX2. ROLES, NAMES AND STATES — 181 pressables given roles and names; states
+     moved to aria-* props (accessibilityState never reached the browser);
+     lint rules keep it that way.
+AX3. HEADINGS — <Heading> in @gfp/ui, 145 titles converted, lint rule.
+AX4. CONTRAST — about 260 text colours fixed; brand fills stay exact with
+     readable companion shades, a warning with one-tap fixes, and a
+     brand-priority override; keyboard focus ring on the web.
+AX5. MESSAGE TIMING — status messages stay at least 6 s (useTimedMessage),
+     are announced through a live region, and sit under the button that
+     caused them; lint rule.
+
+## Testing infrastructure (2026-10-03 to 11-06)
+
+T5.  CI exports the admin and mobile web bundles on every PR.
+T6.  The e2e harness refuses busy ports and waits for its own servers, so it
+     can no longer pass against a running dev API.
+T7.  CI runs the e2e harness against real Postgres and Redis.
+T8.  e2e loads the mobile scorecard and the admin sign-in in a browser.
+T9.  e2e covers every scoring format, the score-conflict round-trip, Stripe
+     webhooks, a full league round, and SignalR pushes (done 2026-11-06).
+T10. apps/web and packages/ui have tests.
+T11. Per-step harness timings; API code coverage reported in CI.
+T12. Intermittently aborted requests at startup were the harness's fresh Edge
+     profile installing extensions, not an app bug; browser flags fix it.
