@@ -396,8 +396,13 @@ export default function SyncScreen() {
 
 // ── COLUMN LAYOUT ─────────────────────────────────────────────────────────────
 
+// The columns are flex shares of the row, so the header and the hole rows must
+// have the same side padding: with different padding each column's width
+// differs between header and rows and the headings drift off their numbers.
+const TABLE_SIDE_PAD = spacing[2];
+
 const col = StyleSheet.create({
-  row:   { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing[2], paddingHorizontal: spacing[2] },
+  row:   { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing[2], paddingHorizontal: TABLE_SIDE_PAD },
   hole:  { flex: 1.4,   textAlign: 'center' },   // "#"   — up to "18" — 1.4 keeps the header cell 48dp wide
   yds:   { flex: 1.5, textAlign: 'center' },   // "Yds" — 3-digit yardage
   par:   { flex: 1.4,   textAlign: 'center' },   // "Par" — single digit — 1.4 keeps the header cell 48dp wide
@@ -440,7 +445,7 @@ const styles = StyleSheet.create({
   // Table
   tableHeader: {
     // No vertical padding: the ColumnHeader cells are full-height tap targets.
-    flexDirection: 'row', paddingHorizontal: spacing[3],
+    flexDirection: 'row', paddingHorizontal: TABLE_SIDE_PAD,
     borderRadius: radius.md, marginBottom: spacing[0.5],
   },
   thText: { color: '#fff', fontSize: fontSize.xxs, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4, textAlign: 'center' },
