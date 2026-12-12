@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { sumPlayerShots, resolveGrossScore, needsAceConfirmation, aceGolferIds, parseStoredShots, buildShotsJson, storedShotTotal } from '../lib/scoring';
+import {
+  sumPlayerShots, resolveGrossScore, needsAceConfirmation, aceGolferIds, parseStoredShots, buildShotsJson, storedShotTotal,
+  storedSplit, applySplitTap, holeFullySplit,
+} from '../lib/scoring';
 
 describe('sumPlayerShots', () => {
   it('adds every golfer on the hole', () => {
@@ -136,5 +139,58 @@ describe('stored per-golfer shots (phone split or desk total)', () => {
 
   it('saves nothing once every golfer is back at zero', () => {
     expect(buildShotsJson({ ann: 0 }, { ann: 1 }, 'ann')).toBeUndefined();
+  });
+});
+
+describe('drive / approach / putt split typed at the desk (AW2)', () => {
+  const phone = { drive: 1, approach: 2, putt: 1 };
+
+  it('reads a split with missing parts as 0, and none from a plain total', () => {
+    expect(storedSplit({ putt: 2 })).toEqual({ drive: 0, approach: 0, putt: 2 });
+    expect(storedSplit(phone)).toEqual(phone);
+    expect(storedSplit(3)).toBeNull();
+    expect(storedSplit(undefined)).toBeNull();
+  });
+
+  it('a tap moves one part and the golfer total follows', () => {
+    const next = applySplitTap({ ann: 4 }, { ann: phone }, 'ann', 'putt', 1)!;
+    expect(next.entries.ann).toEqual({ drive: 1, approach: 2, putt: 2 });
+    expect(next.totals.ann).toBe(5);
+  });
+
+  it('starts a golfer who had a typed total from an empty split, replacing it', () => {
+    const next = applySplitTap({ bo: 3 }, { bo: 3 }, 'bo', 'drive', 1)!;
+    expect(next.entries.bo).toEqual({ drive: 1, approach: 0, putt: 0 });
+    expect(next.totals.bo).toBe(1);
+  });
+
+  it('leaves teammates as they were', () => {
+    const next = applySplitTap({ ann: 4, bo: 3 }, { ann: phone, bo: 3 }, 'ann', 'drive', -1)!;
+    expect(next.entries.bo).toBe(3);
+    expect(next.totals.bo).toBe(3);
+  });
+
+  it('removes a golfer whose split is back to zero', () => {
+    const next = applySplitTap({ cal: 1 }, { cal: { drive: 1, approach: 0, putt: 0 } }, 'cal', 'drive', -1)!;
+    expect(next.totals).toEqual({});
+    expect(next.entries).toEqual({});
+  });
+
+  it('changes nothing below zero or above the stroke cap', () => {
+    expect(applySplitTap({}, {}, 'ann', 'putt', -1)).toBeNull();
+    expect(applySplitTap({ ann: 20 }, { ann: { drive: 0, approach: 18, putt: 2 } }, 'ann', 'putt', 1)).toBeNull();
+  });
+
+  it('saves the new split and keeps it on the golfer that was tapped', () => {
+    const next = applySplitTap({ ann: 4, bo: 2 }, { ann: phone, bo: 2 }, 'bo', 'approach', 1)!;
+    const json = buildShotsJson(next.totals, next.entries, null);
+    expect(JSON.parse(json!)).toEqual({ ann: phone, bo: { drive: 0, approach: 1, putt: 0 } });
+  });
+
+  it('a hole is fully split only when every golfer with strokes has a split', () => {
+    expect(holeFullySplit({ ann: 4, bo: 1 }, { ann: phone, bo: { putt: 1 } })).toBe(true);
+    expect(holeFullySplit({ ann: 4, bo: 2 }, { ann: phone, bo: 2 })).toBe(false);
+    expect(holeFullySplit({}, {})).toBe(false);
+    expect(holeFullySplit(undefined, undefined)).toBe(false);
   });
 });

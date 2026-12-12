@@ -9,7 +9,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { scoresApi, testDataApi, type Scorecard } from '@/lib/api';
 import { eventKeys, useTeams, useLeaderboard, useChallenges, useConflictedTeamIds } from '@/lib/queries';
 import { useResponsive } from '@/lib/responsive';
-import { resolveGrossScore, needsAceConfirmation, aceGolferIds, parseStoredShots, buildShotsJson, type StoredShotEntry } from '@/lib/scoring';
+import {
+  resolveGrossScore, needsAceConfirmation, aceGolferIds, parseStoredShots, buildShotsJson,
+  applySplitTap, storedSplit, holeFullySplit, SHOT_PARTS, type ShotPart, type StoredShotEntry,
+} from '@/lib/scoring';
 import { countingPlayerId, isOwnBallFormat, stablefordPoints, FORMAT_LABELS, MAX_GOLFER_HOLE_STROKES } from '@gfp/shared-types';
 import { TestDataWarningModal } from '@/components/TestDataWarningModal';
 import { fontSize, radius, spacing, status } from '@gfp/theme';
@@ -47,6 +50,8 @@ export default function ScoringScreen() {
   const [showToggleWarning, setShowToggleWarning] = useState(false);
   /** Hole awaiting hole-in-one confirmation before it is marked complete. */
   const [pendingAce, setPendingAce] = useState<number | null>(null);
+  /** Holes whose card shows the Drive / Approach / Putt steppers (AW2). Collapsed by default. */
+  const [splitOpen, setSplitOpen] = useState<Record<number, boolean>>({});
 
   // Open on the first team once the roster arrives.
   const firstTeamId = teams[0]?.id ?? null;
@@ -145,6 +150,38 @@ export default function ScoringScreen() {
       await reloadAfterSave(selectedTeam);
     } catch (e: any) {
       setError(e.message ?? 'Failed to save player shots.');
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  // AW2: a paper card's drive / approach / putt split, entered so the split
+  // awards can count a hole scored at the desk. Saved in the phone's shape;
+  // the golfer's total (and so the team score) follows the split.
+  async function handleSplitChange(holeNumber: number, playerId: string, part: ShotPart, delta: 1 | -1) {
+    if (!selectedTeam) return;
+    const next = applySplitTap(
+      playerShotsByHole[holeNumber] ?? {}, storedShotsByHole[holeNumber] ?? {}, playerId, part, delta);
+    if (!next) return;
+    setPlayerShotsByHole(prev => ({ ...prev, [holeNumber]: next.totals }));
+    setStoredShotsByHole(prev => ({ ...prev, [holeNumber]: next.entries }));
+
+    const existingGross = scorecard?.holes.find(h => h.holeNumber === holeNumber)?.grossScore;
+    const grossScore    = resolveGrossScore(format, next.totals, existingGross);
+    if (grossScore == null) return;
+
+    setSaving(holeNumber);
+    setError(null);
+    try {
+      await scoresApi.submit(id, {
+        teamId: selectedTeam,
+        holeNumber,
+        grossScore,
+        playerShotsJson: buildShotsJson(next.totals, next.entries, null),
+      });
+      await reloadAfterSave(selectedTeam);
+    } catch (e: any) {
+      setError(e.message ?? 'Failed to save the shot split.');
     } finally {
       setSaving(null);
     }
@@ -444,7 +481,72 @@ export default function ScoringScreen() {
                     <Text style={[styles.playerShotsCaption, { color: theme.mutedText }]}>
                       {ownBall ? 'Strokes (own ball)' : 'Shots used by the team'}
                     </Text>
-                    {selectedTeamPlayers.map(player => {
+                    {/* AW2: the paper card's drive / approach / putt split, collapsed to totals by default. */}
+                    <Pressable
+                      accessibilityRole="button"
+                      aria-expanded={!!splitOpen[holeNum]}
+                      accessibilityLabel={`Drive, approach and putt for hole ${holeNum}`}
+                      onPress={() => setSplitOpen(prev => ({ ...prev, [holeNum]: !prev[holeNum] }))}
+                      style={styles.splitToggle}
+                    >
+                      <Text style={[styles.splitToggleText, { color: theme.actionText }]}>
+                        {splitOpen[holeNum] ? '▾' : '▸'} Drive / Approach / Putt
+                        {holeFullySplit(playerShotsByHole[holeNum], storedShotsByHole[holeNum]) ? ' ✓' : ''}
+                      </Text>
+                    </Pressable>
+                    {splitOpen[holeNum] && (playerShotsByHole[holeNum] && Object.keys(playerShotsByHole[holeNum]).length > 0)
+                      && !holeFullySplit(playerShotsByHole[holeNum], storedShotsByHole[holeNum]) && (
+                      <Text style={[styles.splitHint, { color: status.warningText }]}>
+                        A golfer with only a total doesn't count toward Big Hitter, Cup Whisperer and the other split awards here.
+                      </Text>
+                    )}
+                    {splitOpen[holeNum] && selectedTeamPlayers.map(player => {
+                      const entry = storedShotsByHole[holeNum]?.[player.id];
+                      const split = storedSplit(entry);
+                      const total = playerShotsByHole[holeNum]?.[player.id] ?? 0;
+                      return (
+                        <View key={player.id} style={styles.splitPlayer}>
+                          <View style={styles.playerShotRow}>
+                            <Text style={[styles.playerShotName, { color: theme.colors.primary }]} numberOfLines={1}>
+                              {player.firstName}
+                            </Text>
+                            <Text style={[styles.playerShotNote, { color: theme.mutedText }]}>
+                              {total > 0 && !split ? `${total} total, no split` : total > 0 ? `${total}` : ''}
+                            </Text>
+                          </View>
+                          {SHOT_PARTS.map(part => {
+                            const n = split?.[part] ?? 0;
+                            const label = SPLIT_LABELS[part];
+                            const article = part === 'approach' ? 'an' : 'a';
+                            return (
+                              <View key={part} style={[styles.playerShotRow, styles.splitPartRow]}>
+                                <Text style={[styles.splitPartLabel, { color: theme.mutedText }]}>{label}</Text>
+                                <Pressable accessibilityRole="button"
+                                  accessibilityLabel={`Remove ${article} ${label.toLowerCase()} for ${player.firstName}, hole ${holeNum}`}
+                                  onPress={() => handleSplitChange(holeNum, player.id, part, -1)}
+                                  disabled={n <= 0 || isSaving || isComplete}
+                                  style={[styles.shotBtn, { backgroundColor: theme.colors.primary, opacity: n <= 0 || isComplete ? 0.3 : 1 }]}
+                                >
+                                  <Text style={styles.shotBtnText}>−</Text>
+                                </Pressable>
+                                <Text style={[styles.shotCount, { color: theme.colors.primary }]}>
+                                  {split ? n : '—'}
+                                </Text>
+                                <Pressable accessibilityRole="button"
+                                  accessibilityLabel={`Add ${article} ${label.toLowerCase()} for ${player.firstName}, hole ${holeNum}`}
+                                  onPress={() => handleSplitChange(holeNum, player.id, part, 1)}
+                                  disabled={isSaving || isComplete}
+                                  style={[styles.shotBtn, { backgroundColor: theme.colors.primary, opacity: isComplete ? 0.3 : 1 }]}
+                                >
+                                  <Text style={styles.shotBtnText}>+</Text>
+                                </Pressable>
+                              </View>
+                            );
+                          })}
+                        </View>
+                      );
+                    })}
+                    {!splitOpen[holeNum] && selectedTeamPlayers.map(player => {
                       const shots = playerShotsByHole[holeNum]?.[player.id] ?? 0;
                       // Best Ball: mark whose ball counts. Stableford: each
                       // golfer's own points (they're summed for the team).
@@ -518,7 +620,15 @@ export default function ScoringScreen() {
   );
 }
 
+const SPLIT_LABELS: Record<ShotPart, string> = { drive: 'Drive', approach: 'Approach', putt: 'Putt' };
+
 const styles = StyleSheet.create({
+  splitToggle:     { paddingVertical: spacing[1], marginBottom: spacing[0.5] },
+  splitToggleText: { fontSize: fontSize.xxs, fontWeight: '700' },
+  splitHint:       { fontSize: fontSize.xxs, fontWeight: '600', marginBottom: spacing[1] },
+  splitPlayer:     { marginBottom: spacing[1] },
+  splitPartRow:    { paddingVertical: 2, paddingLeft: spacing[2] },
+  splitPartLabel:  { flex: 1, fontSize: fontSize.xxs, fontWeight: '600' },
   syncBar:  { paddingHorizontal: spacing[4], paddingVertical: spacing[3], borderBottomWidth: 1 },
   syncText: { fontSize: fontSize.sm, fontWeight: '700' },
   syncHint: { fontSize: fontSize.xs, marginTop: spacing[0.5] },

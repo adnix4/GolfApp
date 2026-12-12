@@ -148,3 +148,12 @@ AW1. PUBLIC WINNERS — GET /pub/events/{code}/awards announces the enabled
      during Scoring). Shown on the web event page, the normal-mode scores
      page and the mobile round summary. /pub/events/{code}/challenges no
      longer returns recorded results at all.
+
+AW2. DESK SHOT SPLIT — the admin scorecard's hole cards have a collapsible
+     Drive / Approach / Putt section. Its steppers save a golfer's entry in
+     the phone's { drive, approach, putt } shape, so a team scored from a
+     paper card can win Big Hitter, Cup Whisperer, Green Monster, Ice Veins
+     and Swiss Army Knife. A golfer who only had a typed total starts from an
+     empty split. No API change: every write path already normalizes the
+     breakdown. Note: the split awards count each golfer's own split; only
+     Ice Veins needs the whole team split on a hole.
