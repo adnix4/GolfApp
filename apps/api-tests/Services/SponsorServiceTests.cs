@@ -190,6 +190,37 @@ public class SponsorServiceTests
     }
 
     [Fact]
+    public async Task UpsertChallengeByHole_saves_the_picked_type()
+    {
+        // The admin form's type used to be dropped: every challenge became
+        // ClosestToPin, so a Longest Drive showed as Closest to the Pin.
+        var c = Build();
+        var created = await c.Svc.UpsertChallengeByHoleAsync(c.OrgId, c.EventId, 3,
+            new UpsertChallengeByHoleRequest { Description = "Longest Drive", ChallengeType = ChallengeType.LongestDrive });
+        Assert.Equal("LongestDrive", created.ChallengeType);
+
+        var changed = await c.Svc.UpsertChallengeByHoleAsync(c.OrgId, c.EventId, 3,
+            new UpsertChallengeByHoleRequest { Description = "Straightest drive", ChallengeType = ChallengeType.StraightestDrive });
+        Assert.Equal("StraightestDrive", changed.ChallengeType);
+    }
+
+    [Fact]
+    public async Task UpsertChallengeByHole_without_a_type_defaults_new_and_keeps_existing()
+    {
+        var c = Build();
+        var created = await c.Svc.UpsertChallengeByHoleAsync(c.OrgId, c.EventId, 4,
+            new UpsertChallengeByHoleRequest { Description = "CTP" });
+        Assert.Equal("ClosestToPin", created.ChallengeType);
+
+        await c.Svc.UpsertChallengeByHoleAsync(c.OrgId, c.EventId, 5,
+            new UpsertChallengeByHoleRequest { Description = "Putting", ChallengeType = ChallengeType.Putting });
+        var kept = await c.Svc.UpsertChallengeByHoleAsync(c.OrgId, c.EventId, 5,
+            new UpsertChallengeByHoleRequest { Description = "Putting contest" });
+        Assert.Equal("Putting", kept.ChallengeType);
+        Assert.Equal("Putting contest", kept.Description);
+    }
+
+    [Fact]
     public async Task RecordResult_for_team_not_in_event_throws_NotFound()
     {
         var c = Build();

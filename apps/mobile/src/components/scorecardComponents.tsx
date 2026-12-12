@@ -18,6 +18,7 @@ import {
 import { AdaptiveLogoFrame, DialogFrame, useTheme, Heading, GlyphText } from '@gfp/ui';
 import { useSession } from '@/lib/session';
 import type { ThemeContextValue } from '@gfp/ui';
+import { challengeTypeLabel } from '@gfp/shared-types';
 import type { ChallengeCacheDto, HoleCacheDto, SponsorCacheDto } from '@/lib/api';
 import { chipSpeech, formatToPar, toParColor } from '@/lib/toPar';
 import { tickHaptic } from '@/lib/haptics';
@@ -174,12 +175,14 @@ const hioStyles = StyleSheet.create({
 
 // ── CHALLENGE DETAIL MODAL ────────────────────────────────────────────────────
 
-const CHALLENGE_TYPE_LABELS: Record<string, string> = {
-  ClosestToPin: '📍 Closest to the Pin',
-  LongestDrive: '💨 Longest Drive',
-  LongestPutt:  '⛳ Longest Putt',
-  KP:           '🎯 KP Challenge',
-  HoleInOne:    '🎰 Hole in One',
+// Keyed by the API's ChallengeType; the words come from the shared labels.
+const CHALLENGE_TYPE_EMOJI: Record<string, string> = {
+  ClosestToPin:     '📍',
+  LongestDrive:     '💨',
+  Putting:          '⛳',
+  BeatThePro:       '🎯',
+  HoleInOne:        '🎰',
+  StraightestDrive: '📏',
 };
 
 export function ChallengeDetailModal({
@@ -194,9 +197,9 @@ export function ChallengeDetailModal({
   if (!challenge) return null;
 
   const where = challenge.holeNumber != null ? `Hole ${challenge.holeNumber} Challenge` : 'Event Challenge';
-  const type  = challenge.challengeType
-    ? (CHALLENGE_TYPE_LABELS[challenge.challengeType] ?? challenge.challengeType)
-    : null;
+  const label = challengeTypeLabel(challenge.challengeType);
+  const emoji = challenge.challengeType ? CHALLENGE_TYPE_EMOJI[challenge.challengeType] : undefined;
+  const type  = label && emoji ? `${emoji} ${label}` : label;
   // The sponsor is named in the message so the frame sets it on a sponsor chip.
   const message = [
     challenge.description,
