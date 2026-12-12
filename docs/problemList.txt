@@ -44,8 +44,7 @@ P4 — FEATURES / POLISH
           hardware incl. haptics, the run sheet, the 4.1.2 dark-mode decision
           (needs a build — see D5)
      Player awards follow-ups (2026-12-06) — out of scope for the Awards page
-     (AW1 done 2026-12-11):
-     AW2  drive/approach/putt split on the admin scorecard (paper cards)
+     (AW1, AW2 done 2026-12-11):
      AW3  awards for own-ball formats (Stroke / Best Ball / Stableford)
 
 P5 — BLOCKED OR DEFERRED (no action available yet)
@@ -112,6 +111,12 @@ pilot; each is a decision or a small task.
   mobile round-summary Winners section is type-checked and lint-clean but has
   not been seen on a device (D5). Challenge measurements are shown as entered:
   the admin form takes a bare number with no unit.
+- AW2: the admin Drive / Approach / Putt steppers were driven on the web build
+  at desktop width only; on a phone-width admin an opened card is tall (three
+  rows per golfer).
+- Challenge types (2026-12-11): saving a hole challenge doesn't bump
+  sponsors_version / send SponsorsChanged, so a phone already in the event
+  keeps the old challenge (type, text) until it re-reads the event.
 
 ## Deployment path — real-world pilot (2026-07-09)
 Goal: deploy Golf Fundraiser Pro for a real-world test event. Ordered phases;
@@ -697,19 +702,6 @@ Captured while filling API test-coverage holes. Mark [x] when done.
             The branch tests pin the copy, but they are client-side only — the
             lockstep comment at the head of auctionRules.ts names the server
             file to change with it.
-
-  AW2. (added 2026-12-06) ADMIN SCORECARD RECORDS TOTALS, NOT A SHOT SPLIT.
-        apps/admin/src/app/(app)/events/[id]/scoring.tsx gives each golfer one
-        -/+ stepper (a plain total in scores.player_shots). Only phones record
-        { drive, approach, putt }.
-        WHY: Big Hitter, Cup Whisperer, Green Monster, Ice Veins and Swiss Army
-        Knife only count holes with a split, so a team scored from a paper card
-        at the desk can't win them (MVP / Workhorse / Cheerleader still count
-        totals). The Awards page says how many holes were excluded.
-        FIX: optional Drive / Approach / Putt steppers on the admin ScoreCard
-        (collapsed to the total by default), written as the breakdown object;
-        buildShotsJson in apps/admin/src/lib/scoring.ts already preserves a
-        teammate's phone split.
 
   AW3. (added 2026-12-06) NO PLAYER AWARDS FOR OWN-BALL FORMATS.
         The award catalog (apps/api/Features/Awards/AwardCatalog.cs) is

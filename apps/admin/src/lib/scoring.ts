@@ -4,7 +4,7 @@
  * Kept out of the screen so the arithmetic is testable — same reasoning as
  * checkIn.ts and eventStatus.ts.
  */
-import { teamHoleGross, aceGolferIds, type HoleShots } from '@gfp/shared-types';
+import { teamHoleGross, aceGolferIds, MAX_GOLFER_HOLE_STROKES, type HoleShots } from '@gfp/shared-types';
 
 // Aces are golfers at 1 on their own ball; in a scramble, the team row at 1.
 export { aceGolferIds };
@@ -66,16 +66,17 @@ export function parseStoredShots(json: string | null | undefined): {
 }
 
 /**
- * The playerShotsJson to save after the desk changed one golfer. That golfer
- * becomes the plain total typed here (the desk has no drive/approach/putt
- * split — the phone shows it as an "Admin" total). Every other golfer keeps
- * the entry already stored, so a phone's split survives an edit to a
- * teammate. Undefined when no golfer has strokes left.
+ * The playerShotsJson to save after the desk changed one golfer's total. That
+ * golfer (`editedId`) becomes the plain total typed here (the phone shows it
+ * as an "Admin" total). Every other golfer keeps the entry already stored, so
+ * a phone's split survives an edit to a teammate. Pass null after a split edit
+ * (applySplitTap), where the entries already hold the new split. Undefined
+ * when no golfer has strokes left.
  */
 export function buildShotsJson(
   totals:   HoleShots,
   entries:  Record<string, StoredShotEntry>,
-  editedId: string,
+  editedId: string | null,
 ): string | undefined {
   const out: Record<string, StoredShotEntry> = {};
   for (const [id, total] of Object.entries(totals)) {
@@ -86,6 +87,69 @@ export function buildShotsJson(
       : total;
   }
   return Object.keys(out).length > 0 ? JSON.stringify(out) : undefined;
+}
+
+// ── Drive / approach / putt split (AW2) ──────────────────────────────────────
+
+export type ShotPart = 'drive' | 'approach' | 'putt';
+export const SHOT_PARTS: readonly ShotPart[] = ['drive', 'approach', 'putt'];
+export interface ShotSplit { drive: number; approach: number; putt: number }
+
+/** A stored entry's split with missing parts as 0; null for a plain total. */
+export function storedSplit(entry: StoredShotEntry | undefined): ShotSplit | null {
+  if (!entry || typeof entry !== 'object') return null;
+  const n = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0);
+  return { drive: n(entry.drive), approach: n(entry.approach), putt: n(entry.putt) };
+}
+
+/**
+ * One tap on a golfer's Drive / Approach / Putt stepper. The split awards
+ * (Big Hitter, Cup Whisperer, …) only count a golfer's shots that have a
+ * split, which a desk total never had, so the desk can now enter it from a
+ * paper card the way a phone records it.
+ *
+ * The golfer's entry becomes a split and their total follows it. A golfer who
+ * had only a typed total starts from an empty split: the split replaces that
+ * total rather than adding to it. Teammates are untouched. Null when the tap
+ * changes nothing (a part already at 0, or the golfer at the stroke cap).
+ */
+export function applySplitTap(
+  totals:   HoleShots,
+  entries:  Record<string, StoredShotEntry>,
+  playerId: string,
+  part:     ShotPart,
+  delta:    1 | -1,
+): { totals: HoleShots; entries: Record<string, StoredShotEntry> } | null {
+  const current = storedSplit(entries[playerId]) ?? { drive: 0, approach: 0, putt: 0 };
+  const next    = { ...current, [part]: current[part] + delta };
+  if (next[part] < 0) return null;
+  const total = next.drive + next.approach + next.putt;
+  if (total > MAX_GOLFER_HOLE_STROKES) return null;
+
+  const newTotals  = { ...totals };
+  const newEntries = { ...entries };
+  if (total === 0) {
+    delete newTotals[playerId];
+    delete newEntries[playerId];
+  } else {
+    newTotals[playerId]  = total;
+    newEntries[playerId] = next;
+  }
+  return { totals: newTotals, entries: newEntries };
+}
+
+/**
+ * Whether every golfer with strokes on the hole has a split. The split awards
+ * count each golfer's own split regardless, but Ice Veins (one-putt holes)
+ * needs the whole team's putts, and the Awards page counts a hole as missing
+ * its split until then (AwardCalculator). False with no strokes at all.
+ */
+export function holeFullySplit(
+  totals:  HoleShots | undefined,
+  entries: Record<string, StoredShotEntry> | undefined,
+): boolean {
+  const ids = Object.keys(totals ?? {}).filter(id => (totals?.[id] ?? 0) > 0);
+  return ids.length > 0 && ids.every(id => storedSplit(entries?.[id]) !== null);
 }
 
 export function sumPlayerShots(shots: HoleShots | undefined): number {
