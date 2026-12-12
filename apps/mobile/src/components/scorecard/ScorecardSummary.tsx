@@ -127,7 +127,7 @@ export function ScorecardSummary({
                 </Text>
                 {sponsor ? (
                   <Pressable
-                    style={{ flex: 3, alignItems: 'center', justifyContent: 'center' }}
+                    style={[summaryCol.spon, { alignItems: 'center', justifyContent: 'center' }]}
                     onPress={() => onSelectSponsor(sponsor)}
                     hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                     accessibilityRole="button"
@@ -203,8 +203,14 @@ export function ScorecardSummary({
   );
 }
 
+// The columns are flex shares of the row, so the header and the hole rows must
+// have the same side padding (and every cell in a column the same flex): with
+// different padding each column's width differs between header and rows and
+// the headings drift off their numbers.
+const TABLE_SIDE_PAD = spacing[2];
+
 const summaryCol = StyleSheet.create({
-  row:  { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing[2], paddingHorizontal: spacing[2] },
+  row:  { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing[2], paddingHorizontal: TABLE_SIDE_PAD },
   hole: { flex: 1.4,   textAlign: 'center' },   // "#"   — up to "18" — 1.4 keeps the header cell 48dp wide
   yds:  { flex: 1.5, textAlign: 'center' },   // "Yds" — 3-digit yardage
   par:  { flex: 1.4,   textAlign: 'center' },   // "Par" — single digit — 1.4 keeps the header cell 48dp wide
@@ -223,7 +229,7 @@ const styles = StyleSheet.create({
   },
   summaryTableHeader: {
     // No vertical padding: the ColumnHeader cells are full-height tap targets.
-    flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing[3],
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: TABLE_SIDE_PAD,
   },
   summaryTh:            { fontSize: fontSize.xxs, fontWeight: '700', color: '#fff', textTransform: 'uppercase', letterSpacing: 0.5, textAlign: 'center' },
   summaryHoleBlock:     {},
