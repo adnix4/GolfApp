@@ -145,32 +145,55 @@ public class MinimumRequiredTests
     }
 }
 
-// ── IsBuyNow ──────────────────────────────────────────────────────────────────
+// ── Buy-now withdrawal at 75% (U6, 2026-12-11) ────────────────────────────
 
-public class IsBuyNowTests
+public class BuyNowRuleTests
 {
-    [Fact]
-    public void Exactly_at_buy_now_price_triggers_buy_now()
+    [Theory]
+    [InlineData(10000, 7500)]
+    [InlineData(30000, 22500)]
+    [InlineData(10001, 7501)]   // 7500.75 rounds UP: 7500 is still under 75%
+    [InlineData(1, 1)]
+    public void Threshold_is_75_percent_rounded_up(int price, int threshold)
     {
-        Assert.True(AuctionBidRules.IsBuyNow(10000, 10000));
+        Assert.Equal(threshold, AuctionBidRules.BuyNowThresholdCents(price));
     }
 
     [Fact]
-    public void Above_buy_now_price_triggers_buy_now()
+    public void A_bid_at_75_percent_withdraws_buy_now()
     {
-        Assert.True(AuctionBidRules.IsBuyNow(10000, 15000));
+        Assert.True(AuctionBidRules.WithdrawsBuyNow(AuctionType.Silent, 10000, 7500));
+        Assert.True(AuctionBidRules.WithdrawsBuyNow(AuctionType.Live, 10000, 25000));
     }
 
     [Fact]
-    public void Below_buy_now_price_does_not_trigger()
+    public void A_bid_under_75_percent_leaves_buy_now()
     {
-        Assert.False(AuctionBidRules.IsBuyNow(10000, 9999));
+        Assert.False(AuctionBidRules.WithdrawsBuyNow(AuctionType.Silent, 10000, 7499));
+        Assert.True(AuctionBidRules.BuyNowAvailable(AuctionType.Silent, 10000, 7499));
     }
 
     [Fact]
-    public void Null_buy_now_price_never_triggers()
+    public void No_buy_now_price_means_nothing_to_withdraw_or_buy()
     {
-        Assert.False(AuctionBidRules.IsBuyNow(null, 999999));
+        Assert.False(AuctionBidRules.WithdrawsBuyNow(AuctionType.Silent, null, 999999));
+        Assert.False(AuctionBidRules.BuyNowAvailable(AuctionType.Silent, null, 0));
+    }
+
+    [Fact]
+    public void Buy_now_is_gone_once_the_highest_bid_reaches_75_percent()
+    {
+        Assert.False(AuctionBidRules.BuyNowAvailable(AuctionType.Live, 10000, 7500));
+    }
+
+    // U6c: every Fund-a-Need amount is a donation.
+    [Theory]
+    [InlineData(AuctionType.DonationSilent)]
+    [InlineData(AuctionType.DonationLive)]
+    public void Fund_a_need_never_has_buy_now(AuctionType type)
+    {
+        Assert.False(AuctionBidRules.WithdrawsBuyNow(type, 10000, 50000));
+        Assert.False(AuctionBidRules.BuyNowAvailable(type, 10000, 0));
     }
 }
 

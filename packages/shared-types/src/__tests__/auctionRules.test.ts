@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   needsPaymentMethod, minimumBidCents, isDonationItem, usesProxyBidding,
-  isBuyNowBid, foldPlayerBidsByItem, bidTone, buildBidConfirmation,
+  buyNowThresholdCents, buyNowOffered, withdrawsBuyNow, foldPlayerBidsByItem, bidTone,
+  buildBidConfirmation, buildBuyNowConfirmation,
 } from '../auctionRules';
 
 // Mirrors apps/api-tests/AuctionBidRulesTests.cs → NeedsPaymentMethodTests.
@@ -114,23 +115,32 @@ describe('usesProxyBidding', () => {
   });
 });
 
-// Mirrors apps/api-tests/AuctionBidRulesTests.cs → IsBuyNowTests.
-describe('isBuyNowBid', () => {
-  it('is never a buy-now when the item has no buy-now price', () => {
-    expect(isBuyNowBid(null, 100_000)).toBe(false);
-    expect(isBuyNowBid(undefined, 100_000)).toBe(false);
+// Mirrors apps/api-tests/AuctionBidRulesTests.cs → BuyNowRuleTests (U6).
+describe('buy-now withdrawal at 75%', () => {
+  it('sets the threshold at 75% of the price, rounded up', () => {
+    expect(buyNowThresholdCents(10000)).toBe(7500);
+    expect(buyNowThresholdCents(30000)).toBe(22500);
+    expect(buyNowThresholdCents(10001)).toBe(7501);
   });
 
-  it('is not a buy-now below the price', () => {
-    expect(isBuyNowBid(20000, 19999)).toBe(false);
+  it('withdraws buy-now from 75% of the price up', () => {
+    expect(withdrawsBuyNow('Silent', 10000, 7499)).toBe(false);
+    expect(withdrawsBuyNow('Silent', 10000, 7500)).toBe(true);
+    expect(withdrawsBuyNow('Live', 10000, 25000)).toBe(true);
   });
 
-  it('is a buy-now exactly at the price', () => {
-    expect(isBuyNowBid(20000, 20000)).toBe(true);
+  it('has nothing to withdraw without a buy-now price', () => {
+    expect(withdrawsBuyNow('Silent', null, 999_999)).toBe(false);
+    expect(buyNowOffered({ auctionType: 'Silent', buyNowPriceCents: null })).toBe(false);
   });
 
-  it('is a buy-now above the price', () => {
-    expect(isBuyNowBid(20000, 25000)).toBe(true);
+  it('offers buy-now while the price is still on the item', () => {
+    expect(buyNowOffered({ auctionType: 'Live', buyNowPriceCents: 10000 })).toBe(true);
+  });
+
+  it('never offers buy-now on a fund-a-need item: every amount is a donation (U6c)', () => {
+    expect(withdrawsBuyNow('DonationSilent', 20000, 50000)).toBe(false);
+    expect(buyNowOffered({ auctionType: 'DonationLive', buyNowPriceCents: 20000 })).toBe(false);
   });
 });
 
@@ -247,38 +257,51 @@ describe('buildBidConfirmation', () => {
     expect(p.confirmLabel).toBe('Pledge');
   });
 
-  // The two buy-now branches quote DIFFERENT numbers on purpose: a proxy sale
-  // bills the posted price, a live one bills the amount typed. See
-  // AuctionService.PlaceBidAsync.
-  it('quotes the buy-now price — not the typed maximum — on a silent lot', () => {
-    const p = buildBidConfirmation(item({ buyNowPriceCents: 30000 }), 50000);
-    expect(p.title).toBe('This buys it outright');
-    expect(p.message).toContain('you buy it for $300.00');
-    expect(p.message).not.toContain('you buy it for $500.00');
+  // U6: a bid never buys the item. One that reaches 75% of the buy-now price
+  // is the golfer's last chance to buy at the posted price instead.
+  it('offers a last chance to buy when a silent maximum reaches 75%', () => {
+    const p = buildBidConfirmation(item({ buyNowPriceCents: 40000 }), 30000);
+    expect(p.title).toBe('Last chance to buy it now');
+    expect(p.message).toContain('A maximum of $300.00');
+    expect(p.message).toContain('75% of the $400.00 buy-now price');
+    expect(p.confirmLabel).toBe('Place max bid');
+    expect(p.buyNow).toEqual({ label: 'Buy it now for $400.00', priceCents: 40000 });
   });
 
-  it('quotes the typed amount on a live lot bought outright', () => {
-    const p = buildBidConfirmation(
-      item({ auctionType: 'Live', buyNowPriceCents: 30000 }), 50000,
-    );
-    expect(p.message).toContain('you buy it for $500.00');
+  it('offers the last chance on a live lot too, at the posted price', () => {
+    const p = buildBidConfirmation(item({ auctionType: 'Live', buyNowPriceCents: 30000 }), 50000);
+    expect(p.confirmLabel).toBe('Place bid');
+    expect(p.buyNow?.priceCents).toBe(30000);
   });
 
-  it('treats an amount exactly at the buy-now price as a purchase', () => {
-    expect(buildBidConfirmation(item({ buyNowPriceCents: 30000 }), 30000).confirmLabel)
-      .toBe('Buy it now');
+  it('asks nothing about buy-now just under 75%', () => {
+    const p = buildBidConfirmation(item({ buyNowPriceCents: 40000 }), 29999);
+    expect(p.title).toBe('Confirm your maximum');
+    expect(p.buyNow).toBeUndefined();
   });
 
-  it('warns a pledge that would close a fund-a-need item', () => {
+  it('a big pledge on a fund-a-need item is just a pledge, even with a stale buy-now price (U6c)', () => {
     const p = buildBidConfirmation(
       item({ auctionType: 'DonationLive', buyNowPriceCents: 25000 }), 25000,
     );
     expect(p.title).toBe('Confirm your pledge');
-    expect(p.message).toContain('will close the item');
+    expect(p.confirmLabel).toBe('Pledge');
+    expect(p.message).not.toMatch(/buy|close/i);
+    expect(p.buyNow).toBeUndefined();
   });
 
   it('leaves an ordinary bid free of buy-now wording', () => {
     const p = buildBidConfirmation(item({ buyNowPriceCents: 100000 }), 20000);
     expect(p.message).not.toMatch(/buy/i);
+  });
+});
+
+describe('buildBuyNowConfirmation', () => {
+  it('quotes the posted price as what the golfer pays', () => {
+    const p = buildBuyNowConfirmation({ title: 'Golf Trip', buyNowPriceCents: 40000 });
+    expect(p.title).toBe('Buy it now?');
+    expect(p.message).toContain('Buy "Golf Trip" for $400.00?');
+    expect(p.message).toContain('You pay $400.00 at checkout');
+    expect(p.confirmLabel).toBe('Buy for $400.00');
   });
 });

@@ -13,6 +13,15 @@ export function describeBidError(raw: string): string {
   if (raw === 'AUCTION_CLOSED')
     return 'This item just closed. Pull down to refresh the list.';
 
+  // U6: buy-now is withdrawn once a bid reaches 75% of the price.
+  if (raw === 'BUY_NOW_UNAVAILABLE')
+    return "Buy it now isn't available any more: the bidding has reached 75% of the price. You can still bid.";
+  if (raw === 'BUY_NOW_LIVE_STARTED')
+    return 'Buy it now ended when the live auction started. You can still bid.';
+  const priceChanged = raw.match(/^BUY_NOW_PRICE_CHANGED:(\d+)$/);
+  if (priceChanged)
+    return `The buy-now price just changed to ${formatCentsShort(Number(priceChanged[1]))}. Check it and try again.`;
+
   const tooLow = raw.match(/^BID_TOO_LOW:(\d+)$/);
   if (tooLow)
     return `That is below the minimum — bids on this item start at ${formatCentsShort(Number(tooLow[1]))}.`;

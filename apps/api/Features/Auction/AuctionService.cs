@@ -76,6 +76,11 @@ public class AuctionService
 
         if (!Enum.TryParse<AuctionType>(req.AuctionType, ignoreCase: true, out var auctionType))
             throw new ValidationException($"Unknown auction_type '{req.AuctionType}'.");
+        if (AuctionBidRules.IsDonation(auctionType) && req.BuyNowPriceCents is not null)
+            throw new ValidationException(FundANeedBuyNowMessage);
+        if (auctionType == AuctionType.Live && req.BuyNowPriceCents is not null
+            && await LiveAuctionRunningAsync(eventId, ct))
+            throw new ValidationException(LiveBuyNowMessage);
 
         var item = new AuctionItem
         {
@@ -114,6 +119,17 @@ public class AuctionService
         await VerifyEventOwnershipAsync(orgId, eventId, ct);
         var item = await GetItemOrThrowAsync(itemId, eventId, ct);
 
+        // Fund-a-Need takes donations only (U6c): refuse a buy-now price before
+        // anything on the item changes.
+        var resultingType = req.AuctionType is not null
+            && Enum.TryParse<AuctionType>(req.AuctionType, ignoreCase: true, out var requested)
+                ? requested : item.AuctionType;
+        if (AuctionBidRules.IsDonation(resultingType) && req.BuyNowPriceCents is not null)
+            throw new ValidationException(FundANeedBuyNowMessage);
+        if (resultingType == AuctionType.Live && req.BuyNowPriceCents is not null
+            && await LiveAuctionRunningAsync(eventId, ct))
+            throw new ValidationException(LiveBuyNowMessage);
+
         // Auction type may only change while the item is still Open with no bids.
         // Switching a bid-on or closed item would strand existing bids and confuse
         // the silent-close / live-award flows, so we reject it with a clear message.
@@ -143,7 +159,19 @@ public class AuctionService
         if (req.PhotoUrls           is not null) item.PhotoUrlsJson        = JsonSerializer.Serialize(req.PhotoUrls);
         if (req.StartingBidCents    is not null) item.StartingBidCents     = req.StartingBidCents.Value;
         if (req.BidIncrementCents   is not null) item.BidIncrementCents    = req.BidIncrementCents.Value;
-        if (req.BuyNowPriceCents    is not null) item.BuyNowPriceCents     = req.BuyNowPriceCents;
+        if (req.BuyNowPriceCents is not null)
+        {
+            // A buy-now the bidding has already passed 75% of would sell the lot
+            // under a standing maximum (U6), so it can't be offered now.
+            var highest = await _db.Bids
+                .Where(b => b.AuctionItemId == item.Id)
+                .MaxAsync(b => (int?)b.AmountCents, ct) ?? 0;
+            // (A Fund-a-Need item was refused above, so this is an auction lot.)
+            if (!AuctionBidRules.BuyNowAvailable(item.AuctionType, req.BuyNowPriceCents, highest))
+                throw new ValidationException(
+                    $"Bids on this item have already reached {AuctionBidRules.BuyNowWithdrawPercent}% of that buy-now price, so it can't be offered.");
+            item.BuyNowPriceCents = req.BuyNowPriceCents;
+        }
         if (req.ClosesAt            is not null) { item.ClosesAt = req.ClosesAt; item.OriginalClosesAt = req.ClosesAt; }
         if (req.MaxExtensionMin     is not null) item.MaxExtensionMin      = req.MaxExtensionMin.Value;
         if (req.DisplayOrder        is not null) item.DisplayOrder         = req.DisplayOrder.Value;
@@ -153,9 +181,24 @@ public class AuctionService
         if (req.DonationDenominations is not null)
             item.DonationDenominationsJson = JsonSerializer.Serialize(req.DonationDenominations);
 
+        // A buy-now price left on a Fund-a-Need item from before the rule, or
+        // from a lot switched to this type, is cleared.
+        if (AuctionBidRules.IsDonation(item.AuctionType))
+            item.BuyNowPriceCents = null;
+
         await _db.SaveChangesAsync(ct);
         return MapItem(item, await GetDonationTotalsAsync(new[] { item }, ct));
     }
+
+    private const string FundANeedBuyNowMessage =
+        "Fund-a-Need items take donations, so they can't have a buy-now price.";
+
+    private const string LiveBuyNowMessage =
+        "The live auction has started, so live lots can't have a buy-now price.";
+
+    /// <summary>Whether the event's live auction session is running.</summary>
+    private Task<bool> LiveAuctionRunningAsync(Guid eventId, CancellationToken ct)
+        => _db.AuctionSessions.AnyAsync(s => s.EventId == eventId && s.IsActive, ct);
 
     public async Task DeleteItemAsync(Guid orgId, Guid eventId, Guid itemId, CancellationToken ct)
     {
@@ -217,7 +260,19 @@ public class AuctionService
         Guid? PreviousHighBidderId,
         bool Replayed = false);
 
-    public async Task<BidResponse> PlaceBidAsync(Guid itemId, PlaceBidRequest req, CancellationToken ct)
+    public Task<BidResponse> PlaceBidAsync(Guid itemId, PlaceBidRequest req, CancellationToken ct)
+        => PlaceAsync(itemId, req, buyNow: false, ct);
+
+    /// <summary>
+    /// Buys the item outright at its posted price (U6, 2026-12-11) and closes it.
+    /// The request's AmountCents must equal the price the golfer was shown; the
+    /// price is what is recorded and charged, never anything typed. Refused once
+    /// a bid has reached 75% of the price (see AuctionBidRules, BUY-NOW).
+    /// </summary>
+    public Task<BidResponse> BuyNowAsync(Guid itemId, PlaceBidRequest req, CancellationToken ct)
+        => PlaceAsync(itemId, req, buyNow: true, ct);
+
+    private async Task<BidResponse> PlaceAsync(Guid itemId, PlaceBidRequest req, bool buyNow, CancellationToken ct)
     {
         // The connection retries on transient faults (EnableRetryOnFailure), and
         // EF refuses a user-initiated transaction unless it runs inside the
@@ -229,7 +284,7 @@ public class AuctionService
         // transient fault on the post-commit event lookup would otherwise
         // re-run the delegate and place the bid a second time.
         var strategy = _db.Database.CreateExecutionStrategy();
-        var outcome  = await strategy.ExecuteAsync(() => PlaceBidTransactionalAsync(itemId, req, ct));
+        var outcome  = await strategy.ExecuteAsync(() => PlaceBidTransactionalAsync(itemId, req, buyNow, ct));
 
         var item                 = outcome.Item;
         var bid                  = outcome.Bid;
@@ -253,7 +308,7 @@ public class AuctionService
             // bidding that amount is the bidder's private ceiling, and the hub
             // fans this payload out to every client joined to the event.
             await _realTime.SendBidPlacedAsync(evt.EventCode, itemId, req.PlayerId,
-                usesProxy ? item.CurrentHighBidCents : req.AmountCents, isDonation, ct);
+                usesProxy ? item.CurrentHighBidCents : bid.AmountCents, isDonation, ct);
 
             if (isDonation)
             {
@@ -299,7 +354,7 @@ public class AuctionService
     /// previous attempt.
     /// </summary>
     private async Task<BidOutcome> PlaceBidTransactionalAsync(
-        Guid itemId, PlaceBidRequest req, CancellationToken ct)
+        Guid itemId, PlaceBidRequest req, bool buyNow, CancellationToken ct)
     {
         // A retry re-runs this whole method, including _db.Bids.Add below. The
         // change tracker is NOT rolled back with the transaction, so without
@@ -354,12 +409,45 @@ public class AuctionService
         var isDonation = item.AuctionType is AuctionType.DonationSilent or AuctionType.DonationLive;
         var usesProxy  = AuctionBidRules.UsesProxyBidding(item.AuctionType);
 
-        var minRequired = AuctionBidRules.MinimumRequired(
-            item.AuctionType, item.StartingBidCents, item.BidIncrementCents,
-            item.CurrentHighBidCents, item.MinimumBidCents);
+        // The amount this request records: a buy-now is always the posted price.
+        var amountCents = req.AmountCents;
+        if (buyNow)
+        {
+            if (item.AuctionType == AuctionType.Live
+                && await LiveAuctionRunningAsync(item.EventId, ct))
+                throw new ValidationException("BUY_NOW_LIVE_STARTED");
 
-        if (req.AmountCents < minRequired)
-            throw new ValidationException($"BID_TOO_LOW:{minRequired}");
+            // The highest amount anyone has bid, including a Silent lot's private
+            // maximums. Checked here, under the row lock, rather than trusting
+            // BuyNowPriceCents alone: a lot bid on before the 75% rule existed
+            // can still carry a price that a standing maximum has passed.
+            var highest = await _db.Bids
+                .Where(b => b.AuctionItemId == itemId)
+                .MaxAsync(b => (int?)b.AmountCents, ct) ?? 0;
+            if (!AuctionBidRules.BuyNowAvailable(item.AuctionType, item.BuyNowPriceCents, highest))
+            {
+                if (item.BuyNowPriceCents is not null && !isDonation)
+                {
+                    item.BuyNowPriceCents = null;
+                    await _db.SaveChangesAsync(ct);
+                    await tx.CommitAsync(ct);
+                }
+                throw new ValidationException("BUY_NOW_UNAVAILABLE");
+            }
+            // The organizer may have changed the price since the golfer saw it.
+            if (req.AmountCents != item.BuyNowPriceCents!.Value)
+                throw new ValidationException($"BUY_NOW_PRICE_CHANGED:{item.BuyNowPriceCents.Value}");
+            amountCents = item.BuyNowPriceCents.Value;
+        }
+        else
+        {
+            var minRequired = AuctionBidRules.MinimumRequired(
+                item.AuctionType, item.StartingBidCents, item.BidIncrementCents,
+                item.CurrentHighBidCents, item.MinimumBidCents);
+
+            if (req.AmountCents < minRequired)
+                throw new ValidationException($"BID_TOO_LOW:{minRequired}");
+        }
 
         // Capture the outgoing leader before we overwrite (for outbid notification).
         Guid? previousHighBidderId = null;
@@ -382,7 +470,7 @@ public class AuctionService
                 .ResolveProxy(proxyBids, item.StartingBidCents, item.BidIncrementCents)
                 .LeaderPlayerId;
         }
-        else if (!isDonation && item.CurrentHighBidCents > 0 && req.AmountCents > item.CurrentHighBidCents)
+        else if (!isDonation && item.CurrentHighBidCents > 0 && amountCents > item.CurrentHighBidCents)
         {
             previousHighBidderId = await _db.Bids
                 .Where(b => b.AuctionItemId == itemId && b.AmountCents == item.CurrentHighBidCents)
@@ -394,17 +482,21 @@ public class AuctionService
                 previousHighBidderId = null;
         }
 
-        // Buy-now check
-        bool closedByBuyNow = AuctionBidRules.IsBuyNow(item.BuyNowPriceCents, req.AmountCents);
+        // A bid never buys the item (U6): buying is the buy-now request. A bid
+        // that reaches 75% of the buy-now price withdraws the offer for everyone;
+        // the client gave this golfer a last chance to buy before posting it.
+        bool closedByBuyNow = buyNow;
         if (closedByBuyNow)
             item.Status = AuctionItemStatus.Closed;
+        else if (AuctionBidRules.WithdrawsBuyNow(item.AuctionType, item.BuyNowPriceCents, amountCents))
+            item.BuyNowPriceCents = null;
 
         var bid = new Bid
         {
             Id            = Guid.NewGuid(),
             AuctionItemId = itemId,
             PlayerId      = req.PlayerId,
-            AmountCents   = req.AmountCents,
+            AmountCents   = amountCents,
             PlacedAt      = now0,
             ClientRequestId = req.ClientRequestId,
         };
@@ -413,17 +505,14 @@ public class AuctionService
         Guid? leaderId = null;
         if (usesProxy)
         {
-            proxyBids!.Add(new AuctionBidRules.ProxyBid(req.PlayerId, req.AmountCents, now0));
+            proxyBids!.Add(new AuctionBidRules.ProxyBid(req.PlayerId, amountCents, now0));
             var state = AuctionBidRules.ResolveProxy(
                 proxyBids, item.StartingBidCents, item.BidIncrementCents);
             leaderId = state.LeaderPlayerId;
 
             // Buy-now is a purchase at the posted price, not a proxy duel: the
-            // amount typed is still a private ceiling, and posting (or charging)
-            // it would bill the buyer above the advertised price.
-            item.CurrentHighBidCents = closedByBuyNow
-                ? item.BuyNowPriceCents!.Value
-                : state.PriceCents;
+            // ladder would otherwise post the next increment over the runner-up.
+            item.CurrentHighBidCents = closedByBuyNow ? amountCents : state.PriceCents;
 
             // Only a genuine change of hands is an outbid. A golfer raising
             // their own max, or one whose max lands under the standing leader's,
@@ -433,7 +522,7 @@ public class AuctionService
         }
         else if (!isDonation)
         {
-            item.CurrentHighBidCents = Math.Max(item.CurrentHighBidCents, req.AmountCents);
+            item.CurrentHighBidCents = Math.Max(item.CurrentHighBidCents, amountCents);
         }
 
         DateTime? newClosesAt = null;
@@ -799,6 +888,16 @@ public class AuctionService
             StartedAt = DateTime.UtcNow,
         };
         _db.AuctionSessions.Add(session);
+
+        // Buy-now ends on every live lot when the live auction starts (U6, user
+        // decision 2026-12-12): from here the room sets the price, and the
+        // auctioneer's called amount is not a bid the 75% rule could see.
+        var liveLots = await _db.AuctionItems
+            .Where(i => i.EventId == eventId && i.AuctionType == AuctionType.Live
+                     && i.BuyNowPriceCents != null)
+            .ToListAsync(ct);
+        foreach (var lot in liveLots) lot.BuyNowPriceCents = null;
+
         await _db.SaveChangesAsync(ct);
 
         var evt = await _db.Events.FirstOrDefaultAsync(e => e.Id == eventId, ct);
@@ -1166,7 +1265,8 @@ public class AuctionService
             Status                = i.Status.ToString(),
             StartingBidCents      = i.StartingBidCents,
             BidIncrementCents     = i.BidIncrementCents,
-            BuyNowPriceCents      = i.BuyNowPriceCents,
+            // A Fund-a-Need item never has one (U6c), even if an old row still does.
+            BuyNowPriceCents      = AuctionBidRules.IsDonation(i.AuctionType) ? null : i.BuyNowPriceCents,
             CurrentHighBidCents   = i.CurrentHighBidCents,
             ClosesAt              = i.ClosesAt,
             MaxExtensionMin       = i.MaxExtensionMin,

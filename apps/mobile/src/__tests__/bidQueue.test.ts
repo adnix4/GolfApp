@@ -24,7 +24,7 @@ import {
   enqueueBid, loadQueuedBids, clearQueuedBids, flushBidQueue, canQueueOffline,
   isTransientFailure, newRequestId, useBidQueue, QUEUE_MAX_AGE_MS, type QueuedBid,
 } from '../lib/bidQueue';
-import { describeFlushResults } from '../lib/bidMessages';
+import { describeFlushResults, describeBidError } from '../lib/bidMessages';
 
 const NOW = 1_700_000_000_000;
 
@@ -195,5 +195,20 @@ describe('describeFlushResults', () => {
     expect(p.title).toBe('Queued bids sent');
     expect(p.message.split('\n')).toHaveLength(2);
     expect(p.highlights).toEqual(['A', 'B']);
+  });
+});
+
+// U6: the buy-now refusals read as plain sentences, not codes.
+describe('describeBidError — buy-now', () => {
+  it('explains that bidding has withdrawn the buy-now offer', () => {
+    expect(describeBidError('BUY_NOW_UNAVAILABLE')).toMatch(/isn't available any more.*75%/);
+  });
+
+  it('quotes the new price when the organizer changed it', () => {
+    expect(describeBidError('BUY_NOW_PRICE_CHANGED:45000')).toContain('$450.00');
+  });
+
+  it('says buy-now ended when the live auction started', () => {
+    expect(describeBidError('BUY_NOW_LIVE_STARTED')).toMatch(/live auction started/);
   });
 });

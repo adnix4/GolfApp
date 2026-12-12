@@ -32,8 +32,41 @@ public static class AuctionBidRules
             : Math.Max(startingBidCents, currentHighBidCents + bidIncrementCents);
     }
 
-    public static bool IsBuyNow(int? buyNowPriceCents, int amountCents)
-        => buyNowPriceCents.HasValue && amountCents >= buyNowPriceCents.Value;
+    /// <summary>Fund-a-Need items: every amount is a donation, and pledges stack.</summary>
+    public static bool IsDonation(AuctionType auctionType)
+        => auctionType is AuctionType.DonationSilent or AuctionType.DonationLive;
+
+    // ── BUY-NOW (U6, user decision 2026-12-11) ──────────────────────────────────
+    //
+    // Buying is its own action (POST .../buy-now), always at the posted price.
+    // A bid never buys the item, whatever its amount. The offer lasts only while
+    // the bidding is well below the price: once any bid (on a Silent lot, any
+    // golfer's private maximum) reaches 75% of it, buy-now is withdrawn for
+    // everyone. The golfer whose bid would cross that line is offered one last
+    // chance to buy instead (the client asks before it posts).
+    // Fund-a-Need items never have a buy-now (U6c): every amount is a donation.
+
+    /// <summary>Buy-now is withdrawn once a bid reaches this percent of the price.</summary>
+    public const int BuyNowWithdrawPercent = 75;
+
+    /// <summary>The smallest bid that withdraws a buy-now price: 75% of it, rounded up.</summary>
+    public static int BuyNowThresholdCents(int buyNowPriceCents)
+        => (int)(((long)buyNowPriceCents * BuyNowWithdrawPercent + 99) / 100);
+
+    /// <summary>Whether a bid of this amount takes the buy-now option away.</summary>
+    public static bool WithdrawsBuyNow(AuctionType auctionType, int? buyNowPriceCents, int amountCents)
+        => !IsDonation(auctionType)
+           && buyNowPriceCents.HasValue
+           && amountCents >= BuyNowThresholdCents(buyNowPriceCents.Value);
+
+    /// <summary>
+    /// Whether the item can still be bought outright, given the highest amount
+    /// anyone has bid on it (a Silent lot's highest private maximum).
+    /// </summary>
+    public static bool BuyNowAvailable(AuctionType auctionType, int? buyNowPriceCents, int highestBidCents)
+        => !IsDonation(auctionType)
+           && buyNowPriceCents.HasValue
+           && highestBidCents < BuyNowThresholdCents(buyNowPriceCents.Value);
 
     // ── PROXY (MAX) BIDDING ────────────────────────────────────────────────────
 

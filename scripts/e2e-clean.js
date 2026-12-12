@@ -1672,6 +1672,48 @@ async function phaseTransactions(ctx) {
     fail('pledge resend', `expected the $25 pledge counted once (2500), got ${raised}`);
   }
   pass('resent pledge counted once', c.dim('same client request id → same pledge, $25.00 raised'));
+
+  // U6 (2026-12-11): a bid never buys a lot; buy-now is its own request at the
+  // posted price, and a bid reaching 75% of that price withdraws it.
+  const newLot = title => api('POST', `/events/${ctx.eventId}/auction/items`, {
+    token: ctx.token,
+    body: {
+      title, description: 'Buy-now rule', auctionType: 'Silent', startingBidCents: 5000,
+      bidIncrementCents: 500, buyNowPriceCents: 20000,
+      closesAt: new Date(Date.now() + 36e5).toISOString(),
+    },
+  });
+  const publicLot = async id =>
+    (await api('GET', `/events/${ctx.eventId}/auction/items/public`)).find(i => i.id === id);
+  const bidOn = (id, amountCents) => api('POST', `/auction/items/${id}/bid`, { body: {
+    playerId, amountCents, sessionToken: ctx.sessionToken,
+  }});
+  const buyIt = (id, amountCents, expect) => api('POST', `/auction/items/${id}/buy-now`, {
+    body: { playerId, amountCents, sessionToken: ctx.sessionToken }, expect,
+  });
+
+  const keep = await newLot('E2E Buy-Now Kept');
+  await bidOn(keep.id, 25000);   // over the price, but a bid never buys
+  if ((await publicLot(keep.id))?.status !== 'Open') {
+    fail('buy-now rule', 'a bid over the buy-now price closed the lot');
+  }
+  const gone = await publicLot(keep.id);
+  if (gone.buyNowPriceCents !== null) {
+    fail('buy-now rule', `a bid at 75%+ should withdraw buy-now, got ${gone.buyNowPriceCents}`);
+  }
+  await buyIt(keep.id, 20000, [400]);
+  pass('a bid never buys; one at 75% withdraws buy-now', c.dim('$250 max on a $200 buy-now → still open, offer gone'));
+
+  const buy = await newLot('E2E Buy-Now Bought');
+  await bidOn(buy.id, 14999);    // just under 75% of $200
+  await buyIt(buy.id, 19000, [400]);   // not the posted price → refused
+  const bought = await buyIt(buy.id, 20000);
+  const after  = await api('GET', `/events/${ctx.eventId}/auction/items`, { token: ctx.token });
+  const lot    = after.find(i => i.id === buy.id);
+  if (lot?.status !== 'Closed' || bought.currentHighBidCents !== 20000) {
+    fail('buy-now', `expected Closed at 20000, got ${lot?.status} at ${bought.currentHighBidCents}`);
+  }
+  pass('buy-now closes the lot at the posted price', c.dim('$200.00, under a $149.99 standing max'));
 }
 
 // ── main ──────────────────────────────────────────────────────────────────────
