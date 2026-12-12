@@ -283,6 +283,8 @@ public class SponsorService
         if (existing is not null)
         {
             existing.Description         = request.Description;
+            if (request.ChallengeType is { } type)
+                existing.ChallengeType   = type;
             existing.SponsorId           = sponsorId;
             existing.SponsorName         = sponsorName;
             existing.SponsorLogoUrl      = sponsorLogoUrl;
@@ -296,7 +298,7 @@ public class SponsorService
             Id                  = Guid.NewGuid(),
             EventId             = eventId,
             HoleNumber          = holeNumber,
-            ChallengeType       = ChallengeType.ClosestToPin,
+            ChallengeType       = request.ChallengeType ?? ChallengeType.ClosestToPin,
             Description         = request.Description,
             SponsorId           = sponsorId,
             SponsorName         = sponsorName,

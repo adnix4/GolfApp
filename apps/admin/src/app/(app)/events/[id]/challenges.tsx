@@ -6,19 +6,38 @@ import {
 import { useLocalSearchParams } from 'expo-router';
 import { useEventDetail } from '@/lib/eventContext';
 import { useTheme, MoneyInput, useClasses, Heading } from '@gfp/ui';
-import { dollarsToCents, formatCentsShort, centsToMoneyValue } from '@gfp/shared-types';
+import {
+  dollarsToCents, formatCentsShort, centsToMoneyValue,
+  CHALLENGE_TYPE_OPTIONS, CHALLENGE_TYPE_LABELS, challengeTypeLabel, type ChallengeTypeOption,
+} from '@gfp/shared-types';
 import { challengesApi, type HoleChallenge } from '@/lib/api';
 import { useChallengeList } from '@/lib/queries';
 import { fontSize, radius, spacing, status, neutral } from '@gfp/theme';
 
-const COMMON_CHALLENGES = [
-  'Closest to Pin',
-  'Longest Drive',
-  'Longest Putt',
-  'KP (Hole in One)',
-  'Closest to Line',
-  'Beat the Pro',
-];
+// Descriptions the form fills in itself: a type's label, or one of the
+// quick-pick words this form used before it saved a real type.
+const PREFILLED_DESCRIPTIONS = new Set<string>([
+  ...Object.values(CHALLENGE_TYPE_LABELS),
+  'Closest to Pin', 'Longest Putt', 'KP (Hole in One)', 'Closest to Line',
+]);
+
+function isChallengeType(v: string | null | undefined): v is ChallengeTypeOption {
+  return (CHALLENGE_TYPE_OPTIONS as readonly string[]).includes(v ?? '');
+}
+
+/**
+ * The type the form opens with. Challenges saved before the form sent a type
+ * are all ClosestToPin; when such a one's description is exactly another
+ * type's label ("Longest Drive"), that is what the organizer picked, so the
+ * form opens on it and saving repairs the record.
+ */
+function initialType(initial: HoleChallenge | null): ChallengeTypeOption {
+  if (!initial) return 'ClosestToPin';
+  const saved = isChallengeType(initial.challengeType) ? initial.challengeType : 'ClosestToPin';
+  if (saved !== 'ClosestToPin') return saved;
+  const named = CHALLENGE_TYPE_OPTIONS.find(t => CHALLENGE_TYPE_LABELS[t] === initial.description.trim());
+  return named ?? saved;
+}
 
 export default function ChallengesScreen() {
   const { id }   = useLocalSearchParams<{ id: string }>();
@@ -111,6 +130,11 @@ export default function ChallengesScreen() {
                 <Text style={[styles.challengeName, { color: theme.colors.primary }]}>
                   {ch.description}
                 </Text>
+                {challengeTypeLabel(ch.challengeType) !== ch.description && (
+                  <Text style={[styles.sponsorLine, { color: theme.mutedText }]}>
+                    {challengeTypeLabel(ch.challengeType)}
+                  </Text>
+                )}
                 {ch.sponsorName && (
                   <Text style={[styles.sponsorLine, { color: theme.mutedText }]}>
                     Sponsored by {ch.sponsorName}
@@ -181,6 +205,7 @@ function ChallengeFormModal({ visible, eventId, holeCount, initial, existingHole
 
   const [holeNumber,    setHoleNumber]    = useState('');
   const [description,   setDescription]   = useState('');
+  const [challengeType, setChallengeType] = useState<ChallengeTypeOption>('ClosestToPin');
   const [sponsorName,   setSponsorName]   = useState('');
   const [sponsorLogoUrl, setSponsorLogoUrl] = useState('');
   const [donationAmt,   setDonationAmt]   = useState('');
@@ -190,7 +215,8 @@ function ChallengeFormModal({ visible, eventId, holeCount, initial, existingHole
   useEffect(() => {
     if (visible) {
       setHoleNumber(initial ? String(initial.holeNumber) : '');
-      setDescription(initial?.description ?? '');
+      setDescription(initial?.description ?? CHALLENGE_TYPE_LABELS.ClosestToPin);
+      setChallengeType(initialType(initial));
       setSponsorName(initial?.sponsorName ?? '');
       setSponsorLogoUrl(initial?.sponsorLogoUrl ?? '');
       setDonationAmt(centsToMoneyValue(initial?.donationAmountCents));
@@ -216,6 +242,7 @@ function ChallengeFormModal({ visible, eventId, holeCount, initial, existingHole
         : undefined;
       const result = await challengesApi.upsert(eventId, num, {
         description: description.trim(),
+        challengeType,
         sponsorName: sponsorName.trim() || undefined,
         sponsorLogoUrl: sponsorLogoUrl.trim() || undefined,
         ...(donationCents !== undefined ? { donationAmountCents: donationCents } : {}),
@@ -256,25 +283,32 @@ function ChallengeFormModal({ visible, eventId, holeCount, initial, existingHole
               </>
             )}
   
-            {/* Quick-pick challenge types */}
+            {/* The type is what golfers see the contest called; picking one
+                also fills the description unless the organizer wrote their own. */}
             <Text style={c.fieldLabel}>Challenge Type *</Text>
             <View accessibilityRole="radiogroup" style={styles.quickPicks}>
-              {COMMON_CHALLENGES.map(c => (
-                <Pressable accessibilityRole="radio" aria-checked={description === c}
-                  key={c}
-                  onPress={() => setDescription(c)}
+              {CHALLENGE_TYPE_OPTIONS.map(t => (
+                <Pressable accessibilityRole="radio" aria-checked={challengeType === t}
+                  key={t}
+                  onPress={() => {
+                    setChallengeType(t);
+                    if (!description.trim() || PREFILLED_DESCRIPTIONS.has(description.trim())) {
+                      setDescription(CHALLENGE_TYPE_LABELS[t]);
+                    }
+                  }}
                   style={[
                     styles.quickChip,
-                    description === c && { backgroundColor: theme.colors.primary },
+                    challengeType === t && { backgroundColor: theme.colors.primary },
                   ]}
                 >
                   <Text style={[
                     styles.quickChipText,
-                    { color: description === c ? '#fff' : theme.colors.primary },
-                  ]}>{c}</Text>
+                    { color: challengeType === t ? '#fff' : theme.colors.primary },
+                  ]}>{CHALLENGE_TYPE_LABELS[t]}</Text>
                 </Pressable>
               ))}
             </View>
+            <Text style={c.fieldLabel}>Description *</Text>
             <TextInput
               accessibilityLabel="Challenge description"
               style={[c.input, { marginTop: spacing[2] }]}

@@ -111,6 +111,14 @@ public record UpsertChallengeByHoleRequest
     [Required, MaxLength(500)]
     public string Description { get; init; } = string.Empty;
 
+    /// <summary>
+    /// What kind of contest it is. Omitted: a new challenge is ClosestToPin and an
+    /// existing one keeps its type. Before this field existed every challenge the
+    /// admin form saved became ClosestToPin, whatever the organizer picked.
+    /// </summary>
+    [EnumDataType(typeof(ChallengeType))]
+    public ChallengeType? ChallengeType { get; init; }
+
     /// <summary>Resolved to SponsorId by name match; null clears any existing sponsor link.</summary>
     [MaxLength(200)]
     public string? SponsorName { get; init; }

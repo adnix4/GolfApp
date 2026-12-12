@@ -67,3 +67,32 @@ export function fmtAgeGroup(v: string | null | undefined): string | null {
   if (v === 'Over50')     return 'Over 50';
   return v;
 }
+
+/**
+ * Hole-challenge types, spelled as the API's ChallengeType enum (keep the two
+ * in step). The admin challenge form offers these; screens label them with
+ * challengeTypeLabel.
+ */
+export const CHALLENGE_TYPE_OPTIONS = [
+  'ClosestToPin', 'LongestDrive', 'Putting', 'BeatThePro', 'HoleInOne', 'StraightestDrive',
+] as const;
+export type ChallengeTypeOption = (typeof CHALLENGE_TYPE_OPTIONS)[number];
+
+export const CHALLENGE_TYPE_LABELS: Record<ChallengeTypeOption, string> = {
+  ClosestToPin:     'Closest to the Pin',
+  LongestDrive:     'Longest Drive',
+  Putting:          'Putting',
+  BeatThePro:       'Beat the Pro',
+  HoleInOne:        'Hole in One',
+  StraightestDrive: 'Straightest Drive',
+};
+
+/**
+ * Display label for a challenge type from the API. Null for null/empty input;
+ * an unknown value comes back as-is, so a type added to the API before the
+ * client updates still shows something.
+ */
+export function challengeTypeLabel(v: string | null | undefined): string | null {
+  if (!v) return null;
+  return (CHALLENGE_TYPE_LABELS as Record<string, string>)[v] ?? v;
+}

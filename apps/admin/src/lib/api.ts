@@ -1,4 +1,4 @@
-import { ApiError, createApiClient, formatDate, formatTime, type PlayerInput } from '@gfp/shared-types';
+import { ApiError, createApiClient, formatDate, formatTime, type ChallengeTypeOption, type PlayerInput } from '@gfp/shared-types';
 import type { GFPTheme } from '@gfp/theme';
 import { storage } from './storage';
 import { uploadWithProgress, type UploadOptions } from './upload';
@@ -691,6 +691,8 @@ export interface SubmitScorePayload {
 }
 export interface UpsertChallengePayload {
   description: string;
+  /** The API's ChallengeType. Omitted on an edit, the challenge keeps its type. */
+  challengeType?: ChallengeTypeOption;
   sponsorName?: string;
   sponsorLogoUrl?: string;
   donationAmountCents?: number;
