@@ -81,21 +81,44 @@ export function minimumBidCents(item: {
     : Math.max(item.startingBidCents, item.currentHighBidCents + item.bidIncrementCents);
 }
 
+// ── Buy-now (U6, user decision 2026-12-11) ───────────────────────────────────
+// Mirrors AuctionBidRules (BUY-NOW): change the two together.
+//
+// Buying is its own action, always at the posted price; a bid never buys the
+// item. The offer lasts until a bid (on a Silent lot, a private maximum)
+// reaches 75% of the price, and the API then clears the price for everyone.
+// The golfer whose bid would cross that line gets one last chance to buy.
+// Fund-a-Need items never have a buy-now (U6c): every amount is a donation.
+
+/** Buy-now is withdrawn once a bid reaches this percent of the price. */
+export const BUY_NOW_WITHDRAW_PERCENT = 75;
+
+/** The smallest bid that withdraws a buy-now price: 75% of it, rounded up. */
+export function buyNowThresholdCents(buyNowPriceCents: number): number {
+  return Math.ceil((buyNowPriceCents * BUY_NOW_WITHDRAW_PERCENT) / 100);
+}
+
 /**
- * True when this amount would buy the item outright rather than bid on it.
- * Mirrors AuctionBidRules.IsBuyNow — note the `>=`: matching the buy-now price
- * exactly is a purchase, and the server closes the item on the spot.
- *
- * This is the trap the confirmation dialog exists for. On a Silent lot the
- * amount is a private ceiling, so a golfer setting a deliberately generous
- * maximum can cross the buy-now price and end the auction without ever
- * intending to buy.
+ * Whether the golfer can still buy this item outright. The API clears the
+ * price the moment a bid reaches 75% of it, so a price on the item is an offer
+ * that still stands.
  */
-export function isBuyNowBid(
+export function buyNowOffered(item: {
+  auctionType:       string;
+  buyNowPriceCents?: number | null;
+}): boolean {
+  return !isDonationItem(item.auctionType) && item.buyNowPriceCents != null;
+}
+
+/** Whether a bid of this amount would take the buy-now option away. */
+export function withdrawsBuyNow(
+  auctionType: string,
   buyNowPriceCents: number | null | undefined,
   amountCents: number,
 ): boolean {
-  return buyNowPriceCents != null && amountCents >= buyNowPriceCents;
+  return !isDonationItem(auctionType)
+    && buyNowPriceCents != null
+    && amountCents >= buyNowThresholdCents(buyNowPriceCents);
 }
 
 // ── THE GOLFER'S OWN STANDING, PER ITEM ──────────────────────────────────────
@@ -188,21 +211,24 @@ export interface BidConfirmationPrompt {
   /** Native only — on web `notify` falls back to the browser's OK/Cancel, so
    *  the message must stand on its own without this label. */
   confirmLabel: string;
+  /**
+   * Set when this bid would withdraw the buy-now offer: the dialog then also
+   * offers to buy the item at its posted price instead (the last chance).
+   */
+  buyNow?: { label: string; priceCents: number };
 }
 
 /**
  * Reads the amount back to the golfer before it posts, in the terms of the item
  * they are actually bidding on.
  *
- * The distinction that matters most is what they will PAY, and it is not the
- * same number in every branch:
- *   - Silent, ordinary bid — the amount is a ceiling; they pay the settled
- *     price, at most their maximum.
- *   - Silent, buy-now — they pay the BUY-NOW PRICE, not the ceiling they typed.
- *     AuctionService.PlaceBidAsync sets CurrentHighBidCents = BuyNowPriceCents
- *     on a proxy buy-now precisely so the ceiling is never billed.
- *   - Live, buy-now — no proxy ladder, so CurrentHighBidCents becomes
- *     Math.Max(current, amount): they pay WHAT THEY TYPED.
+ * The distinction that matters most is what they will PAY:
+ *   - Silent — the amount is a ceiling; they pay the settled price, at most
+ *     their maximum.
+ *   - Live — they pay what they typed if they win.
+ *   - A bid never buys the item (U6). When it would reach 75% of the buy-now
+ *     price, the prompt carries `buyNow`: the last chance to buy at the posted
+ *     price before placing the bid takes the offer away for everyone.
  * Quoting the wrong one of those to a golfer about to spend money is the whole
  * risk this function exists to remove; the tests pin each branch.
  */
@@ -215,29 +241,32 @@ export function buildBidConfirmation(
   },
   amountCents: number,
 ): BidConfirmationPrompt {
-  const amount  = formatCentsShort(amountCents);
-  const buyNow  = isBuyNowBid(item.buyNowPriceCents, amountCents);
-  const buyNowP = formatCentsShort(item.buyNowPriceCents ?? 0);
+  const amount = formatCentsShort(amountCents);
 
+  // Fund-a-Need: every amount is a donation and never closes the item (U6c).
   if (isDonationItem(item.auctionType)) {
     return {
       title:   'Confirm your pledge',
-      message: `Pledge ${amount} to "${item.title}"?`
-        // IsBuyNow is evaluated for every type server-side, so a Fund-a-Need
-        // item with a buy-now price set closes on a large enough pledge too.
-        + (buyNow ? `\n\nThis also meets the ${buyNowP} buy-now price and will close the item.` : ''),
+      message: `Pledge ${amount} to "${item.title}"?`,
       confirmLabel: 'Pledge',
     };
   }
 
-  if (buyNow) {
-    const pays = usesProxyBidding(item.auctionType) ? buyNowP : amount;
+  // The last chance: this bid reaches 75% of the buy-now price, so placing it
+  // takes buy-now away for everyone. Offer the purchase before it goes.
+  if (item.buyNowPriceCents != null
+      && withdrawsBuyNow(item.auctionType, item.buyNowPriceCents, amountCents)) {
+    const price  = item.buyNowPriceCents;
+    const priceP = formatCentsShort(price);
+    const proxy  = usesProxyBidding(item.auctionType);
     return {
-      title:   'This buys it outright',
-      message: `${amount} is at or above the ${buyNowP} buy-now price for "${item.title}".`
-        + `\n\nConfirming ends the bidding now and you buy it for ${pays}.`
-        + ` To bid instead, enter less than ${buyNowP}.`,
-      confirmLabel: 'Buy it now',
+      title:   'Last chance to buy it now',
+      message: `${proxy ? 'A maximum' : 'A bid'} of ${amount} on "${item.title}" reaches`
+        + ` ${BUY_NOW_WITHDRAW_PERCENT}% of the ${priceP} buy-now price, so placing it`
+        + ` takes buy-now away for everyone.`
+        + `\n\nBuy it now for ${priceP} and it's yours, or place your bid and take your chance.`,
+      confirmLabel: proxy ? 'Place max bid' : 'Place bid',
+      buyNow: { label: `Buy it now for ${priceP}`, priceCents: price },
     };
   }
 
@@ -255,5 +284,22 @@ export function buildBidConfirmation(
     title:        'Confirm your bid',
     message:      `Bid ${amount} on "${item.title}"?\n\nIf you win, you pay ${amount}.`,
     confirmLabel: 'Place bid',
+  };
+}
+
+/**
+ * The confirm raised by the Buy it now button. Quotes the posted price: that is
+ * what the API records and what the golfer settles at checkout, whatever is in
+ * the bid field.
+ */
+export function buildBuyNowConfirmation(item: {
+  title:            string;
+  buyNowPriceCents: number;
+}): BidConfirmationPrompt {
+  const price = formatCentsShort(item.buyNowPriceCents);
+  return {
+    title:        'Buy it now?',
+    message:      `Buy "${item.title}" for ${price}?\n\nThis ends the bidding and the item is yours. You pay ${price} at checkout.`,
+    confirmLabel: `Buy for ${price}`,
   };
 }

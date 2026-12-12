@@ -37,7 +37,8 @@ public class BidController : ControllerBase
 
     /// <summary>
     /// POST /api/v1/auction/items/{id}/buy-now
-    /// Instant-win at buy_now_price. Closes item immediately.
+    /// Buys the item at its posted buy_now_price and closes it. AmountCents must
+    /// equal that price; refused once a bid has reached 75% of it (U6).
     /// </summary>
     [HttpPost("api/v1/auction/items/{itemId:guid}/buy-now")]
     [AllowAnonymous]
@@ -46,7 +47,7 @@ public class BidController : ControllerBase
         [FromBody] PlaceBidRequest req,
         CancellationToken ct)
     {
-        var result = await _auction.PlaceBidAsync(itemId, req, ct);
+        var result = await _auction.BuyNowAsync(itemId, req, ct);
         return Ok(result);
     }
 

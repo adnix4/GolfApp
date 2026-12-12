@@ -32,8 +32,6 @@ P3 — PERFORMANCE BEFORE A REAL CROWD
      Tier clear (D18, PF1 done).
 
 P4 — FEATURES / POLISH
-     U6   evaluate buy-it-now — what triggers it, what it bills, and whether it
-          belongs on a proxy lot at all. Decision needed, not a coded fix.
      U7   follow-ups from the 2026-08-02/03 work (sponsors, ticker, TV branding,
           bid confirmation). (a), (b), (d), (k) and (l) are done; (c), (e)-(j)
           and (m) remain, and are decisions or polish rather than defects.
@@ -579,46 +577,6 @@ Captured while filling API test-coverage holes. Mark [x] when done.
         404, and the S4 Draft session-token gate). Remaining orchestration paths
         (create/update/status machine, leaderboard, public event/challenges/
         fundraising) still untested; defer.
-
-  [ ] U6. (OPEN, added 2026-08-03) EVALUATE BUY-IT-NOW. Not a reported bug —
-        raised while adding the mobile bid-confirmation dialog (2026-08-03),
-        which had to warn about this and made the design worth a decision.
-        HOW IT WORKS TODAY. AuctionBidRules.IsBuyNow is `amount >= buyNowPrice`,
-        evaluated in PlaceBidAsync for EVERY auction type, and it closes the item
-        on the spot. The separate POST /auction/items/{id}/buy-now route is
-        cosmetic — BidController.BuyNow calls the same PlaceBidAsync, so nothing
-        distinguishes "I meant to buy it" from "I typed a big number".
-        WHY THAT COLLIDES WITH U4. On a Silent lot the amount submitted is a
-        PRIVATE MAXIMUM the server spends on the golfer's behalf. The ceiling and
-        the purchase trigger are therefore the same number: a golfer who sets a
-        deliberately generous max to stop being outbid all night crosses the
-        buy-now price and buys the lot outright instead. Those are opposite
-        intents expressed by one field.
-        FOUR QUESTIONS TO DECIDE:
-        (a) Should a proxy maximum be able to trigger buy-now at all, or should
-            buying require an explicit action (its own button, priced at the
-            posted figure) with the max capped below it?
-        (b) The price billed is inconsistent. A proxy buy-now bills
-            BuyNowPriceCents (AuctionService.cs:301-303, deliberate — the
-            ceiling must never be charged). A LIVE buy-now falls through to
-            `CurrentHighBidCents = Math.Max(current, amount)`, so a golfer who
-            types more than the posted price PAYS more than the posted price.
-            Same act, two prices; pick one.
-        (c) IsBuyNow is evaluated unconditionally, so a Fund-a-Need item with a
-            buy-now price set CLOSES on a large enough pledge — ending the
-            "everyone pledges" item because someone was generous. Probably wants
-            to be excluded outright, the way donations are excluded from proxy.
-        (d) The golfer cannot see the price they might trip over. The admin item
-            form offers a buy-now field (admin auction.tsx:484), but mobile only
-            carries buyNowPriceCents in the DTO (mobile api.ts:379) — no screen
-            renders it. The bid modal should show it, not just the confirmation
-            dialog after the fact.
-        MITIGATION ALREADY SHIPPED, so this is not urgent: the confirmation
-        dialog names the buy-now price, says the bidding ends now, quotes the
-        figure that will actually be billed, and tells the golfer what to enter
-        to bid instead (shared-types buildBidConfirmation, tested per branch).
-        Nobody buys a lot silently today — but they can still buy one they only
-        meant to bid on, and (b)/(c) are live inconsistencies either way.
 
   [ ] U7. (OPEN, added 2026-08-03) KNOWN ISSUES AND CONFLICTS LEFT BY THE
         2026-08-02/03 WORK — sponsors on the scoreboard, the ticker rewrite, TV

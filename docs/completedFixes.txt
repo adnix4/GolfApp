@@ -85,6 +85,25 @@ U10. ADMIN LEAGUE SCORE ENTRY (2026-11-02) — Rounds → Enter Scores, one gros
      per hole per member; the API checks holes and score range.
 U11. ADMIN LEAGUE FLIGHTS (2026-11-02) — Roster → + Flight, and a Flight button
      per member (including back to no flight).
+U6.  BUY-IT-NOW RULES (2026-12-11, user decisions) — a bid never buys a lot.
+     Buy-now is its own request (POST /auction/items/{id}/buy-now →
+     AuctionService.BuyNowAsync) at the posted price: it must match the price
+     the golfer saw (BUY_NOW_PRICE_CHANGED) and is refused once any bid —
+     on a Silent lot, any private maximum — has reached 75% of it
+     (BUY_NOW_UNAVAILABLE). A bid reaching 75% clears BuyNowPriceCents, so
+     every screen stops offering it; the organizer can't re-offer a price the
+     bidding has already passed 75% of. Mobile: a "Buy it now for $X" button
+     in the bid sheet (with the 75% line), and a bid that would cross 75%
+     gets a last-chance dialog (buy it now / place bid / cancel). Rules
+     mirrored in AuctionBidRules and shared-types auctionRules (BUY-NOW).
+     Fund-a-Need (U6c) never has a buy-now: every amount is a donation; the
+     API refuses one, clears any left on an edited item and never returns
+     one, and the admin form hides the field. Covered by the e2e harness
+     (phaseTransactions). Live lots (user decision 2026-12-12): starting the
+     live auction session clears buy-now on every live lot — the called
+     amount is not a bid the 75% rule can see — and while a session is
+     active a live lot can't be bought (BUY_NOW_LIVE_STARTED) or given a
+     buy-now price on create/edit. Silent lots keep the 75% rule.
 PF1. STATUS CHANGES BY PUSH, NOT POLLING (2026-11-20) — status, theme and
      check-in reach phones over SignalR (EventStatusChanged); polling is a
      5-minute fallback.

@@ -137,4 +137,180 @@ public class AuctionItemUpdateTests
         Assert.Equal("Renamed", result.Title);
         Assert.Equal("Silent", result.AuctionType);
     }
+
+    // ── Fund-a-Need takes no buy-now price (U6c, 2026-12-11) ─────────────────
+
+    [Theory]
+    [InlineData("DonationSilent")]
+    [InlineData("DonationLive")]
+    public async Task Create_rejects_a_buy_now_price_on_fund_a_need(string type)
+    {
+        var (svc, db) = Build();
+        var (orgId, eventId) = SeedEvent(db);
+        await db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<ValidationException>(() =>
+            svc.CreateItemAsync(orgId, eventId, new CreateAuctionItemRequest
+            {
+                Title = "Fund a Need", AuctionType = type, StartingBidCents = 0,
+                BidIncrementCents = 100, BuyNowPriceCents = 50000,
+            }, CancellationToken.None));
+        Assert.Contains("can't have a buy-now price", ex.Message);
+        Assert.Empty(db.AuctionItems);
+    }
+
+    [Fact]
+    public async Task Create_keeps_a_buy_now_price_on_a_silent_lot()
+    {
+        var (svc, db) = Build();
+        var (orgId, eventId) = SeedEvent(db);
+        await db.SaveChangesAsync();
+
+        var result = await svc.CreateItemAsync(orgId, eventId, new CreateAuctionItemRequest
+        {
+            Title = "Golf Trip", AuctionType = "Silent", StartingBidCents = 10000,
+            BidIncrementCents = 500, BuyNowPriceCents = 50000,
+        }, CancellationToken.None);
+        Assert.Equal(50000, result.BuyNowPriceCents);
+    }
+
+    [Fact]
+    public async Task Update_rejects_a_buy_now_price_on_fund_a_need()
+    {
+        var (svc, db) = Build();
+        var (orgId, eventId) = SeedEvent(db);
+        var item = AddItem(db, eventId, AuctionType.DonationSilent);
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            svc.UpdateItemAsync(orgId, eventId, item.Id,
+                new UpdateAuctionItemRequest { BuyNowPriceCents = 50000 }, CancellationToken.None));
+        Assert.Null((await db.AuctionItems.FindAsync(item.Id))!.BuyNowPriceCents);
+    }
+
+    [Fact]
+    public async Task A_buy_now_price_left_on_fund_a_need_is_hidden_and_cleared_on_edit()
+    {
+        var (svc, db) = Build();
+        var (orgId, eventId) = SeedEvent(db);
+        var item = AddItem(db, eventId, AuctionType.DonationLive);
+        item.BuyNowPriceCents = 50000; // saved before the rule
+        await db.SaveChangesAsync();
+
+        var result = await svc.UpdateItemAsync(orgId, eventId, item.Id,
+            new UpdateAuctionItemRequest { Title = "Fund the Course Fund" }, CancellationToken.None);
+
+        Assert.Null(result.BuyNowPriceCents);
+        Assert.Null((await db.AuctionItems.FindAsync(item.Id))!.BuyNowPriceCents);
+    }
+
+    [Fact]
+    public async Task Switching_a_lot_to_fund_a_need_drops_its_buy_now_price()
+    {
+        var (svc, db) = Build();
+        var (orgId, eventId) = SeedEvent(db);
+        var item = AddItem(db, eventId, AuctionType.Silent);
+        item.BuyNowPriceCents = 50000;
+        await db.SaveChangesAsync();
+
+        var result = await svc.UpdateItemAsync(orgId, eventId, item.Id,
+            new UpdateAuctionItemRequest { AuctionType = "DonationSilent" }, CancellationToken.None);
+
+        Assert.Equal("DonationSilent", result.AuctionType);
+        Assert.Null(result.BuyNowPriceCents);
+    }
+
+    // ── Buy-now withdrawn at 75% (U6, 2026-12-11) ────────────────────────────
+
+    private static void AddBid(ApplicationDbContext db, Guid itemId, int amountCents)
+        => db.Bids.Add(new Bid
+        {
+            Id = Guid.NewGuid(), AuctionItemId = itemId, PlayerId = Guid.NewGuid(),
+            AmountCents = amountCents, PlacedAt = DateTime.UtcNow,
+        });
+
+    [Fact]
+    public async Task Refuses_a_buy_now_price_the_bidding_has_passed_75_percent_of()
+    {
+        var (svc, db) = Build();
+        var (orgId, eventId) = SeedEvent(db);
+        var item = AddItem(db, eventId, AuctionType.Silent);
+        AddBid(db, item.Id, 7500);   // a private maximum at 75% of $100
+        await db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<ValidationException>(() =>
+            svc.UpdateItemAsync(orgId, eventId, item.Id,
+                new UpdateAuctionItemRequest { BuyNowPriceCents = 10000 }, CancellationToken.None));
+        Assert.Contains("75%", ex.Message);
+        Assert.Null((await db.AuctionItems.FindAsync(item.Id))!.BuyNowPriceCents);
+    }
+
+    [Fact]
+    public async Task Allows_a_buy_now_price_still_above_the_bidding()
+    {
+        var (svc, db) = Build();
+        var (orgId, eventId) = SeedEvent(db);
+        var item = AddItem(db, eventId, AuctionType.Live);
+        AddBid(db, item.Id, 7499);
+        await db.SaveChangesAsync();
+
+        var result = await svc.UpdateItemAsync(orgId, eventId, item.Id,
+            new UpdateAuctionItemRequest { BuyNowPriceCents = 10000 }, CancellationToken.None);
+        Assert.Equal(10000, result.BuyNowPriceCents);
+    }
+
+    // ── Buy-now ends on live lots when the live auction starts (U6, 2026-12-12) ──
+
+    [Fact]
+    public async Task Starting_the_live_auction_withdraws_buy_now_on_live_lots_only()
+    {
+        var (svc, db) = Build();
+        var (orgId, eventId) = SeedEvent(db);
+        var live   = AddItem(db, eventId, AuctionType.Live);
+        var silent = AddItem(db, eventId, AuctionType.Silent);
+        live.BuyNowPriceCents   = 50000;
+        silent.BuyNowPriceCents = 50000;
+        await db.SaveChangesAsync();
+
+        await svc.StartSessionAsync(orgId, eventId, CancellationToken.None);
+
+        Assert.Null((await db.AuctionItems.FindAsync(live.Id))!.BuyNowPriceCents);
+        Assert.Equal(50000, (await db.AuctionItems.FindAsync(silent.Id))!.BuyNowPriceCents);
+    }
+
+    [Fact]
+    public async Task A_live_lot_cannot_get_a_buy_now_back_while_the_live_auction_runs()
+    {
+        var (svc, db) = Build();
+        var (orgId, eventId) = SeedEvent(db);
+        var live = AddItem(db, eventId, AuctionType.Live);
+        await db.SaveChangesAsync();
+        await svc.StartSessionAsync(orgId, eventId, CancellationToken.None);
+
+        var ex = await Assert.ThrowsAsync<ValidationException>(() =>
+            svc.UpdateItemAsync(orgId, eventId, live.Id,
+                new UpdateAuctionItemRequest { BuyNowPriceCents = 50000 }, CancellationToken.None));
+        Assert.Contains("live auction has started", ex.Message);
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            svc.CreateItemAsync(orgId, eventId, new CreateAuctionItemRequest
+            {
+                Title = "Late Lot", AuctionType = "Live", StartingBidCents = 10000,
+                BidIncrementCents = 500, BuyNowPriceCents = 50000,
+            }, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_silent_lot_keeps_its_buy_now_rules_during_the_live_auction()
+    {
+        var (svc, db) = Build();
+        var (orgId, eventId) = SeedEvent(db);
+        var silent = AddItem(db, eventId, AuctionType.Silent);
+        await db.SaveChangesAsync();
+        await svc.StartSessionAsync(orgId, eventId, CancellationToken.None);
+
+        var result = await svc.UpdateItemAsync(orgId, eventId, silent.Id,
+            new UpdateAuctionItemRequest { BuyNowPriceCents = 50000 }, CancellationToken.None);
+        Assert.Equal(50000, result.BuyNowPriceCents);
+    }
 }

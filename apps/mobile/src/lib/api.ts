@@ -525,6 +525,29 @@ export async function placeBid(
   return res.json();
 }
 
+/**
+ * Buys the item outright at its posted price (U6). `priceCents` must be the
+ * price the golfer was shown: the API refuses the purchase if the organizer
+ * has changed it since, or if bidding has already withdrawn the offer.
+ */
+export async function buyNow(
+  itemId: string,
+  playerId: string,
+  priceCents: number,
+  sessionToken: string,
+  clientRequestId?: string,
+): Promise<BidResponse> {
+  const res = await gfpFetch(`${BASE}/api/v1/auction/items/${itemId}/buy-now`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ playerId, amountCents: priceCents, sessionToken, clientRequestId }),
+  });
+  if (!res.ok) {
+    throw await apiFailure(res, 'Buy it now failed');
+  }
+  return res.json();
+}
+
 export async function pledge(
   itemId: string,
   playerId: string,

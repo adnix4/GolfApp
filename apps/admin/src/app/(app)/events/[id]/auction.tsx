@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTheme, MoneyInput, useClasses, Heading } from '@gfp/ui';
-import { checkNumber, dollarsToCents, formatCentsShort, centsToMoneyValue, formatDateTime, NUMBER_LIMITS } from '@gfp/shared-types';
+import { checkNumber, dollarsToCents, formatCentsShort, centsToMoneyValue, formatDateTime, NUMBER_LIMITS, isDonationItem, BUY_NOW_WITHDRAW_PERCENT } from '@gfp/shared-types';
 import { auctionApi, resolveUrl, type AuctionItem, type CreateAuctionItemPayload } from '@/lib/api';
 import { bidIncrementWarning } from '@/lib/auctionSetup';
 import { useAuctionItemList } from '@/lib/queries';
@@ -156,6 +156,9 @@ export default function AuctionScreen() {
   // the API resets the bid-extension ceiling (OriginalClosesAt) whenever
   // closesAt arrives, and ignores null, so a saved close can't be removed.
   const showsClose = form.auctionType === 'Silent' || form.auctionType === 'DonationSilent';
+  // Fund-a-Need takes donations only, so it has no buy-now price (U6c). The
+  // API refuses one, and clears any left on an item switched to that type.
+  const takesBuyNow = !isDonationItem(form.auctionType);
   const savedClose = isoToPickerValues(editItem?.closesAt);
   const closeChanged = form.closeDate !== savedClose.date || form.closeTime !== savedClose.time;
 
@@ -173,7 +176,7 @@ export default function AuctionScreen() {
     if (!form.startingBid.trim()) errs.startingBid = 'Starting bid is required.';
     else if (bid <= 0) errs.startingBid = 'Starting bid must be greater than $0.00.';
     // The API refuses a buy-now at or below the opening bid: the first bid would buy it.
-    if (form.buyNowPrice.trim() && bid > 0 && dollarsToCents(form.buyNowPrice) <= bid) {
+    if (takesBuyNow && form.buyNowPrice.trim() && bid > 0 && dollarsToCents(form.buyNowPrice) <= bid) {
       errs.buyNowPrice = 'Buy-now price must be more than the starting bid.';
     }
     const order = checkNumber(form.displayOrder, { label: 'Display order', ...NUMBER_LIMITS.auctionDisplayOrder, integer: true });
@@ -213,7 +216,7 @@ export default function AuctionScreen() {
         bidIncrementCents:   dollarsToCents(form.bidIncrement) || 500,
         fairMarketValueCents: dollarsToCents(form.fairMarketValue),
         displayOrder:        checkNumber(form.displayOrder, { label: 'Display order', ...NUMBER_LIMITS.auctionDisplayOrder, integer: true }).value ?? 0,
-        ...(form.buyNowPrice.trim()  ? { buyNowPriceCents:  dollarsToCents(form.buyNowPrice)  } : {}),
+        ...(takesBuyNow && form.buyNowPrice.trim() ? { buyNowPriceCents: dollarsToCents(form.buyNowPrice) } : {}),
         ...(form.goal.trim()         ? { goalCents:         dollarsToCents(form.goal)          } : {}),
         ...(showsClose && closeChanged && form.closeDate
           ? { closesAt: pickerValuesToIso(form.closeDate, form.closeTime) }
@@ -492,18 +495,27 @@ export default function AuctionScreen() {
             </>
           )}
 
-          {/* Buy-Now Price */}
-          <Text style={styles.label}>Buy-Now Price ($) — optional</Text>
-          <View style={styles.dollarRow}>
-            <MoneyInput accessibilityLabel="Buy-now price, dollars"
-              style={[c.input, styles.input, styles.dollarInput, fieldErrors.buyNowPrice && styles.inputError]}
-              value={form.buyNowPrice}
-              onChangeText={v => field('buyNowPrice', v)}
-              placeholder="Leave blank for no buy-now option"
-              placeholderTextColor={neutral.placeholder}
-            />
-          </View>
-          {fieldErrors.buyNowPrice && <Text style={styles.fieldError}>{fieldErrors.buyNowPrice}</Text>}
+          {/* Buy-Now Price — auction lots only; every Fund-a-Need amount is a donation */}
+          {takesBuyNow && (
+            <>
+              <Text style={styles.label}>Buy-Now Price ($) — optional</Text>
+              <View style={styles.dollarRow}>
+                <MoneyInput accessibilityLabel="Buy-now price, dollars"
+                  style={[c.input, styles.input, styles.dollarInput, fieldErrors.buyNowPrice && styles.inputError]}
+                  value={form.buyNowPrice}
+                  onChangeText={v => field('buyNowPrice', v)}
+                  placeholder="Leave blank for no buy-now option"
+                  placeholderTextColor={neutral.placeholder}
+                />
+              </View>
+              {fieldErrors.buyNowPrice && <Text style={styles.fieldError}>{fieldErrors.buyNowPrice}</Text>}
+              <Text style={styles.fieldHint}>
+                Golfers can buy it at this price until a bid reaches {BUY_NOW_WITHDRAW_PERCENT}% of it; then
+                buy-now is withdrawn for everyone. A bid never buys the item on its own.
+                {form.auctionType === 'Live' ? ' On a live lot, buy-now also ends when you start the live auction.' : ''}
+              </Text>
+            </>
+          )}
 
           {/* Closes At — only for silent types */}
           {showsClose && (

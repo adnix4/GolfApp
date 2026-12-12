@@ -192,6 +192,8 @@ const TAB_REFERENCE = [
         tips: [
           'Silent items close automatically at their set time, and extend if a bid lands at the last moment.',
           'Silent lots use proxy bidding: golfers enter a maximum and the app bids for them by the increment.',
+          'Fund-a-Need items take donations only: every amount is a pledge, and they have no buy-now price.',
+          'Buy-now is its own button and always charges the posted price. It is withdrawn for everyone once a bid reaches 75% of that price; the golfer whose bid crosses the line is offered one last chance to buy instead. On live lots, buy-now ends when you start the live auction.',
           'Live auction items are controlled from the Live Auction tab.',
         ],
       },

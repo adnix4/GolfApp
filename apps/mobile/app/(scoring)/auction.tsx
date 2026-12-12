@@ -10,13 +10,14 @@ import {
   formatCentsShort, dollarsToCents, centsToMoneyValue, useLiveAuction,
   needsPaymentMethod, minimumBidCents, isDonationItem, usesProxyBidding,
   foldPlayerBidsByItem, bidTone, buildBidConfirmation, type BidTone,
+  buyNowOffered, buyNowThresholdCents, buildBuyNowConfirmation,
   formatDateTime, useTimedMessage,
 } from '@gfp/shared-types';
 import { useSession } from '@/lib/session';
 import { notify } from '@/lib/notify';
 import { useLineClamp, useReducedMotion } from '@/lib/a11y';
 import {
-  fetchAuctionItems, placeBid, pledge,
+  fetchAuctionItems, placeBid, pledge, buyNow,
   fetchPlayerBidHistory, fetchActiveAuctionSession,
   raiseHand,
   resolveUrl,
@@ -256,11 +257,64 @@ export default function AuctionScreen() {
     }
 
     const prompt = buildBidConfirmation(item, cents);
+    const last   = prompt.buyNow;
     notify(prompt.title, prompt.message, [
       { text: 'Cancel', style: 'cancel', onPress: () => { bidInFlightRef.current = false; } },
+      // The last chance (U6): this bid reaches 75% of the buy-now price and
+      // would take the offer away for everyone, so offer the purchase first.
+      ...(last ? [{
+        text: last.label, style: 'secondary' as const,
+        onPress: () => { void submitBuyNow(item, last.priceCents); },
+      }] : []),
       { text: prompt.confirmLabel, onPress: () => { void submitBid(item, cents); } },
     // A payment check: always asks, never offers "don't show again".
+    ], { highlight: item.title, payment: true, ...(last ? { kind: 'warning' as const } : {}) });
+  }
+
+  /** The Buy it now button: confirm the posted price, then buy (U6). */
+  function handleBuyNow(item: AuctionItemDto) {
+    if (!player?.id || item.buyNowPriceCents == null) return;
+    const price = item.buyNowPriceCents;
+    setBidError(null);
+    if (Platform.OS === 'web') {           // same double-tap guard as handleBid
+      if (bidInFlightRef.current) return;
+      bidInFlightRef.current = true;
+    }
+    const prompt = buildBuyNowConfirmation({ title: item.title, buyNowPriceCents: price });
+    notify(prompt.title, prompt.message, [
+      { text: 'Cancel', style: 'cancel', onPress: () => { bidInFlightRef.current = false; } },
+      { text: prompt.confirmLabel, onPress: () => { void submitBuyNow(item, price); } },
     ], { highlight: item.title, payment: true });
+  }
+
+  /**
+   * Buys at the posted price. Never queued offline: the offer can be withdrawn
+   * by anyone's bid, so a purchase sent later could land on a lot that's gone.
+   */
+  async function submitBuyNow(item: AuctionItemDto, priceCents: number) {
+    if (!player?.id) return;
+    if (networkTier === 'offline') {
+      setBidError("Buying it now needs a connection. Try again when you're back online.");
+      bidInFlightRef.current = false;
+      return;
+    }
+    setBidding(true);
+    try {
+      await buyNow(item.id, player.id, priceCents, session!.sessionToken, newRequestId());
+      notify("It's yours",
+        `You bought ${item.title} for ${fmt(priceCents)}. You pay at checkout.`,
+        undefined, { highlight: item.title });
+      setBidAmt('');
+      setSelectedItem(null);
+      refresh();
+      loadCart();
+    } catch (e: unknown) {
+      setBidError(describeBidError(e instanceof Error ? e.message : ''));
+      refresh();
+    } finally {
+      setBidding(false);
+      bidInFlightRef.current = false;
+    }
   }
 
   /**
@@ -833,6 +887,31 @@ export default function AuctionScreen() {
                   {bidError && <Text style={styles.bidError}>{bidError}</Text>}
                 </LiveRegion>
 
+                {/* Buy it now (U6): offered until a bid reaches 75% of the
+                    price, then the API withdraws it for everyone. */}
+                {buyNowOffered(liveSelectedItem) && liveSelectedItem.buyNowPriceCents != null && (
+                  <View style={styles.buyNowBox}>
+                    <Text style={styles.bidLabel}>
+                      Buy it now for {fmt(liveSelectedItem.buyNowPriceCents)} and the bidding ends.
+                      <Text style={{ color: neutral.mutedText }}>
+                        {'\n'}Offered until a bid reaches {fmt(buyNowThresholdCents(liveSelectedItem.buyNowPriceCents))}
+                        {liveSelectedItem.auctionType === 'Live' ? ' or the live auction starts' : ''}.
+                      </Text>
+                    </Text>
+                    <Pressable accessibilityRole="button"
+                      accessibilityLabel={`Buy it now for ${fmt(liveSelectedItem.buyNowPriceCents)}`}
+                      style={[styles.buyNowBtn, { borderColor: theme.colors.primary },
+                        cardRequired && { opacity: 0.5 }]}
+                      onPress={() => handleBuyNow(liveSelectedItem)}
+                      disabled={bidding || cardRequired}
+                    >
+                      <Text style={[styles.buyNowBtnText, { color: theme.colors.primary }]}>
+                        Buy it now for {fmt(liveSelectedItem.buyNowPriceCents)}
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+
                 <Pressable accessibilityRole="button"
                   style={[styles.cancelBtn]}
                   onPress={() => { setSelectedItem(null); setBidError(null); }}
@@ -902,6 +981,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[3], paddingVertical: spacing[1], borderRadius: radius.md, marginBottom: spacing[3], overflow: 'hidden',
   },
   cancelBtn:   { alignItems: 'center', marginTop: spacing[4], paddingVertical: spacing[3] },
+  buyNowBox:   { marginTop: spacing[4] },
+  buyNowBtn:   {
+    borderWidth: 1.5, borderRadius: radius.md, minHeight: minTouchTarget,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing[4],
+  },
+  buyNowBtnText: { fontWeight: '700', fontSize: fontSize.md },
   raiseHandBtn: {
     backgroundColor: '#2980b9', borderRadius: radius.lg,
     paddingVertical: spacing[4], alignItems: 'center', marginTop: spacing[3],
