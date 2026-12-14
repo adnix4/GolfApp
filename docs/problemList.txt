@@ -106,9 +106,11 @@ pilot; each is a decision or a small task.
   verified under AX6 / D4 / D5, and reset emails need D1 delivery.
 - AW1: the TV scoreboard (?tv=1) shows no winners — it auto-scrolls the table
   and has no second panel; a ceremony slide there is its own small task. The
-  mobile round-summary Winners section is type-checked and lint-clean but has
-  not been seen on a device (D5). Challenge measurements are shown as entered:
-  the admin form takes a bare number with no unit.
+  mobile Winners section (round summary, and the locked Scorecard tab once
+  Completed) was seen on the Android emulator 2026-12-14 with player awards
+  only; challenge-winner cards haven't been seen on a device (D5). Challenge
+  measurements are shown as entered: the admin form takes a bare number with
+  no unit.
 - AW2: the admin Drive / Approach / Putt steppers were driven on the web build
   at desktop width only; on a phone-width admin an opened card is tall (three
   rows per golfer).

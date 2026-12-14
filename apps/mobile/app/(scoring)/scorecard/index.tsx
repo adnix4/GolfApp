@@ -296,9 +296,9 @@ export default function ScorecardScreen() {
   }
 
   function handleNext() {
-    // push, not replace: the summary sits in the tab group (tab bar stays),
-    // and Back returns to the scorecard.
-    if (isLastHole) router.push('/round-summary');
+    // push, not replace: the summary sits on the Scorecard tab's own stack
+    // (scorecard/_layout.tsx), so the tab bar stays and Back returns here.
+    if (isLastHole) router.push('/scorecard/round-summary');
     else setHoleIndex(i => i + 1);
   }
 

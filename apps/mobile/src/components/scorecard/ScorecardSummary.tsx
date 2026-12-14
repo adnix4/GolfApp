@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme, Heading, GlyphText } from '@gfp/ui';
-import { teamHolePar } from '@gfp/shared-types';
+import { teamHolePar, type PublicAwards } from '@gfp/shared-types';
 import type {
   ChallengeCacheDto, HoleCacheDto, JoinEventResponse, PendingScore, SponsorCacheDto, TeamCacheDto,
 } from '@/lib/api';
+import { fetchPublicAwards } from '@/lib/api';
+import { RoundWinners } from '@/components/RoundWinners';
 import { strokesByPlayer } from '@/lib/holeUtils';
 import { ChallengeDetailModal, SponsorModal } from '@/components/scorecardComponents';
 import { screenStyles } from './scorecardStyles';
@@ -49,6 +51,17 @@ export function ScorecardSummary({
     ? pendingScores.filter(s => !syncedHoles.has(s.holeNumber)).length
     : 0;
 
+  // The winners (AW1), here as well as on the round summary: once the round
+  // closes the Scorecard tab shows this table and has no "Finish ✓" button,
+  // so this is where a golfer looks after the event.
+  const [winners, setWinners] = useState<PublicAwards | null>(null);
+  useEffect(() => {
+    if (!roundClosed) return;
+    let live = true;
+    void fetchPublicAwards(session.event.eventCode).then(w => { if (live) setWinners(w); });
+    return () => { live = false; };
+  }, [roundClosed, session.event.eventCode]);
+
   return (
     <SafeAreaView edges={['left', 'right']} style={[screenStyles.page, { backgroundColor: theme.pageBackground }]}>
       {/* Header: event name + who hosts it, and where */}
@@ -65,6 +78,10 @@ export function ScorecardSummary({
       </View>
 
       <ScrollView contentContainerStyle={[screenStyles.scroll, { paddingBottom: spacing[10] }]}>
+
+        {/* RoundWinners' cards were laid out for the padded round summary; this
+            scroll runs edge to edge for the table. */}
+        {roundClosed && <View style={styles.winners}><RoundWinners awards={winners} /></View>}
 
         {/* [Team]'s Scorecard */}
         <Heading level={2} style={[styles.summaryTitle, { color: theme.colors.primary }]}>
@@ -223,6 +240,7 @@ const summaryCol = StyleSheet.create({
 const styles = StyleSheet.create({
   headerEventName: { fontSize: fontSize.xxl, fontWeight: '800', textAlign: 'center' },
   headerHostedBy:  { fontSize: fontSize.sm, fontWeight: '500', marginTop: spacing[1], textAlign: 'center', opacity: 0.8 },
+  winners:         { paddingHorizontal: spacing[3] },
   summaryTitle: {
     fontSize: fontSize.xl, fontWeight: '800',
     marginTop: spacing[4], marginBottom: spacing[2], paddingHorizontal: spacing[3],
