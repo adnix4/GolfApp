@@ -323,6 +323,8 @@ export default function ScoringLayout() {
       >
         {/* Guests have no team and never score — href: null removes the tab
             without changing the route tree. */}
+        {/* A stack (scorecard/_layout.tsx): the card, and the end-of-round
+            summary pushed over it, both with the tab bar showing. */}
         <Tabs.Screen
           name="scorecard"
           options={{
@@ -380,9 +382,6 @@ export default function ScoringLayout() {
             ),
           }}
         />
-        {/* End-of-round summary: inside the tab group so the tab bar (and the
-            Auction tab) stays on screen, but with no tab of its own. */}
-        <Tabs.Screen name="round-summary" options={{ href: null }} />
         <Tabs.Screen
           name="help"
           options={{
