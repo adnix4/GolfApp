@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View, Text, Pressable, StyleSheet, FlatList,
   Modal, ScrollView, ActivityIndicator, Image, Platform,
-  useWindowDimensions,
+  KeyboardAvoidingView, Keyboard, useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme, MoneyInput, useClasses, Heading, LiveRegion, GlyphText, plainSpeech } from '@gfp/ui';
@@ -767,9 +767,21 @@ export default function AuctionScreen() {
         // Reduce Motion: fade in place instead of sliding up (MCAG 4.1.3).
         animationType={reduceMotion ? 'fade' : 'slide'}
         transparent
-        onRequestClose={() => { setSelectedItem(null); setBidError(null); }}
+        // Android Back while typing: put the keyboard away first; only a
+        // second Back (keyboard already down) closes the sheet. Closing on the
+        // first press threw away the amount the golfer was typing.
+        onRequestClose={() => {
+          if (Keyboard.isVisible()) { Keyboard.dismiss(); return; }
+          setSelectedItem(null); setBidError(null);
+        }}
       >
-        <View style={styles.modalOverlay}>
+        {/* The sheet sits on the bottom edge, exactly where the keyboard
+            opens. RN's Modal asks Android for adjustResize, but with
+            edge-to-edge the window no longer shrinks, so the number pad
+            covered the amount field and the Bid button. 'padding' on both
+            platforms lifts the sheet by however much the keyboard overlaps
+            it — and by nothing when the window did resize. */}
+        <KeyboardAvoidingView behavior="padding" style={styles.modalOverlay}>
           {/* Bounded height + internal scroll so tall content (photos, denom
               grids) never pushes the bid controls off-screen. */}
           <View style={[styles.modalCard, { backgroundColor: theme.colors.surface, maxHeight: screenHeight * 0.88 }]}>
@@ -781,7 +793,9 @@ export default function AuctionScreen() {
               </Text>
             </View>
             {liveSelectedItem && (
-              <ScrollView showsVerticalScrollIndicator={false}>
+              // 'handled': a tap on Bid while the keyboard is up places the
+              // bid, instead of only closing the keyboard.
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 <Heading level={2} style={[styles.sheetItemTitle, { backgroundColor: theme.colors.action, color: theme.ctaLabel }]}>
                   {liveSelectedItem.title}
                 </Heading>
@@ -930,7 +944,7 @@ export default function AuctionScreen() {
               </ScrollView>
             )}
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -973,7 +987,9 @@ const styles = StyleSheet.create({
   denomRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginBottom: spacing[3] },
   denomBtn:    { paddingHorizontal: spacing[4], paddingVertical: spacing[3], borderRadius: radius.md, borderWidth: 1.5, borderColor: status.success },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalCard:   { borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: spacing[6], paddingBottom: spacing[10], overflow: 'hidden' },
+  // flexShrink: with the keyboard up the overlay is shorter than maxHeight;
+  // the card shrinks and its ScrollView scrolls instead of the top running off.
+  modalCard:   { borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: spacing[6], paddingBottom: spacing[10], overflow: 'hidden', flexShrink: 1 },
   sheetHeader: { marginTop: -24, marginHorizontal: -24, marginBottom: spacing[4], paddingVertical: spacing[3], paddingHorizontal: spacing[6] },
   sheetEventName: { fontSize: fontSize.sm, fontWeight: '700', letterSpacing: 0.3 },
   sheetItemTitle: {
