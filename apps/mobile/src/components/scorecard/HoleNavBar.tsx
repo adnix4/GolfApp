@@ -43,11 +43,17 @@ export function HoleNavBar({
         {/* Complete Hole button */}
         {isCurrentHoleDone ? (
           scoringEnabled ? (
+            // Own key and an explicit aria-busy={false}: this button takes the
+            // Complete Hole button's place, and React reused that native view.
+            // Android kept the busy state Complete Hole had while saving, so
+            // TalkBack read "Edit score for hole 7, busy".
             <Pressable
+              key="edit-score"
               onPress={() => { void onEdit(); }}
               style={({ pressed }) => [styles.completedBtn, pressed && { opacity: 0.75 }]}
               accessibilityLabel={`Edit score for hole ${currentHoleNumber}`}
               accessibilityRole="button"
+              aria-busy={false}
             >
               <Text style={styles.completedBtnText}>✎ Edit Score</Text>
             </Pressable>
@@ -58,6 +64,7 @@ export function HoleNavBar({
           )
         ) : (
           <Pressable
+            key="complete-hole"
             onPress={onComplete}
             disabled={!hasShots || !scoringEnabled || completing}
             style={({ pressed }) => [

@@ -51,6 +51,9 @@ public class NullRealTimeService : IRealTimeService
     public Task SendBidderCountUpdatedAsync(
         string eventCode, int count, CancellationToken ct = default) => Task.CompletedTask;
 
+    public virtual Task SendAuctionItemsChangedAsync(
+        string eventCode, Guid itemId, CancellationToken ct = default) => Task.CompletedTask;
+
     public virtual Task SendSponsorsChangedAsync(
         string eventCode, int version, CancellationToken ct = default) => Task.CompletedTask;
 

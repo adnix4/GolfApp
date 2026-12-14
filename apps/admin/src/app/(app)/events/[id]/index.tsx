@@ -12,7 +12,7 @@ import {
   HOLES_OPTIONS, centsToMoneyValue,
   formatDateTime,
 } from '@gfp/shared-types';
-import { eventsApi, testDataApi, teamsApi, auctionApi, type Course, type EventDetail } from '@/lib/api';
+import { eventsApi, testDataApi, teamsApi, auctionApi, scoresApi, type Course, type EventDetail } from '@/lib/api';
 import { isAuctionStatusFinal } from '@/lib/auctionEnd';
 import { useResponsive } from '@/lib/responsive';
 import { TestDataWarningModal } from '@/components/TestDataWarningModal';
@@ -132,13 +132,17 @@ export default function EventOverviewScreen() {
       // The auction is a footnote to this decision, not a gate on it, so a
       // failed lot count degrades to 0 (no mention) instead of taking the whole
       // dialog down with it.
-      const [board, openLots] = await Promise.all([
+      const [board, openLots, pendingApprovals] = await Promise.all([
         eventsApi.getLeaderboard(event.id),
         auctionApi.getItems(event.id)
           .then(items => items.filter(i => !isAuctionStatusFinal(i.status)).length)
           .catch(() => 0),
+        // Same footnote treatment: proposals don't gate completing.
+        scoresApi.getAll(event.id)
+          .then(scores => scores.filter(s => s.isConflicted).length)
+          .catch(() => 0),
       ]);
-      copy = markCompleteCopy(completionGate(board), openLots);
+      copy = markCompleteCopy(completionGate(board), openLots, pendingApprovals);
     } catch {
       // A failed lookup must not strand the organizer at the banquet — offer
       // the confirm anyway, saying plainly that progress is unknown.

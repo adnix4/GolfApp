@@ -18,7 +18,7 @@ import {
   type SyncConflictDto,
   type ChallengeCacheDto,
 } from '@/lib/api';
-import type { PublicAwards } from '@gfp/shared-types';
+import { possessive, type PublicAwards } from '@gfp/shared-types';
 import { fontSize, radius, spacing, status, neutral } from '@gfp/theme';
 
 // ── CONFLICT CARD ─────────────────────────────────────────────────────────────
@@ -244,7 +244,7 @@ export default function SyncScreen() {
         {/* ── SCORECARD TABLE ── */}
         <View style={styles.section}>
           <Heading level={2} style={[styles.sectionTitle, { color: theme.colors.primary }]}>
-            {session.team.name}'s Scorecard
+            {possessive(session.team.name)} Scorecard
           </Heading>
 
           {/* Table header — tap any abbreviation for the full label */}

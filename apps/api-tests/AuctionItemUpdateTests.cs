@@ -20,7 +20,7 @@ namespace WebAPI.Tests;
 /// </summary>
 public class AuctionItemUpdateTests
 {
-    private static (AuctionService svc, ApplicationDbContext db) Build()
+    private static (AuctionService svc, ApplicationDbContext db) Build(NullRealTimeService? realTime = null)
     {
         var db = InMemoryDbFactory.Create();
         var config = new ConfigurationBuilder()
@@ -29,7 +29,7 @@ public class AuctionItemUpdateTests
         var payments = new PaymentsService(db, config, NullLogger<PaymentsService>.Instance);
         var email    = new EmailService(db, config, NullLogger<EmailService>.Instance);
         var push     = new PushNotificationService(new NullHttpClientFactory(), NullLogger<PushNotificationService>.Instance);
-        var svc      = new AuctionService(db, new NullRealTimeService(), payments, email, push,
+        var svc      = new AuctionService(db, realTime ?? new NullRealTimeService(), payments, email, push,
                                           new FakeFileStorage(), NullLogger<AuctionService>.Instance);
         return (svc, db);
     }
@@ -312,5 +312,51 @@ public class AuctionItemUpdateTests
         var result = await svc.UpdateItemAsync(orgId, eventId, silent.Id,
             new UpdateAuctionItemRequest { BuyNowPriceCents = 50000 }, CancellationToken.None);
         Assert.Equal(50000, result.BuyNowPriceCents);
+    }
+
+    /// <summary>Records AuctionItemsChanged broadcasts.</summary>
+    private sealed class ItemsChangedSpy : NullRealTimeService
+    {
+        public List<(string Code, Guid ItemId)> Sent { get; } = new();
+        public override Task SendAuctionItemsChangedAsync(
+            string eventCode, Guid itemId, CancellationToken ct = default)
+        {
+            Sent.Add((eventCode, itemId));
+            return Task.CompletedTask;
+        }
+    }
+
+    // Phones only refetched the lot list on a bid or a pull-to-refresh, so an
+    // organizer's edit (a new buy-now price, a new close time) never reached an
+    // open bid sheet.
+    [Fact]
+    public async Task Edit_and_remove_tell_phones_the_lot_list_changed()
+    {
+        var spy = new ItemsChangedSpy();
+        var (svc, db) = Build(spy);
+        var (orgId, eventId) = SeedEvent(db);
+        var item = AddItem(db, eventId);
+        await db.SaveChangesAsync();
+
+        await svc.UpdateItemAsync(orgId, eventId, item.Id,
+            new UpdateAuctionItemRequest { BuyNowPriceCents = 40000 }, CancellationToken.None);
+        await svc.DeleteItemAsync(orgId, eventId, item.Id, CancellationToken.None);
+
+        Assert.Equal(new[] { ("AUCTUPD", item.Id), ("AUCTUPD", item.Id) }, spy.Sent);
+    }
+
+    [Fact]
+    public async Task A_refused_edit_broadcasts_nothing()
+    {
+        var spy = new ItemsChangedSpy();
+        var (svc, db) = Build(spy);
+        var (orgId, eventId) = SeedEvent(db);
+        var item = AddItem(db, eventId, AuctionType.DonationSilent);
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            svc.UpdateItemAsync(orgId, eventId, item.Id,
+                new UpdateAuctionItemRequest { BuyNowPriceCents = 40000 }, CancellationToken.None));
+        Assert.Empty(spy.Sent);
     }
 }

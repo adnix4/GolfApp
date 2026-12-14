@@ -176,17 +176,37 @@ function openLotsNote(openAuctionLots: number): string {
 }
 
 /**
+ * Reminds the organizer of golfer-proposed scores still waiting for approval.
+ *
+ * A golfer who edits a hole the desk entered files a proposal; the desk's
+ * number stands until someone approves or rejects it on the Scoring tab.
+ * Completing doesn't block that (the resolve endpoint works after the round),
+ * but the final standings and awards use the desk's numbers until then, so
+ * the organizer should know before announcing winners.
+ */
+function pendingApprovalsNote(pendingApprovals: number): string {
+  if (pendingApprovals <= 0) return '';
+  const one = pendingApprovals === 1;
+  return `
+
+${pendingApprovals} score${one ? '' : 's'} proposed by golfers ${one ? 'is' : 'are'} `
+    + 'still waiting for your approval on the Scoring tab. Until you approve or reject '
+    + `${one ? 'it' : 'them'}, the final standings and awards use the scores you entered.`;
+}
+
+/**
  * Confirm copy for Mark Complete — the early-finish warning when teams are
  * still scoring, and a short terminal-action confirm when they are all in.
  *
- * `openAuctionLots` is optional so a caller that cannot cheaply count them (or
- * whose lookup failed) still gets sound copy rather than a wrong number.
+ * `openAuctionLots` and `pendingApprovals` are optional so a caller that cannot
+ * cheaply count them (or whose lookup failed) still gets sound copy rather
+ * than a wrong number.
  */
 export function markCompleteCopy(
-  gate: CompletionGate, openAuctionLots = 0,
+  gate: CompletionGate, openAuctionLots = 0, pendingApprovals = 0,
 ): { title: string; message: string; confirmText: string } {
   const confirmText = 'Mark Complete';
-  const auction     = openLotsNote(openAuctionLots);
+  const auction     = pendingApprovalsNote(pendingApprovals) + openLotsNote(openAuctionLots);
 
   if (gate.ready) {
     return {

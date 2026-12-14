@@ -34,6 +34,18 @@ export function needsPaymentMethod(
 /** The `auctionType` values the server treats as Fund-a-Need rather than competitive. */
 const DONATION_TYPES = ['DonationSilent', 'DonationLive'];
 
+/**
+ * How a lot's type reads to a golfer. The server's enum names ("DonationSilent")
+ * were shown as-is on the scorer's auction cards. A Fund-a-Need item is a
+ * donation however the organizer runs it, so both donation types read the same.
+ */
+export function auctionTypeLabel(auctionType: string): string {
+  if (isDonationItem(auctionType)) return 'Donation';
+  if (auctionType === 'Silent') return 'Silent auction';
+  if (auctionType === 'Live') return 'Live auction';
+  return auctionType;
+}
+
 /** True for a Fund-a-Need item, where every pledge stands on its own. */
 export function isDonationItem(auctionType: string): boolean {
   return DONATION_TYPES.includes(auctionType);

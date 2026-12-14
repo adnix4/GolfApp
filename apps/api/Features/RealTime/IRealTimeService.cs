@@ -56,6 +56,15 @@ public interface IRealTimeService
         string eventCode, int count, CancellationToken ct = default);
 
     /// <summary>
+    /// An organizer added, edited, removed or re-photographed a lot. Carries
+    /// only the item id: phones refetch the item list, as for every other
+    /// auction broadcast. Before this, an edit (a new buy-now price, a new
+    /// close time) reached an open phone only on a pull-to-refresh.
+    /// </summary>
+    Task SendAuctionItemsChangedAsync(
+        string eventCode, Guid itemId, CancellationToken ct = default);
+
+    /// <summary>
     /// Announces that an event's sponsor set changed. Carries the new
     /// SponsorsVersion so clients can ignore stale/duplicate signals and
     /// refetch the sponsor list only when their cached version is behind.

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useTheme, Heading } from '@gfp/ui';
+import { countLabel } from '@gfp/shared-types';
 import type { PlayerCacheDto, PlayerShotEntry } from '@/lib/api';
 import { isAdminTotal, shotTotal, toBreakdown } from '@/lib/holeUtils';
 import type { ScorecardLayout } from '@/lib/scorecardLayout';
@@ -138,7 +139,7 @@ export function PlayerShotsCard({
                     height:          layout.shotButton * 1.5,
                   },
                 ]}
-                accessibilityLabel={`${playerTotal} strokes, entered by the organizer`}
+                accessibilityLabel={`${countLabel(playerTotal, 'stroke')}, entered by the organizer`}
               >
                 <Text style={[styles.adminTotalText, { color: theme.highlightLabel, fontSize: shotSize.valueFont }]}>
                   {playerTotal}
