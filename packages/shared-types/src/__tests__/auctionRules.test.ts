@@ -3,6 +3,7 @@ import {
   needsPaymentMethod, minimumBidCents, isDonationItem, usesProxyBidding,
   buyNowThresholdCents, buyNowOffered, withdrawsBuyNow, foldPlayerBidsByItem, bidTone,
   buildBidConfirmation, buildBuyNowConfirmation,
+  auctionTypeLabel,
 } from '../auctionRules';
 
 // Mirrors apps/api-tests/AuctionBidRulesTests.cs → NeedsPaymentMethodTests.
@@ -303,5 +304,16 @@ describe('buildBuyNowConfirmation', () => {
     expect(p.message).toContain('Buy "Golf Trip" for $400.00?');
     expect(p.message).toContain('You pay $400.00 at checkout');
     expect(p.confirmLabel).toBe('Buy for $400.00');
+  });
+});
+
+describe('auctionTypeLabel', () => {
+  it('reads a Fund-a-Need item as a donation, never the enum name', () => {
+    expect(auctionTypeLabel('DonationSilent')).toBe('Donation');
+    expect(auctionTypeLabel('DonationLive')).toBe('Donation');
+  });
+  it('names the auction for a competitive lot', () => {
+    expect(auctionTypeLabel('Silent')).toBe('Silent auction');
+    expect(auctionTypeLabel('Live')).toBe('Live auction');
   });
 });

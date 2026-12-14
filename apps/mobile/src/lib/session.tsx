@@ -401,6 +401,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const result = await batchSync(
         session.event.id, session.team.id, deviceId, unsynced, session.sessionToken);
       await markScoresSynced(session.event.id, session.team.id, unsynced);
+      // A conflict means the server kept its own score for that hole (usually
+      // the organizer's) and filed this phone's as a proposal awaiting
+      // approval. Pull now so the card shows the server's number and the
+      // "waiting for admin approval" notice straight away — until the next
+      // poll (up to 30 s) it showed the golfer's number as if accepted.
+      if (result.conflicts > 0) {
+        const sc = await fetchTeamScores(session.event.eventCode, session.team.id);
+        if (sc) {
+          lastScoresPullMs.current = Date.now();
+          await mergeServerScores(session.event.id, session.team.id, sc.holes);
+          setPendingScores(await loadPendingScores(session.event.id, session.team.id));
+        }
+      }
       // Flip the badge green as soon as the server confirms, rather than waiting
       // for the next poll.
       setSyncedHoles(new Set(await loadSyncedHoleNumbers(session.event.id, session.team.id)));

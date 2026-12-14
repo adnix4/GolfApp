@@ -3,7 +3,7 @@ import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme, Heading, GlyphText } from '@gfp/ui';
-import { teamHolePar, type PublicAwards } from '@gfp/shared-types';
+import { possessive, teamHolePar, type PublicAwards } from '@gfp/shared-types';
 import type {
   ChallengeCacheDto, HoleCacheDto, JoinEventResponse, PendingScore, SponsorCacheDto, TeamCacheDto,
 } from '@/lib/api';
@@ -85,7 +85,7 @@ export function ScorecardSummary({
 
         {/* [Team]'s Scorecard */}
         <Heading level={2} style={[styles.summaryTitle, { color: theme.colors.primary }]}>
-          {team.name}'s Scorecard
+          {possessive(team.name)} Scorecard
         </Heading>
 
         {/* Table header — tap any abbreviation for the full label */}

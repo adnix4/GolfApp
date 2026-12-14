@@ -39,6 +39,8 @@ export const TOURNAMENT_HUB_EVENTS = [
   'AuctionTotalUpdated',
   'AuctionAmountUpdated',
   'BidderCountUpdated',
+  // { itemId } — an organizer added, edited or removed a lot
+  'AuctionItemsChanged',
 ] as const;
 
 export type TournamentHubEvent = (typeof TOURNAMENT_HUB_EVENTS)[number];
@@ -59,6 +61,7 @@ export const AUCTION_HUB_EVENTS = [
   'LiveAuctionStarted',
   'LiveItemAdvanced',
   'BidderCountUpdated',
+  'AuctionItemsChanged',
 ] as const satisfies readonly TournamentHubEvent[];
 
 /**

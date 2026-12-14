@@ -22,6 +22,14 @@ public class AuctionService
     private readonly PushNotificationService _push;
     private readonly IFileStorage _storage;
     private readonly ILogger<AuctionService> _logger;
+    /// <summary>
+    /// For work that outlives the request (the outbid notice). The injected
+    /// DbContext comes from a pool: once the request ends it is handed to the
+    /// next request, so a fire-and-forget task still using it collided with
+    /// that request ("Connection is busy" → 500 on a bid). Null in unit tests,
+    /// which construct the service directly and run one thing at a time.
+    /// </summary>
+    private readonly IServiceScopeFactory? _scopes;
 
     private const long MaxPhotoBytes = 5 * 1024 * 1024;
 
@@ -32,7 +40,8 @@ public class AuctionService
         EmailService email,
         PushNotificationService push,
         IFileStorage storage,
-        ILogger<AuctionService> logger)
+        ILogger<AuctionService> logger,
+        IServiceScopeFactory? scopes = null)
     {
         _db       = db;
         _realTime = realTime;
@@ -41,6 +50,7 @@ public class AuctionService
         _push     = push;
         _storage  = storage;
         _logger   = logger;
+        _scopes   = scopes;
     }
 
     // ── ITEM CRUD ──────────────────────────────────────────────────────────────
@@ -110,6 +120,7 @@ public class AuctionService
 
         _db.AuctionItems.Add(item);
         await _db.SaveChangesAsync(ct);
+        await BroadcastItemsChangedAsync(eventId, item.Id, ct);
         return MapItem(item);
     }
 
@@ -187,6 +198,7 @@ public class AuctionService
             item.BuyNowPriceCents = null;
 
         await _db.SaveChangesAsync(ct);
+        await BroadcastItemsChangedAsync(eventId, item.Id, ct);
         return MapItem(item, await GetDonationTotalsAsync(new[] { item }, ct));
     }
 
@@ -208,6 +220,7 @@ public class AuctionService
             throw new ValidationException("Cannot delete a closed or awarded auction item.");
         item.Status = AuctionItemStatus.Cancelled;
         await _db.SaveChangesAsync(ct);
+        await BroadcastItemsChangedAsync(eventId, item.Id, ct);
     }
 
     public async Task<AuctionItemResponse> UploadItemPhotoAsync(
@@ -238,6 +251,7 @@ public class AuctionService
         existing.Add(url);
         item.PhotoUrlsJson = JsonSerializer.Serialize(existing);
         await _db.SaveChangesAsync(ct);
+        await BroadcastItemsChangedAsync(eventId, item.Id, ct);
 
         _logger.LogInformation("Photo uploaded for auction item {ItemId}: {Url}", itemId, url);
         return MapItem(item, await GetDonationTotalsAsync(new[] { item }, ct));
@@ -1168,6 +1182,20 @@ public class AuctionService
 
     // ── PRIVATE HELPERS ────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Tells phones in the event that the lot list changed so they refetch it.
+    /// Best-effort, after the save (RealTimeService swallows a hub failure).
+    /// </summary>
+    private async Task BroadcastItemsChangedAsync(Guid eventId, Guid itemId, CancellationToken ct)
+    {
+        var code = await _db.Events
+            .Where(e => e.Id == eventId)
+            .Select(e => e.EventCode)
+            .FirstOrDefaultAsync(ct);
+        if (code is not null)
+            await _realTime.SendAuctionItemsChangedAsync(code, itemId, ct);
+    }
+
     private async Task VerifyEventOwnershipAsync(Guid orgId, Guid eventId, CancellationToken ct)
     {
         var exists = await _db.Events.AnyAsync(e => e.Id == eventId && e.OrgId == orgId, ct);
@@ -1300,7 +1328,13 @@ public class AuctionService
     {
         try
         {
-            var player = await _db.Players.FirstOrDefaultAsync(p => p.Id == playerId, ct);
+            // Runs after the request has ended (Task.Run from PlaceAsync): use a
+            // scope of its own, never the request's pooled DbContext.
+            using var scope = _scopes?.CreateScope();
+            var db    = scope?.ServiceProvider.GetRequiredService<ApplicationDbContext>() ?? _db;
+            var email = scope?.ServiceProvider.GetRequiredService<EmailService>() ?? _email;
+
+            var player = await db.Players.FirstOrDefaultAsync(p => p.Id == playerId, ct);
             if (player is null) return;
 
             if (!string.IsNullOrEmpty(player.ExpoPushToken))
@@ -1319,7 +1353,7 @@ public class AuctionService
                 <p>You've been outbid on <strong>{itemTitle}</strong>. The new high bid is <strong>{amountFormatted}</strong>.</p>
                 <p>Log back into the app to place a new bid and stay in the lead!</p>
                 """;
-            await _email.SendTransactionalAsync(
+            await email.SendTransactionalAsync(
                 player.Email,
                 $"{player.FirstName} {player.LastName}",
                 $"You've been outbid on \"{itemTitle}\"",

@@ -8,7 +8,7 @@ import { useRouter } from 'expo-router';
 import { useTheme, MoneyInput, useClasses, Heading, LiveRegion, GlyphText, plainSpeech } from '@gfp/ui';
 import {
   formatCentsShort, dollarsToCents, centsToMoneyValue, useLiveAuction,
-  needsPaymentMethod, minimumBidCents, isDonationItem, usesProxyBidding,
+  needsPaymentMethod, minimumBidCents, isDonationItem, usesProxyBidding, auctionTypeLabel,
   foldPlayerBidsByItem, bidTone, buildBidConfirmation, type BidTone,
   buyNowOffered, buyNowThresholdCents, buildBuyNowConfirmation,
   formatDateTime, useTimedMessage,
@@ -567,7 +567,7 @@ export default function AuctionScreen() {
                   <View style={styles.cardBody}>
                     <Heading level={3} style={[styles.itemTitle, { color: theme.colors.primary }]}>{item.title}</Heading>
                     <Text style={{ color: theme.mutedText, fontSize: fontSize.xs }}>
-                      {item.auctionType}
+                      {auctionTypeLabel(item.auctionType)}
                       {item.closesAt ? `  · Closes: ${formatDateTime(item.closesAt)}` : ''}
                     </Text>
                     {isDonation ? (

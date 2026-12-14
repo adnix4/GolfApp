@@ -171,6 +171,10 @@ public class RealTimeService : IRealTimeService
         await TrySendAsync("BidderCountUpdated", eventCode,
             new { count }, ct);
 
+    public async Task SendAuctionItemsChangedAsync(
+        string eventCode, Guid itemId, CancellationToken ct = default) =>
+        await TrySendAsync("AuctionItemsChanged", eventCode, new { itemId }, ct);
+
     public async Task SendSponsorsChangedAsync(
         string eventCode, int version, CancellationToken ct = default) =>
         await TrySendAsync("SponsorsChanged", eventCode,

@@ -254,3 +254,31 @@ describe('goActiveNeedsCourseCopy', () => {
     expect(c.confirmText).toBe('Add Course');
   });
 });
+
+describe('markCompleteCopy — proposed scores awaiting approval', () => {
+  const done = completionGate([team('A', 18)]);
+
+  it('says nothing when no proposals are waiting, or the count is unknown', () => {
+    expect(markCompleteCopy(done, 0, 0).message).not.toContain('approval');
+    expect(markCompleteCopy(done).message).not.toContain('approval');
+  });
+
+  it('names how many proposals are waiting and what completing means for them', () => {
+    const m = markCompleteCopy(done, 0, 2).message;
+    expect(m).toContain('2 scores proposed by golfers are still waiting for your approval');
+    expect(m).toContain('Scoring tab');
+    expect(m).toContain('final standings and awards use the scores you entered');
+  });
+
+  it('singularizes one proposal', () => {
+    const m = markCompleteCopy(done, 0, 1).message;
+    expect(m).toContain('1 score proposed by golfers is still waiting');
+    expect(m).toContain('approve or reject it,');
+  });
+
+  it('appears in the early-finish warning too, alongside open lots', () => {
+    const m = markCompleteCopy(completionGate([team('A', 9)]), 1, 1).message;
+    expect(m).toContain('still waiting for your approval');
+    expect(m).toContain('1 auction lot is still open');
+  });
+});
