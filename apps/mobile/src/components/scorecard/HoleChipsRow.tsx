@@ -6,13 +6,14 @@ import { HoleInfoChip, ScoreChip } from '@/components/scorecardComponents';
 import { fontSize, radius, spacing } from '@gfp/theme';
 
 export function HoleChipsRow({
-  hole, chipsRow, displayScore, par, roundChips, roundToPar, currentHoleNumber,
+  hole, chipsRow, displayScore, scorePar, roundChips, roundToPar, currentHoleNumber,
   onWidth, onOpenHoleInfo,
 }: {
   hole:              HoleCacheDto;
   chipsRow:          ChipsRowLayout;
   displayScore:      number | null;
-  par:               number;
+  /** Par the hole's score is measured against: the hole's par once per golfer in Stroke / Stableford (teamHolePar). */
+  scorePar:          number;
   roundChips:        ChipSpec[];
   roundToPar:        number | null;
   currentHoleNumber: number;
@@ -40,7 +41,7 @@ export function HoleChipsRow({
         </Pressable>
       )}
 
-      <ScoreChip grossScore={displayScore} par={par} />
+      <ScoreChip grossScore={displayScore} par={scorePar} />
 
       {chipsRow.showHcp && (
         <HoleInfoChip label="HCP" value={String(hole.handicapIndex)} />

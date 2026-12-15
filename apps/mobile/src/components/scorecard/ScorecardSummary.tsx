@@ -3,13 +3,13 @@ import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme, Heading, GlyphText } from '@gfp/ui';
-import { possessive, teamHolePar, type PublicAwards } from '@gfp/shared-types';
+import { possessive, type PublicAwards } from '@gfp/shared-types';
 import type {
   ChallengeCacheDto, HoleCacheDto, JoinEventResponse, PendingScore, SponsorCacheDto, TeamCacheDto,
 } from '@/lib/api';
 import { fetchPublicAwards } from '@/lib/api';
 import { RoundWinners } from '@/components/RoundWinners';
-import { strokesByPlayer } from '@/lib/holeUtils';
+import { holeRowPar } from '@/lib/holeUtils';
 import { ChallengeDetailModal, SponsorModal } from '@/components/scorecardComponents';
 import { screenStyles } from './scorecardStyles';
 import { ColumnHeader, ColumnTip, useColumnTip } from './ColumnTip';
@@ -113,7 +113,7 @@ export function ScorecardSummary({
           const hasScore  = !!pending;
           const gross     = pending?.grossScore ?? 0;
           // An aggregate Stroke/Stableford row holds every golfer's ball (U8).
-          const rowPar    = teamHolePar(session.event.format, strokesByPlayer(pending?.playerShots), par);
+          const rowPar    = holeRowPar(session.event.format, pending?.playerShots, par);
           const relative  = hasScore ? gross - rowPar : null;
           const relLabel  =
             relative === null ? '—' :

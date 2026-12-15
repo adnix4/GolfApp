@@ -18,9 +18,9 @@ import { screenStyles } from '@/components/scorecard/scorecardStyles';
 import { useScorecardLayout } from '@/lib/scorecardLayout';
 import { resolveChipsLayout, type ChipSpec } from '@/lib/chipsFit';
 import { formatToPar } from '@/lib/toPar';
-import { isAdminTotal, shotTotal, splitAdminTotal, strokesByPlayer, toBreakdown } from '@/lib/holeUtils';
+import { holeRowPar, isAdminTotal, shotTotal, splitAdminTotal, strokesByPlayer, toBreakdown } from '@/lib/holeUtils';
 import {
-  teamHoleGross, teamHolePar, teamStablefordPoints, aceGolferIds, countingPlayerId, MAX_GOLFER_HOLE_STROKES,
+  teamHoleGross, teamStablefordPoints, aceGolferIds, countingPlayerId, MAX_GOLFER_HOLE_STROKES,
 } from '@gfp/shared-types';
 import { holeCompleteHaptic } from '@/lib/haptics';
 import { notify } from '@/lib/notify';
@@ -196,7 +196,8 @@ export default function ScorecardScreen() {
   const playerBreakdown = currentScore?.playerShots ?? {};
   const holeStrokes     = strokesByPlayer(playerBreakdown);
   const grossScore      = teamHoleGross(format, holeStrokes) ?? 0;
-  const holePar         = teamHolePar(format, holeStrokes, par);
+  // What the hole's to-par measures against: one par per ball (holeRowPar).
+  const holePar         = holeRowPar(format, playerBreakdown, par);
   // Fall back to the stored gross when there's no per-player breakdown — e.g.
   // an admin-corrected score pulled from the server has a total but no shots.
   const displayScore = grossScore > 0 ? grossScore : (currentScore?.grossScore ?? null);
@@ -310,7 +311,7 @@ export default function ScorecardScreen() {
   // with like — one par per ball the row holds (U8). Unknown holes fall back
   // to 4, matching the server's LeaderboardCalculator default.
   const parThrough = completedScores.reduce(
-    (sum, s) => sum + teamHolePar(format, strokesByPlayer(s.playerShots), holeByNumber.get(s.holeNumber)?.par ?? 4),
+    (sum, s) => sum + holeRowPar(format, s.playerShots, holeByNumber.get(s.holeNumber)?.par ?? 4),
     0,
   );
   const roundToPar = completedCount > 0 ? grossTotal - parThrough : null;
@@ -331,7 +332,7 @@ export default function ScorecardScreen() {
       ]
     : [];
 
-  const relLabel = formatToPar(displayScore !== null ? displayScore - (hasShots ? holePar : par) : null);
+  const relLabel = formatToPar(displayScore !== null ? displayScore - holePar : null);
 
   const yardageChips: ChipSpec[] = hole
     ? ([
@@ -396,7 +397,7 @@ export default function ScorecardScreen() {
             hole={hole}
             chipsRow={chipsRow}
             displayScore={displayScore}
-            par={par}
+            scorePar={holePar}
             roundChips={roundChips}
             roundToPar={roundToPar}
             currentHoleNumber={currentHoleNumber}
