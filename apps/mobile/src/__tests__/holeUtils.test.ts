@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getHoleOrder, isAdminTotal, shotTotal, splitAdminTotal, strokesByPlayer, toBreakdown } from '../lib/holeUtils';
+import { getHoleOrder, holeRowPar, isAdminTotal, shotTotal, splitAdminTotal, strokesByPlayer, toBreakdown } from '../lib/holeUtils';
 
 describe('getHoleOrder', () => {
   // ── Standard starts (no shotgun) ──────────────────────────────────────────
@@ -95,5 +95,33 @@ describe('per-golfer shot entries', () => {
       expect(opened.drive).toBe(1);
     }
     expect(splitAdminTotal(0)).toEqual({ drive: 0, approach: 0, putt: 0 });
+  });
+});
+
+describe("holeRowPar — what a hole's to-par is measured against", () => {
+  // Ann 3, Ben 5 (split on the phone), Cal 4 (typed at the desk) on a par 4.
+  const threesome = {
+    ann: { drive: 1, approach: 1, putt: 1 },
+    ben: { drive: 1, approach: 2, putt: 2 },
+    cal: 4,
+  };
+
+  it('counts the par once per golfer in Stroke and Stableford, so 12 on a par 4 is level', () => {
+    expect(holeRowPar('Stroke', threesome, 4)).toBe(12);
+    expect(holeRowPar('Stableford', threesome, 4)).toBe(12);
+  });
+
+  it('is one ball in Scramble and Best Ball', () => {
+    expect(holeRowPar('Scramble', threesome, 4)).toBe(4);
+    expect(holeRowPar('BestBall', threesome, 4)).toBe(4);
+  });
+
+  it("reads a row with no golfer's strokes as one ball", () => {
+    expect(holeRowPar('Stroke', undefined, 5)).toBe(5);
+    expect(holeRowPar('Stroke', {}, 3)).toBe(3);
+  });
+
+  it('leaves out a golfer with no strokes on the hole', () => {
+    expect(holeRowPar('Stroke', { ann: { drive: 1, approach: 1, putt: 1 }, ben: { drive: 0, approach: 0, putt: 0 } }, 4)).toBe(4);
   });
 });

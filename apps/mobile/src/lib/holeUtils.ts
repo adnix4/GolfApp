@@ -1,4 +1,4 @@
-import type { HoleShots } from '@gfp/shared-types';
+import { teamHolePar, type HoleShots } from '@gfp/shared-types';
 import type { PlayerShotBreakdown, PlayerShotEntry } from './api';
 
 /**
@@ -49,4 +49,19 @@ export function strokesByPlayer(
   const out: HoleShots = {};
   for (const [id, e] of Object.entries(breakdown ?? {})) out[id] = shotTotal(e);
   return out;
+}
+
+/**
+ * Par a stored hole row is measured against (U8). A Stroke / Stableford row
+ * aggregates every golfer's ball, so a threesome's 12 on a par 4 is level par
+ * (against 12), not +8. A row with no golfer's strokes (a typed team gross)
+ * has no ball count and reads as one ball. Scramble and Best Ball rows are one
+ * ball. Every to-par a phone shows for a hole or a round should go through here.
+ */
+export function holeRowPar(
+  format: string,
+  breakdown: Record<string, PlayerShotEntry> | undefined,
+  par: number,
+): number {
+  return teamHolePar(format, strokesByPlayer(breakdown), par);
 }
