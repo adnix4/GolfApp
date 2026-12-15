@@ -176,3 +176,15 @@ AW2. DESK SHOT SPLIT — the admin scorecard's hole cards have a collapsible
      empty split. No API change: every write path already normalizes the
      breakdown. Note: the split awards count each golfer's own split; only
      Ice Veins needs the whole team split on a hole.
+
+AW3. OWN-BALL AWARDS (2026-12-14) — Stroke, Best Ball and Stableford events
+     get their own player awards, read from each golfer's own strokes
+     (OwnBallAwardCalculator). Every own-ball format: Flat Stick, Par
+     Machine, Birdie Hunter, On the Dance Floor (greens in regulation), No
+     Three-Jacks, Bounce Back, Hot Streak, Comeback Kid (18 holes only),
+     Strong Finish, Steady Eddie, Snowman. Best Ball adds Anchor, Carried the
+     Team and Clutch; Stableford adds Points Leader. Each catalog entry names
+     its formats, the admin Awards page lists only the event's own, and the
+     API refuses to save another format's award while keeping its stored
+     settings. Streaks, bounce-backs and the finish follow each team's play
+     order from its shotgun hole. Match play has no player awards.

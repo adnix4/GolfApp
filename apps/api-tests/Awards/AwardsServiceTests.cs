@@ -74,7 +74,7 @@ public class AwardsServiceTests
         var res = await c.Svc.GetAsync(c.OrgId, c.EventId);
 
         Assert.True(res.Supported);
-        Assert.Equal(AwardCatalog.All.Count, res.Awards.Count);
+        Assert.Equal(AwardCatalog.ForEvent(EventFormat.Scramble, 2).Select(d => d.Key), res.Awards.Select(a => a.Key));
         var enabled = res.Awards.Where(a => a.Enabled).Select(a => a.Key).ToArray();
         Assert.Equal(new[] { AwardCatalog.Mvp, AwardCatalog.BigHitter, AwardCatalog.CupWhisperer, AwardCatalog.GreenMonster }, enabled);
         Assert.Equal("Big Hitter", res.Awards.Single(a => a.Key == AwardCatalog.BigHitter).Name);
@@ -230,17 +230,117 @@ public class AwardsServiceTests
         Assert.Empty(res.Awards.Single(a => a.Key == AwardCatalog.BigHitter).Standings);
     }
 
-    [Fact]
-    public async Task Non_scramble_events_list_awards_but_compute_nothing()
+    // ── FORMATS (AW3) ────────────────────────────────────────────────────────
+
+    /// <summary>Gives the event a course where every hole is a par 4.</summary>
+    private static void AddPars(Ctx c, int holes = 2)
     {
-        var c = Build(EventFormat.Stroke);
-        AddHole(c, 1, Shots(c.Ann, (1, 1, 1), c.Bob, (1, 1, 2)));
+        var courseId = Guid.NewGuid();
+        var course = new Course { Id = courseId, OrgId = c.OrgId, Name = "Links" };
+        for (short h = 1; h <= holes; h++)
+            course.Holes.Add(new CourseHole { Id = Guid.NewGuid(), CourseId = courseId, HoleNumber = h, Par = 4 });
+        c.Db.Courses.Add(course);
+        c.Db.Events.Find(c.EventId)!.CourseId = courseId;
+        c.Db.SaveChanges();
+    }
+
+    [Theory]
+    [InlineData(EventFormat.Scramble,   AwardCatalog.Mvp,          AwardCatalog.FlatStick)]
+    [InlineData(EventFormat.Stroke,     AwardCatalog.FlatStick,    AwardCatalog.Mvp)]
+    [InlineData(EventFormat.Stroke,     AwardCatalog.ParMachine,   AwardCatalog.Anchor)]
+    [InlineData(EventFormat.Stroke,     AwardCatalog.Snowman,      AwardCatalog.PointsLeader)]
+    [InlineData(EventFormat.BestBall,   AwardCatalog.Anchor,       AwardCatalog.PointsLeader)]
+    [InlineData(EventFormat.BestBall,   AwardCatalog.FlatStick,    AwardCatalog.BigHitter)]
+    [InlineData(EventFormat.Stableford, AwardCatalog.PointsLeader, AwardCatalog.Clutch)]
+    [InlineData(EventFormat.Stableford, AwardCatalog.HotStreak,    AwardCatalog.Cheerleader)]
+    public async Task Each_format_lists_only_its_own_awards(EventFormat format, string offered, string hidden)
+    {
+        var c = Build(format);
+
+        var res = await c.Svc.GetAsync(c.OrgId, c.EventId);
+
+        Assert.True(res.Supported);
+        Assert.Contains(res.Awards, a => a.Key == offered);
+        Assert.DoesNotContain(res.Awards, a => a.Key == hidden);
+    }
+
+    [Fact]
+    public async Task Comeback_Kid_is_offered_only_on_18_hole_events()
+    {
+        var nine = Build(EventFormat.Stroke);
+        Assert.DoesNotContain((await nine.Svc.GetAsync(nine.OrgId, nine.EventId)).Awards,
+            a => a.Key == AwardCatalog.ComebackKid);
+
+        var full = Build(EventFormat.Stroke);
+        full.Db.Events.Find(full.EventId)!.Holes = 18;
+        full.Db.SaveChanges();
+        Assert.Contains((await full.Svc.GetAsync(full.OrgId, full.EventId)).Awards,
+            a => a.Key == AwardCatalog.ComebackKid);
+    }
+
+    [Fact]
+    public async Task Match_play_offers_no_player_awards()
+    {
+        var c = Build(EventFormat.Match);
 
         var res = await c.Svc.GetAsync(c.OrgId, c.EventId);
 
         Assert.False(res.Supported);
-        Assert.Equal(AwardCatalog.All.Count, res.Awards.Count);
-        Assert.All(res.Awards, a => Assert.Empty(a.Standings));
+        Assert.Empty(res.Awards);
+    }
+
+    [Fact]
+    public async Task Stroke_events_rank_golfers_on_their_own_strokes()
+    {
+        var c = Build(EventFormat.Stroke);
+        AddPars(c);
+        // Ann: 4 (par, 1 putt) and 3 (birdie, 1 putt). Bob: 5 and 6, two-putting.
+        AddHole(c, 1, Shots(c.Ann, (1, 2, 1), c.Bob, (1, 2, 2)));
+        AddHole(c, 2, Shots(c.Ann, (1, 1, 1), c.Bob, (1, 3, 2)));
+
+        var res = await c.Svc.GetAsync(c.OrgId, c.EventId);
+
+        var flat = res.Awards.Single(a => a.Key == AwardCatalog.FlatStick);
+        Assert.Equal(c.Ann, flat.Winner!.PlayerId);
+        Assert.Equal("1.00 putts a hole (2 in 2 holes)", flat.Winner.Display);
+        Assert.Equal(c.Ann, res.Awards.Single(a => a.Key == AwardCatalog.BirdieHunter).Winner!.PlayerId);
+        var par = res.Awards.Single(a => a.Key == AwardCatalog.ParMachine);
+        Assert.Equal("2 holes at par or better", par.Winner!.Display);
+    }
+
+    [Fact]
+    public async Task Saving_an_award_from_another_format_is_rejected()
+    {
+        var c = Build(EventFormat.Stroke);
+
+        var ex = await Assert.ThrowsAsync<ValidationException>(() => c.Svc.SaveAsync(c.OrgId, c.EventId,
+            new SaveAwardsRequest { Awards = [new SaveAwardItem { Key = AwardCatalog.Mvp, Enabled = true }] }));
+        Assert.Contains("MVP", ex.Message);
+    }
+
+    [Fact]
+    public async Task Switching_format_and_back_keeps_each_formats_settings()
+    {
+        var c = Build();
+        await c.Svc.SaveAsync(c.OrgId, c.EventId, new SaveAwardsRequest
+        {
+            Awards = [new SaveAwardItem { Key = AwardCatalog.Workhorse, Enabled = true, Name = "Grinder" }],
+        });
+
+        c.Db.Events.Find(c.EventId)!.Format = EventFormat.Stroke;
+        c.Db.SaveChanges();
+        await c.Svc.SaveAsync(c.OrgId, c.EventId, new SaveAwardsRequest
+        {
+            Awards = [new SaveAwardItem { Key = AwardCatalog.Snowman, Enabled = true }],
+        });
+
+        c.Db.Events.Find(c.EventId)!.Format = EventFormat.Scramble;
+        c.Db.SaveChanges();
+        var res = await c.Svc.GetAsync(c.OrgId, c.EventId);
+
+        var workhorse = res.Awards.Single(a => a.Key == AwardCatalog.Workhorse);
+        Assert.True(workhorse.Enabled);
+        Assert.Equal("Grinder", workhorse.Name);
     }
 
     [Fact]
@@ -394,14 +494,26 @@ public class AwardsServiceTests
     }
 
     [Fact]
-    public async Task Public_non_scramble_shows_challenge_winners_but_no_player_awards()
+    public async Task Public_stroke_event_announces_own_ball_winners()
     {
         var c = Build(EventFormat.Stroke);
+        AddPars(c);
+        AddHole(c, 1, Shots(c.Ann, (1, 2, 1), c.Bob, (1, 2, 2)));
+        AddHole(c, 2, Shots(c.Ann, (1, 1, 1), c.Bob, (1, 3, 2)));
+        SetStatus(c, EventStatus.Completed);
+
+        var res = await c.Svc.GetPublicAsync("AWRD0001");
+
+        var flat = res.Awards.Single(a => a.Key == AwardCatalog.FlatStick);
+        Assert.Equal("Ann Lee", flat.PlayerName);
+        Assert.DoesNotContain(res.Awards, a => a.Key == AwardCatalog.Mvp);
+    }
+
+    [Fact]
+    public async Task Public_match_play_shows_challenge_winners_but_no_player_awards()
+    {
+        var c = Build(EventFormat.Match);
         AddHole(c, 1, Shots(c.Ann, (1, 1, 1), c.Bob, (1, 1, 2)));
-        await c.Svc.SaveAsync(c.OrgId, c.EventId, new SaveAwardsRequest
-        {
-            Awards = [new SaveAwardItem { Key = AwardCatalog.Mvp, Enabled = true, WinnerPlayerId = c.Ann }],
-        });
         AddResult(c, AddChallenge(c, 1, "Closest to the Pin"), winner: true, c.Ann, 3.5f);
         SetStatus(c, EventStatus.Completed);
 

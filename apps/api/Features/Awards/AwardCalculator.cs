@@ -15,7 +15,8 @@ namespace GolfFundraiserPro.Api.Features.Awards;
 /// </summary>
 public static class AwardCalculator
 {
-    public sealed record TeamRow(Guid Id, string Name);
+    /// <param name="StartingHole">The shotgun hole the team began on; null = hole 1. Own-ball awards read holes in play order.</param>
+    public sealed record TeamRow(Guid Id, string Name, int? StartingHole = null);
     public sealed record PlayerRow(Guid Id, string Name, Guid TeamId);
     public sealed record HoleRow(Guid TeamId, int HoleNumber, IReadOnlyDictionary<Guid, FormatScoring.GolferShots> Shots);
 
@@ -156,7 +157,7 @@ public static class AwardCalculator
         return new Result(rankings, new Coverage(scored, noPlayerShots, noSplit));
     }
 
-    private static IReadOnlyList<Entry> Count(
+    internal static IReadOnlyList<Entry> Count(
         IEnumerable<PlayerRow> roster, IReadOnlyDictionary<Guid, string> teamNames,
         Func<PlayerRow, int> count, string one, string many) =>
         Rank(roster, teamNames, highestWins: true,
@@ -166,16 +167,17 @@ public static class AwardCalculator
 
     /// <summary>
     /// Orders golfers best-first. Golfers equal on value and tie-break share a
-    /// rank (1, 1, 3 …). Values are compared to four decimals so two equal
-    /// weighted shares that differ only by floating-point noise still tie.
+    /// rank (1, 1, 3 …). A higher tie-break is better whichever way the value
+    /// runs. Both are compared to four decimals so two equal weighted shares
+    /// that differ only by floating-point noise still tie.
     /// </summary>
-    private static IReadOnlyList<Entry> Rank(
+    internal static IReadOnlyList<Entry> Rank(
         IEnumerable<PlayerRow> roster, IReadOnlyDictionary<Guid, string> teamNames,
-        bool highestWins, Func<PlayerRow, double> value, Func<PlayerRow, int> tieBreak,
+        bool highestWins, Func<PlayerRow, double> value, Func<PlayerRow, double> tieBreak,
         Func<PlayerRow, string> display, bool includeZero)
     {
         var rows = roster
-            .Select(p => (Player: p, Value: Math.Round(value(p), 4), Tie: tieBreak(p)))
+            .Select(p => (Player: p, Value: Math.Round(value(p), 4), Tie: Math.Round(tieBreak(p), 4)))
             .Where(r => includeZero || r.Value > 0)
             .ToList();
 

@@ -41,9 +41,8 @@ P4 — FEATURES / POLISH
           font scale 2.0; #183-#191). Left: VoiceOver (iPhone), real-phone
           hardware incl. haptics, the run sheet, the 4.1.2 dark-mode decision
           (needs a build — see D5)
-     Player awards follow-ups (2026-12-06) — out of scope for the Awards page
-     (AW1, AW2 done 2026-12-11):
-     AW3  awards for own-ball formats (Stroke / Best Ball / Stableford)
+     Player awards follow-ups: tier clear (AW1, AW2 done 2026-12-11; AW3 done
+     2026-12-14).
 
 P5 — BLOCKED OR DEFERRED (no action available yet)
      D19  dev-loop fixes landed; three follow-ups, one gated on D6
@@ -111,6 +110,13 @@ pilot; each is a decision or a small task.
   only; challenge-winner cards haven't been seen on a device (D5). Challenge
   measurements are shown as entered: the admin form takes a bare number with
   no unit.
+- AW3: Match play has no player awards (user decision 2026-12-14: build the
+  own-ball set first). Ideas held back: Match (holes won, The Closer, Halve
+  Master), handicap awards (Low Net, Giant Killer — events carry no
+  handicaps), Stroke-only (Low Gross, Par-3 Pro / Par-5 Feaster, Best Nine),
+  Best Ball MVP share and a booby prize, and more Scramble awards (Tee Box
+  Hero, Closer, Short Game Specialist). The own-ball awards were checked on
+  a local API and the admin web build, not on a phone.
 - AW2: the admin Drive / Approach / Putt steppers were driven on the web build
   at desktop width only; on a phone-width admin an opened card is tall (three
   rows per golfer).
@@ -662,12 +668,3 @@ Captured while filling API test-coverage holes. Mark [x] when done.
             The branch tests pin the copy, but they are client-side only — the
             lockstep comment at the head of auctionRules.ts names the server
             file to change with it.
-
-  AW3. (added 2026-12-06) NO PLAYER AWARDS FOR OWN-BALL FORMATS.
-        The award catalog (apps/api/Features/Awards/AwardCatalog.cs) is
-        Scramble-only: in Stroke / Best Ball / Stableford a golfer's counts are
-        their own strokes, so "most putts" means the worst putter. The Awards
-        page hides player awards for those formats.
-        FIX: a second set of metrics for own-ball formats, e.g. fewest putts
-        per hole, most pars or better, most Stableford points, most Best Ball
-        holes counted. Decide whether Match play gets its own set.
