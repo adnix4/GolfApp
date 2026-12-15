@@ -21,8 +21,8 @@ public sealed record StoredAward
 // ── REQUEST ──────────────────────────────────────────────────────────────────
 
 /// <summary>
-/// PUT api/v1/events/{id}/awards — the full award settings. Awards left out
-/// go back to their catalog defaults.
+/// PUT api/v1/events/{id}/awards — the full award settings for the event's
+/// format. Its awards left out go back to their catalog defaults.
 /// </summary>
 public sealed record SaveAwardsRequest
 {
@@ -47,9 +47,9 @@ public sealed record AwardsResponse
 {
     public Guid   EventId { get; init; }
     public string Format  { get; init; } = string.Empty;
-    /// <summary>False outside Scramble: the awards are listed but not computed.</summary>
+    /// <summary>False when the format offers no player awards (Match play): the list is empty.</summary>
     public bool   Supported { get; init; }
-    /// <summary>False when the event has no course pars (Birdie Maker can't be computed).</summary>
+    /// <summary>False when the event has no course pars (the "pars" awards can't be computed).</summary>
     public bool   HasPars { get; init; }
     public AwardsCoverageDto Coverage { get; init; } = new();
     public List<AwardDto> Awards { get; init; } = new();
@@ -107,7 +107,7 @@ public sealed record PublicAwardsResponse
 {
     /// <summary>False until the event is Completed; both lists are empty until then.</summary>
     public bool Final { get; init; }
-    /// <summary>Enabled player awards that have a winner (organizer's pick or sole leader). Scramble only.</summary>
+    /// <summary>Enabled player awards that have a winner (organizer's pick or sole leader). None for Match play.</summary>
     public List<PublicAwardWinnerDto> Awards { get; init; } = new();
     /// <summary>Hole challenges with a recorded winner, in hole order (all-day challenges last).</summary>
     public List<PublicChallengeWinnerDto> Challenges { get; init; } = new();

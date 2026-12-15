@@ -291,7 +291,7 @@ export const challengesApi = {
 // ── AWARDS ────────────────────────────────────────────────────────────────────
 
 export const awardsApi = {
-  /** Award settings plus live rankings (Scramble events). */
+  /** Award settings plus live rankings for the awards the event's format offers. */
   get: (eventId: string) =>
     request<AwardsResponse>(`/api/v1/events/${eventId}/awards`),
 
@@ -644,7 +644,7 @@ export interface Award {
 export interface AwardsResponse {
   eventId:   string;
   format:    string;
-  /** False outside Scramble: awards are listed but not computed. */
+  /** False when the format offers no player awards (Match play); the list is then empty. */
   supported: boolean;
   hasPars:   boolean;
   coverage: {

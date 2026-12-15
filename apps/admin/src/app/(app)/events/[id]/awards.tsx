@@ -4,13 +4,17 @@
  * Two jobs for the end of the round:
  *   1. Challenge Winners — record who won each hole challenge (closest to the
  *      pin, longest drive …). EventStaff can do this.
- *   2. Player Awards — fun awards ranked from the shots each golfer had used
- *      (MVP, Big Hitter, Cup Whisperer …). The organizer turns them on/off,
+ *   2. Player Awards — fun awards ranked from each golfer's shots. The list
+ *      depends on the event's format: Scramble awards count the shots of
+ *      yours the team used (MVP, Big Hitter …); Stroke, Best Ball and
+ *      Stableford awards read each golfer's own strokes (Flat Stick, Par
+ *      Machine, Anchor, Points Leader …). The organizer turns them on/off,
  *      renames them, and can pick a winner over the leader (ties). EventStaff
  *      see them read-only.
  *
  * Rankings are computed by the API (apps/api/Features/Awards) from completed
- * scores; only Scramble events get player awards (problemList AW3).
+ * scores, which also decides which awards a format offers (AwardCatalog).
+ * Match play has none (problemList AW3).
  */
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -19,7 +23,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTheme, useClasses, Heading } from '@gfp/ui';
-import { useTimedMessage } from '@gfp/shared-types';
+import { FORMAT_LABELS, useTimedMessage } from '@gfp/shared-types';
 import { fontSize, radius, spacing, status } from '@gfp/theme';
 import {
   awardsApi, challengesApi,
@@ -400,6 +404,8 @@ function PlayerAwardsSection({ eventId, canEdit }: { eventId: string; canEdit: b
   }
 
   const { coverage } = data;
+  const formatLabel = FORMAT_LABELS[data.format] ?? data.format;
+  const scramble    = data.format === 'Scramble';
 
   return (
     <View style={styles.section}>
@@ -430,17 +436,19 @@ function PlayerAwardsSection({ eventId, canEdit }: { eventId: string; canEdit: b
       {!data.supported ? (
         <View style={[styles.card, { backgroundColor: theme.cardBackground }]}>
           <Text style={c.muted}>
-            Player awards are built for Scramble events, where each golfer's count is the shots of
-            theirs the team used. This event is {data.format === 'BestBall' ? 'Best Ball' : data.format},
-            so its counts are each golfer's own strokes and the awards wouldn't mean the same thing.
+            There are no player awards for {formatLabel}: its results depend on who played whom.
+            Hole challenges above still work as usual.
           </Text>
         </View>
       ) : (
         <>
           <Text style={[c.muted, styles.intro]}>
-            Ranked from completed holes ({coverage.teamHolesScored} team holes so far). MVP compares each
-            golfer's share of their team's shots to a fair share for the team's size, so teams of every
-            size compete evenly.
+            {scramble
+              ? `Ranked from completed holes (${coverage.teamHolesScored} team holes so far). MVP compares each `
+                + "golfer's share of their team's shots to a fair share for the team's size, so teams of every "
+                + 'size compete evenly.'
+              : `The awards for ${formatLabel}, ranked from each golfer's own strokes on completed holes `
+                + `(${coverage.teamHolesScored} team holes so far).`}
             {canEdit ? ' Turn awards on or off, rename them, and pick a winner to settle a tie.' : ''}
           </Text>
           {(coverage.teamHolesWithoutShotSplit > 0 || coverage.teamHolesWithoutPlayerShots > 0) && (
@@ -449,7 +457,7 @@ function PlayerAwardsSection({ eventId, canEdit }: { eventId: string; canEdit: b
                 <Text style={{ color: status.warningText }}>
                   {coverage.teamHolesWithoutShotSplit} team {coverage.teamHolesWithoutShotSplit === 1 ? 'hole was' : 'holes were'} entered
                   as golfer totals without a drive/approach/putt split, so {coverage.teamHolesWithoutShotSplit === 1 ? "it doesn't" : "they don't"} count
-                  toward the drive, approach and putt awards.
+                  toward the awards that need the split ({scramble ? 'drives, approaches and putts' : 'putts and greens in regulation'}).
                 </Text>
               )}
               {coverage.teamHolesWithoutPlayerShots > 0 && (

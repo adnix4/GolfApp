@@ -497,7 +497,7 @@ export default function ScoringScreen() {
                     {splitOpen[holeNum] && (playerShotsByHole[holeNum] && Object.keys(playerShotsByHole[holeNum]).length > 0)
                       && !holeFullySplit(playerShotsByHole[holeNum], storedShotsByHole[holeNum]) && (
                       <Text style={[styles.splitHint, { color: status.warningText }]}>
-                        A golfer with only a total doesn't count toward Big Hitter, Cup Whisperer and the other split awards here.
+                        A golfer with only a total doesn't count toward the awards that need the drive/approach/putt split.
                       </Text>
                     )}
                     {splitOpen[holeNum] && selectedTeamPlayers.map(player => {

@@ -7,7 +7,7 @@
  * `final` is false and both lists are empty. A mid-round leader is not a winner.
  */
 
-/** A player award's winner (Scramble events only). */
+/** A player award's winner. Which awards exist depends on the event's format; Match play has none. */
 export interface PublicAwardWinner {
   key:         string;
   /** The organizer's name for the award, e.g. "Big Hitter". */

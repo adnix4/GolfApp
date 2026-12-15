@@ -60,8 +60,7 @@ public class AwardsService
         var full = await BuildAsync(
             new EventRow(head.Id, head.Format, head.Holes, head.CourseId, head.AwardsConfigJson), ct);
 
-        // Outside Scramble the awards page hides player awards (AW3), so an
-        // organizer's pick there was never shown to them either.
+        // Match play has no player awards, so there is nothing to announce.
         var awards = !full.Supported ? [] : full.Awards
             .Where(a => a.Enabled && a.Winner is not null)
             .Select(a => new PublicAwardWinnerDto
@@ -129,12 +128,13 @@ public class AwardsService
     {
         var eventId   = evt.Id;
         var stored    = ParseStored(evt.AwardsConfigJson);
-        var supported = evt.Format == EventFormat.Scramble;
+        var offered   = AwardCatalog.ForEvent(evt.Format, evt.Holes);
+        var supported = offered.Count > 0;
 
         var teams = await _db.Teams
             .AsNoTracking()
             .Where(t => t.EventId == eventId)
-            .Select(t => new AwardCalculator.TeamRow(t.Id, t.Name))
+            .Select(t => new AwardCalculator.TeamRow(t.Id, t.Name, (int?)t.StartingHole))
             .ToListAsync(ct);
 
         var playerAnon = await _db.Players
@@ -170,16 +170,18 @@ public class AwardsService
                     s.TeamId, s.HoleNumber, FormatScoring.ParseShotDetail(s.PlayerShotsJson)))
                 .ToList();
 
-            computed = AwardCalculator.Compute(teams, players, holes, pars, evt.Holes);
+            computed = evt.Format == EventFormat.Scramble
+                ? AwardCalculator.Compute(teams, players, holes, pars, evt.Holes)
+                : OwnBallAwardCalculator.Compute(evt.Format, teams, players, holes, pars, evt.Holes);
         }
 
         var teamNames  = teams.ToDictionary(t => t.Id, t => t.Name);
         var playerById = players.ToDictionary(p => p.Id);
 
-        var awards = AwardCatalog.All.Select(def =>
+        var awards = offered.Select(def =>
         {
             stored.TryGetValue(def.Key, out var s);
-            var ranking = computed?.Rankings[def.Key] ?? [];
+            var ranking = computed?.Rankings.GetValueOrDefault(def.Key) ?? [];
 
             AwardEntryDto? winner = null;
             var chosen = false;
@@ -242,9 +244,12 @@ public class AwardsService
     }
 
     /// <summary>
-    /// Replaces the event's award settings. Unknown or repeated keys, an
-    /// over-long name, or a winner who isn't a golfer on a team in this
-    /// event are rejected; awards left out return to their defaults.
+    /// Replaces the event's award settings for its format. Unknown or repeated
+    /// keys, an award the event's format doesn't offer, an over-long name, or
+    /// a winner who isn't a golfer on a team in this event are rejected;
+    /// offered awards left out return to their defaults. Settings for awards
+    /// of other formats are kept, so switching an event's format and back
+    /// doesn't lose them.
     /// </summary>
     public async Task<AwardsResponse> SaveAsync(
         Guid orgId, Guid eventId, SaveAwardsRequest request, CancellationToken ct = default)
@@ -256,8 +261,11 @@ public class AwardsService
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in request.Awards)
         {
-            if (AwardCatalog.Find(item.Key) is null)
+            if (AwardCatalog.Find(item.Key) is not { } def)
                 throw new ValidationException($"Unknown award '{item.Key}'.");
+            if (!def.AppliesTo(evt.Format, evt.Holes))
+                throw new ValidationException(
+                    $"'{def.DefaultName}' isn't an award for this event's format.");
             if (!seen.Add(item.Key))
                 throw new ValidationException($"Award '{item.Key}' is listed twice.");
             if ((item.Name?.Trim().Length ?? 0) > AwardCatalog.MaxNameLength)
@@ -293,6 +301,10 @@ public class AwardsService
                 };
             })
             .ToList();
+
+        // Keep what was saved for awards this event doesn't offer now.
+        stored.AddRange(ParseStored(evt.AwardsConfigJson).Values
+            .Where(a => !AwardCatalog.Find(a.Key)!.AppliesTo(evt.Format, evt.Holes)));
 
         evt.AwardsConfigJson = JsonSerializer.Serialize(stored);
         await _db.SaveChangesAsync(ct);

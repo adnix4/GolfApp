@@ -128,10 +128,11 @@ const TAB_REFERENCE = [
       {
         name: 'Awards',
         when: 'Scoring through Completed',
-        desc: 'Record the winner of each hole challenge (team, optional golfer, measurement), and present player awards ranked from the shots each golfer had used: MVP, Big Hitter (drives), Cup Whisperer (putts), Green Monster (approaches) and more. Turn awards on or off, rename them, and pick a winner to settle a tie.',
+        desc: "Record the winner of each hole challenge (team, optional golfer, measurement), and present player awards for the event's format. Scramble: MVP, Big Hitter (drives), Cup Whisperer (putts), Green Monster (approaches) and more. Stroke, Best Ball and Stableford: Flat Stick (fewest putts), Par Machine, Birdie Hunter, Hot Streak and more, plus Anchor, Carried the Team and Clutch for Best Ball and Points Leader for Stableford. Turn awards on or off, rename them, and pick a winner to settle a tie.",
         tips: [
-          "Player awards are for Scramble events. MVP compares each golfer's share of the team's shots to a fair share for the team's size, so 2- and 4-player teams compete evenly.",
-          'The drive, approach and putt awards use the split golfers enter on their phones; holes typed here as totals only count toward MVP.',
+          "Only the awards for the event's format are listed. In a Scramble they count the shots of yours the team used; MVP compares each golfer's share to a fair share for the team's size, so 2- and 4-player teams compete evenly. In Stroke, Best Ball and Stableford they read each golfer's own strokes. Match play has no player awards.",
+          'Most own-ball awards compare scores against par, so the event needs a course attached. Hot Streak, Bounce Back and Strong Finish follow the order each team played, from its shotgun starting hole.',
+          'Awards that read drives, approaches or putts use the split golfers enter on their phones; holes typed here as totals count only toward the awards based on whole scores.',
           'Event staff can record challenge winners; only organizers can change the player awards.',
         ],
       },
