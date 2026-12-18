@@ -160,7 +160,7 @@ services:
     #   is a code addition, not an infrastructure change.
     #   In Phase 1 the Redis connection is established but mostly idle.
     #
-    image: redis:8.12.1-alpine
+    image: redis:8.12.2-alpine
 
     container_name: gfp-redis
 
@@ -217,7 +217,7 @@ services:
     #   pgAdmin is NOT deployed to production — it is a dev-only tool.
     #   The production compose/Railway config does not include this service.
     #
-    image: dpage/pgadmin4:9.19.0
+    image: dpage/pgadmin4:9.20.0
 
     container_name: gfp-pgadmin
 
