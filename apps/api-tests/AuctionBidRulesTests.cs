@@ -432,3 +432,37 @@ public class ComputeExtensionTests
         Assert.True(result!.Value > now);
     }
 }
+
+// ── OpenItemBidStatus (shared by the bid history and the item list, U7i) ──────
+
+public class OpenItemBidStatusTests
+{
+    private static readonly Guid Me    = Guid.NewGuid();
+    private static readonly Guid Other = Guid.NewGuid();
+
+    [Theory]
+    [InlineData(AuctionType.DonationSilent)]
+    [InlineData(AuctionType.DonationLive)]
+    public void A_pledge_is_Pledged_whatever_the_amount(AuctionType type)
+        => Assert.Equal("Pledged", AuctionBidRules.OpenItemBidStatus(type, 99_999, 100, 100, null, Me));
+
+    [Fact]
+    public void A_proxy_max_above_the_price_is_Winning_only_when_I_lead()
+    {
+        // $65 max over a $45 price: "amount >= price" would say Winning for anyone.
+        Assert.Equal("Winning", AuctionBidRules.OpenItemBidStatus(AuctionType.Silent, 4500, 6500, 6500, Me, Me));
+        Assert.Equal("Outbid",  AuctionBidRules.OpenItemBidStatus(AuctionType.Silent, 4500, 6500, 6500, Other, Me));
+        Assert.Equal("Outbid",  AuctionBidRules.OpenItemBidStatus(AuctionType.Silent, 0,    6500, 6500, null, Me));
+    }
+
+    [Fact]
+    public void My_own_superseded_lower_proxy_bid_reads_Outbid_while_I_lead()
+        => Assert.Equal("Outbid", AuctionBidRules.OpenItemBidStatus(AuctionType.Silent, 4500, 3000, 6500, Me, Me));
+
+    [Fact]
+    public void A_live_bid_is_Winning_at_or_above_the_called_price()
+    {
+        Assert.Equal("Winning", AuctionBidRules.OpenItemBidStatus(AuctionType.Live, 7000, 7000, 7000, null, Me));
+        Assert.Equal("Outbid",  AuctionBidRules.OpenItemBidStatus(AuctionType.Live, 7000, 6000, 6000, null, Me));
+    }
+}

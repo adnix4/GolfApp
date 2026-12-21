@@ -18,8 +18,9 @@ namespace WebAPI.Tests;
 /// This read used to be reachable with nothing but a player GUID, which leaked
 /// that golfer's private Silent maxima — the ceiling proxy bidding depends on
 /// staying secret — and it was the last player-scoped endpoint without the
-/// per-player session token every sibling requires. The mobile auction screen
-/// polls it after every refresh, so it is continuously exercised. These tests pin
+/// per-player session token every sibling requires. The mobile My Bids tab
+/// re-reads it on every refresh while open (the item cards take their standing
+/// from the lot list since U7i — see AuctionItemStandingTests). These tests pin
 /// the token requirement and, just as importantly, that a bad token is
 /// indistinguishable from a bad id.
 /// </summary>

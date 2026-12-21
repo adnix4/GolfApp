@@ -140,6 +140,36 @@ public static class AuctionBidRules
     }
 
     /// <summary>
+    /// Where one of a golfer's bids stands on an item that is still OPEN:
+    /// "Pledged" (Fund-a-Need), "Winning" or "Outbid". The one place this is
+    /// decided, shared by the bid history and the personalized item list (U7i),
+    /// so the card colour and the My Bids row can never disagree.
+    /// </summary>
+    /// <remarks>
+    /// On a proxy (Silent) item the golfer's amount is a private ceiling that
+    /// normally sits ABOVE the public price, so "amount ≥ current high" would
+    /// call every trailing bidder a winner, and on a tied max both golfers sit
+    /// at the price while only the earlier one holds the item. So a proxy bid
+    /// is Winning only when the resolved leader is this golfer AND the row is
+    /// their top amount — an earlier, lower bid of their own is superseded.
+    /// A Live lot is called aloud, so its bid is simply at-or-above the price.
+    /// </remarks>
+    public static string OpenItemBidStatus(
+        AuctionType auctionType,
+        int currentHighBidCents,
+        int amountCents,
+        int playerMaxCents,
+        Guid? proxyLeaderPlayerId,
+        Guid playerId)
+    {
+        if (IsDonation(auctionType)) return "Pledged";
+        if (UsesProxyBidding(auctionType))
+            return proxyLeaderPlayerId == playerId && amountCents == playerMaxCents
+                ? "Winning" : "Outbid";
+        return amountCents >= currentHighBidCents ? "Winning" : "Outbid";
+    }
+
+    /// <summary>
     /// Returns the new ClosesAt if the bid-extension rule fires (bid placed within 30s of close),
     /// capped at originalClosesAt + maxExtensionMin. Returns null if no extension applies.
     /// </summary>
