@@ -287,6 +287,15 @@ public class SponsorService
         var sponsorName    = NullIfBlank(request.SponsorName);
         var sponsorLogoUrl = NullIfBlank(request.SponsorLogoUrl);
 
+        // A typed logo URL reaches the phone's scorecard through the public
+        // challenges endpoint, and React Native's Image cannot draw SVG or ICO.
+        // Pull it in and convert to PNG like a pasted sponsor logo (see
+        // CreateSponsorAsync); on any failure, or when it is already one of
+        // ours, the URL stands as typed.
+        var rehosted = _remoteLogos is null ? null : await _remoteLogos.TryRehostAsync(
+            sponsorLogoUrl, "sponsor-logos", $"challenge-{eventId}-{holeNumber}-{DateTime.UtcNow.Ticks}", ct);
+        if (rehosted is not null) sponsorLogoUrl = rehosted;
+
         if (existing is not null)
         {
             existing.Description         = request.Description;

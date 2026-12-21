@@ -31,4 +31,15 @@ describe('public award winners (AW1)', () => {
     expect(challengeResultLabel({ value: 0, notes: null })).toBe('0');
     expect(challengeResultLabel({ value: null, notes: '' })).toBeNull();
   });
+
+  it("adds the challenge type's unit to the measurement", () => {
+    expect(challengeResultLabel({ value: 4.5, notes: 'left of the flag', challengeType: 'ClosestToPin' }))
+      .toBe('4.5 ft · left of the flag');
+    expect(challengeResultLabel({ value: 312, notes: null, challengeType: 'LongestDrive' })).toBe('312 yd');
+    expect(challengeResultLabel({ value: 1, notes: null, challengeType: 'Putting' })).toBe('1 putt');
+    expect(challengeResultLabel({ value: 2, notes: null, challengeType: 'Putting' })).toBe('2 putts');
+    // No meaningful unit, or a type this build doesn't know: the number as entered.
+    expect(challengeResultLabel({ value: 3, notes: null, challengeType: 'BeatThePro' })).toBe('3');
+    expect(challengeResultLabel({ value: 3, notes: null, challengeType: 'SomethingNew' })).toBe('3');
+  });
 });

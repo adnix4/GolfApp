@@ -417,13 +417,24 @@ export interface ChallengeCacheDto {
 
 /**
  * The event's hole challenges, or null when they couldn't be read (offline, a
- * non-2xx such as a Draft event's 404). Null rather than [] so a refetch after
- * a SponsorsVersion change can keep the list on screen instead of wiping it on
- * a dropped request; [] means the organizer really has no challenges.
+ * non-2xx). Null rather than [] so a refetch after a SponsorsVersion change can
+ * keep the list on screen instead of wiping it on a dropped request; [] means
+ * the organizer really has no challenges.
+ *
+ * `auth` is what lets a Draft (test-mode) event answer: the server hides Draft
+ * events from anonymous callers but serves a golfer who joined it, the same
+ * gate as fetchPublicSponsors.
  */
-export async function fetchPublicChallenges(eventCode: string): Promise<ChallengeCacheDto[] | null> {
+export async function fetchPublicChallenges(
+  eventCode: string,
+  auth?: { playerId: string; sessionToken: string },
+): Promise<ChallengeCacheDto[] | null> {
   try {
-    const res = await gfpFetch(`${BASE}/api/v1/pub/events/${eventCode}/challenges`);
+    const res = await gfpFetch(`${BASE}/api/v1/pub/events/${eventCode}/challenges`, {
+      headers: auth
+        ? { 'X-GFP-Player-Id': auth.playerId, 'X-GFP-Session-Token': auth.sessionToken }
+        : undefined,
+    });
     if (!res.ok) return null;
     const data = await res.json();
     return (data.challenges ?? []) as ChallengeCacheDto[];

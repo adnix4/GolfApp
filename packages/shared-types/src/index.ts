@@ -430,7 +430,7 @@ export interface ChallengeResultDTO {
   challengeId: UUID;
   teamId:      UUID;
   playerId:    UUID | null;
-  /** For distance challenges: yards; for putting: number of putts */
+  /** In the challenge type's unit — see challengeUnit (ft, yd or putts). */
   resultValue: number | null;
   resultNotes: string | null;
   recordedAt:  ISOTimestamp;

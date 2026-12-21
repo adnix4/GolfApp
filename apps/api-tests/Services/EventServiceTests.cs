@@ -173,6 +173,81 @@ public class EventServiceTests
             () => c.Svc.GetPublicSponsorsAsync("GALA0001", playerId, "tok-secret"));
     }
 
+    // ── Public challenges: same Draft gate, typed-in sponsor fallback (CH1) ──
+    // Before 2026-12-21 the challenges endpoint 404'd every Draft event, so a
+    // phone in test mode never showed its hole challenges while the sponsors
+    // beside them refreshed fine.
+
+    private static void AddChallenge(Ctx c, short hole, Guid? sponsorId = null,
+        string? sponsorName = null, string? sponsorLogoUrl = null)
+    {
+        c.Db.HoleChallenges.Add(new HoleChallenge
+        {
+            Id = Guid.NewGuid(), EventId = c.EventId, HoleNumber = hole,
+            ChallengeType = ChallengeType.ClosestToPin, Description = $"CTP {hole}",
+            SponsorId = sponsorId, SponsorName = sponsorName, SponsorLogoUrl = sponsorLogoUrl,
+        });
+        c.Db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task GetPublicChallenges_draft_is_hidden_anonymously_but_served_to_a_joined_player()
+    {
+        var c = Build(EventStatus.Draft);
+        AddChallenge(c, 7);
+        var playerId = AddSessionPlayer(c, c.EventId, "tok-secret");
+
+        await Assert.ThrowsAsync<NotFoundException>(() => c.Svc.GetPublicChallengesAsync("GALA0001"));
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => c.Svc.GetPublicChallengesAsync("GALA0001", playerId, "tok-WRONG"));
+
+        var resp = await c.Svc.GetPublicChallengesAsync("GALA0001", playerId, "tok-secret");
+        Assert.Equal((short)7, Assert.Single(resp.Challenges).HoleNumber);
+    }
+
+    [Fact]
+    public async Task GetPublicChallenges_draft_rejects_player_from_another_event_and_cancelled_stays_hidden()
+    {
+        var c = Build(EventStatus.Draft);
+        var otherEvent = Guid.NewGuid();
+        c.Db.Events.Add(new Event
+        {
+            Id = otherEvent, OrgId = c.OrgId, Name = "Other", EventCode = "OTHR0001",
+            Format = EventFormat.Scramble, StartType = EventStartType.Shotgun,
+            Holes = 18, Status = EventStatus.Registration, ConfigJson = "{}",
+        });
+        c.Db.SaveChanges();
+        var outsiderId = AddSessionPlayer(c, otherEvent, "tok-outsider");
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => c.Svc.GetPublicChallengesAsync("GALA0001", outsiderId, "tok-outsider"));
+
+        var cancelled = Build(EventStatus.Cancelled);
+        var playerId = AddSessionPlayer(cancelled, cancelled.EventId, "tok-secret");
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => cancelled.Svc.GetPublicChallengesAsync("GALA0001", playerId, "tok-secret"));
+    }
+
+    [Fact]
+    public async Task GetPublicChallenges_prefers_the_typed_in_sponsor_over_the_linked_one()
+    {
+        var c = Build(EventStatus.Active);
+        AddSponsor(c, "Linked Co", SponsorTier.Gold, "{}");
+        var linked = c.Db.Sponsors.Single();
+        AddChallenge(c, 3, sponsorName: "Typed Co", sponsorLogoUrl: "/uploads/typed.png");
+        AddChallenge(c, 5, sponsorId: linked.Id);
+        AddChallenge(c, 9, sponsorId: linked.Id, sponsorName: "Typed Over Linked");
+
+        var byHole = (await c.Svc.GetPublicChallengesAsync("GALA0001"))
+            .Challenges.ToDictionary(ch => ch.HoleNumber!.Value);
+
+        Assert.Equal("Typed Co", byHole[3].SponsorName);
+        Assert.Equal("/uploads/typed.png", byHole[3].SponsorLogoUrl);
+        Assert.Equal("Linked Co", byHole[5].SponsorName);          // no typed name: the link
+        Assert.Equal(linked.LogoUrl, byHole[5].SponsorLogoUrl);
+        Assert.Equal("Typed Over Linked", byHole[9].SponsorName);  // same rule as the admin view
+        Assert.Equal(linked.LogoUrl, byHole[9].SponsorLogoUrl);    // per field: no typed logo
+    }
+
     // ── Counts projection (perf refactor: no Teams/Players/Scores Includes) ──
 
     private static void SeedRoster(Ctx c)

@@ -7,6 +7,8 @@
  * `final` is false and both lists are empty. A mid-round leader is not a winner.
  */
 
+import { formatChallengeMeasurement } from './eventOptions';
+
 /** A player award's winner. Which awards exist depends on the event's format; Match play has none. */
 export interface PublicAwardWinner {
   key:         string;
@@ -31,7 +33,7 @@ export interface PublicChallengeWinner {
   teamName:         string;
   /** Null when the organizer credited the whole team. */
   playerName:       string | null;
-  /** The organizer's measurement. Entered without a unit, so shown as entered. */
+  /** The organizer's measurement, in the challenge type's unit (challengeUnit). */
   value:            number | null;
   notes:            string | null;
 }
@@ -69,13 +71,16 @@ export function challengeHoleLabel(holeNumber: number | null): string {
 }
 
 /**
- * The winning result as the organizer recorded it: the measurement as entered
- * and the note, joined ("4.5 · 4 ft 6 in from the pin"). Null when neither was
- * recorded. No unit is added — the admin form takes a bare number.
+ * The winning result as the organizer recorded it: the measurement with its
+ * unit, then the note ("4.5 ft · just right of the flag"). Null when neither
+ * was recorded. The unit comes from the challenge type (challengeUnit) — the
+ * admin form labels its field with the same unit, so the number means it.
  */
-export function challengeResultLabel(w: { value: number | null; notes: string | null }): string | null {
+export function challengeResultLabel(w: {
+  value: number | null; notes: string | null; challengeType?: string | null;
+}): string | null {
   const parts = [
-    w.value != null && Number.isFinite(w.value) ? String(w.value) : null,
+    w.value != null && Number.isFinite(w.value) ? formatChallengeMeasurement(w.value, w.challengeType) : null,
     w.notes?.trim() || null,
   ].filter((p): p is string => !!p);
   return parts.length ? parts.join(' · ') : null;

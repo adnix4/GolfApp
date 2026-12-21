@@ -1089,11 +1089,17 @@ public class EventService
     // ── PUBLIC CHALLENGES ─────────────────────────────────────────────────────
 
     /// <summary>
-    /// Returns all hole challenges and their recorded results for a public live view.
-    /// No auth required. 404 for Draft and Cancelled events.
+    /// The event's hole contests for a public view (no results — see below).
+    /// No auth required. 404 for Cancelled events always. Draft (test-mode)
+    /// events are hidden from the anonymous public but served to a caller who
+    /// proves they joined with a per-player session token, the same gate as
+    /// GetPublicSponsorsAsync — otherwise a phone in test mode never showed
+    /// its hole challenges.
     /// </summary>
     public async Task<PublicChallengesResponse> GetPublicChallengesAsync(
         string eventCode,
+        Guid? playerId = null,
+        string? sessionToken = null,
         CancellationToken ct = default)
     {
         // No results here: recorded results and winners stay private until the
@@ -1105,7 +1111,11 @@ public class EventService
                 .ThenInclude(c => c.Sponsor)
             .FirstOrDefaultAsync(e => e.EventCode == eventCode.ToUpperInvariant(), ct);
 
-        if (evt is null || evt.Status is EventStatus.Draft or EventStatus.Cancelled)
+        if (evt is null || evt.Status is EventStatus.Cancelled)
+            throw new NotFoundException($"No event found with code '{eventCode}'.");
+
+        if (evt.Status is EventStatus.Draft &&
+            !await IsJoinedPlayerAsync(evt.Id, playerId, sessionToken, ct))
             throw new NotFoundException($"No event found with code '{eventCode}'.");
 
         var challenges = evt.HoleChallenges
@@ -1117,8 +1127,11 @@ public class EventService
                 HoleNumber       = c.HoleNumber,
                 Description      = c.Description,
                 PrizeDescription = c.PrizeDescription,
-                SponsorName      = c.Sponsor?.Name,
-                SponsorLogoUrl   = c.Sponsor?.LogoUrl,
+                // A sponsor typed on the challenge wins over the linked row —
+                // the admin view (SponsorService.MapToChallengeResponse) and the
+                // awards announcement already read it that way.
+                SponsorName      = c.SponsorName ?? c.Sponsor?.Name,
+                SponsorLogoUrl   = c.SponsorLogoUrl ?? c.Sponsor?.LogoUrl,
             })
             .ToList();
 

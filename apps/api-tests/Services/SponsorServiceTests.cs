@@ -228,6 +228,56 @@ public class SponsorServiceTests
         Assert.Equal(before, c.RealTime.Count);
     }
 
+    /// <summary>Serves one fixed body for any request, recording the URLs asked for.</summary>
+    private sealed class StubHttpFactory(string body, string contentType) : IHttpClientFactory
+    {
+        public List<string> Requested { get; } = [];
+        public HttpClient CreateClient(string name) => new(new Handler(this));
+        private sealed class Handler(StubHttpFactory owner) : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+            {
+                owner.Requested.Add(req.RequestUri!.ToString());
+                var content = new StringContent(owner.body);
+                content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(owner.contentType);
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = content });
+            }
+        }
+        private readonly string body = body;
+        private readonly string contentType = contentType;
+    }
+
+    [Fact]
+    public async Task UpsertChallengeByHole_converts_a_typed_external_logo_to_a_stored_png()
+    {
+        // The typed logo now reaches the phone (public challenges endpoint), and
+        // React Native cannot draw SVG — so it is pulled in and converted, like a
+        // pasted sponsor logo.
+        var c = Build();
+        var http    = new StubHttpFactory(
+            "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'><rect width='10' height='10' fill='red'/></svg>",
+            "image/svg+xml");
+        var storage = new FakeFileStorage();
+        var svc = new SponsorService(c.Db, storage, NullLogger<SponsorService>.Instance, c.RealTime,
+            new GolfFundraiserPro.Api.Common.Images.RemoteLogoFetcher(
+                http, storage, NullLogger<GolfFundraiserPro.Api.Common.Images.RemoteLogoFetcher>.Instance));
+
+        var saved = await svc.UpsertChallengeByHoleAsync(c.OrgId, c.EventId, 4,
+            new UpsertChallengeByHoleRequest
+            {
+                Description = "CTP", SponsorName = "Typed Co", SponsorLogoUrl = "https://logos.example.com/typed.svg",
+            });
+
+        Assert.Equal(["https://logos.example.com/typed.svg"], http.Requested);
+        Assert.StartsWith("/uploads/sponsor-logos/challenge-", saved.SponsorLogoUrl);
+        Assert.EndsWith(".png", saved.SponsorLogoUrl);
+
+        // Saving again with our own URL does not fetch anything.
+        await svc.UpsertChallengeByHoleAsync(c.OrgId, c.EventId, 4,
+            new UpsertChallengeByHoleRequest { Description = "CTP", SponsorLogoUrl = saved.SponsorLogoUrl });
+        Assert.Single(http.Requested);
+    }
+
     [Fact]
     public async Task UpsertChallengeByHole_is_idempotent_per_hole()
     {

@@ -265,7 +265,9 @@ public enum ChallengeType
 {
     /// <summary>
     /// Measured from landing spot to pin. Shortest distance wins.
-    /// Phase 1: admin enters distance in yards manually.
+    /// The admin records the winner's distance in FEET — the unit table that
+    /// labels the form and every winner display is CHALLENGE_UNITS in
+    /// packages/shared-types/src/eventOptions.ts.
     /// Phase 6: GPS measurement automated.
     /// </summary>
     ClosestToPin,

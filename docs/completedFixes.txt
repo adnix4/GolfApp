@@ -201,3 +201,17 @@ CH1. CHALLENGE EDITS REACH JOINED PHONES (2026-12-21) — the "Challenge
      null on a failed read so a dropped refetch keeps the list on screen.
      Setting or clearing a winner does not bump: the public challenge payload
      carries no winners (AW1).
+CH2. CHALLENGES ON THE PHONE (2026-12-21) — the CH1 follow-ups.
+     GET /pub/events/{code}/challenges serves a Draft (test-mode) event to a
+     golfer who joined it (session headers, the same gate as /sponsors), so a
+     phone in test mode shows its hole challenges; anonymous callers still get
+     404. It now prefers the sponsor name/logo typed on the challenge over the
+     linked sponsor row, as the admin view and the awards already did, and a
+     typed external logo URL is pulled in and converted to PNG on save
+     (RemoteLogoFetcher), because the phone cannot draw SVG/ICO. Challenge
+     measurements carry a unit per type — Closest to the Pin and Straightest
+     Drive in feet, Longest Drive in yards, Putting in putts, none for Beat
+     the Pro / Hole in One (CHALLENGE_UNITS in shared-types): the admin form
+     labels its field with it and the admin, web and phone winner lines append
+     it. Checked on local Postgres (Draft anonymous/wrong token/joined,
+     typed vs linked sponsor).
