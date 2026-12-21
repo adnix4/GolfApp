@@ -1,12 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLiveLeaderboard } from '@gfp/shared-types';
+import { hasPublicWinners, useLiveLeaderboard } from '@gfp/shared-types';
 import type {
   PublicAuctionItem, PublicAwards, PublicEventData, PublicIndividualEntry, PublicLeaderboard, PublicLeaderboardEntry,
 } from '@/lib/api';
 import {
-  deviceHeaders, fetchPublicAuctionItems, fetchPublicEventFresh, fetchPublicEventStatus,
+  deviceHeaders, fetchPublicAuctionItems, fetchPublicAwards, fetchPublicEventFresh, fetchPublicEventStatus,
 } from '@/lib/api';
 import {
   buildThemeCss, buildTvThemeCss, cssKeyframes, hio, nm, tv,
@@ -16,6 +16,8 @@ import EventTicker from './EventTicker';
 import UpdatedAgo from './UpdatedAgo';
 import AwardsCard from '../AwardsCard';
 import { useTvAutoScroll } from './tvAutoScroll';
+import TvWinnersPanel from './TvWinnersPanel';
+import { activeTvSlide, nextTvSlide, type TvSlide } from './tvSlides';
 
 const FALLBACK_POLL_MS = 15_000; // spec: 15-second SSE/HTTP fallback when WebSocket unavailable
 
@@ -26,6 +28,9 @@ const FALLBACK_POLL_MS = 15_000; // spec: 15-second SSE/HTTP fallback when WebSo
  * nothing, while the standings are what they are actually watching.
  */
 const AUCTION_FALLBACK_POLL_MS = 60_000;
+
+/** Retry cadence for the winners when the board saw the event complete but the fetch failed. */
+const AWARDS_RETRY_MS = 60_000;
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
 
@@ -51,7 +56,7 @@ export default function ScoresPoller({
   event,
   initialLeaderboard,
   initialAuctionItems,
-  awards = null,
+  awards: initialAwards = null,
   eventCode,
   tvMode = false,
 }: {
@@ -63,6 +68,12 @@ export default function ScoresPoller({
   eventCode:           string;
   tvMode?:             boolean;
 }) {
+  // Lifecycle status, live. SSR alone froze it: a board left running from the
+  // round into the ceremony kept its LIVE pill and never showed the winners.
+  // Lower-cased like the SSR value (the server sends "Completed").
+  const [eventStatus, setEventStatus] = useState(event.status);
+  const applyStatus = useCallback((s: string) => setEventStatus(s.toLowerCase()), []);
+
   // Live sponsor list — seeded from SSR, refreshed when the event's
   // SponsorsVersion bumps (via the SponsorsChanged signal, or the poll
   // fallback while the socket is down) so a sponsor added mid-event appears
@@ -84,9 +95,13 @@ export default function ScoresPoller({
    */
   const checkSponsorsVersion = useCallback(async () => {
     const status = await fetchPublicEventStatus(eventCode);
-    if (!status || status.sponsorsVersion === sponsorsVersionRef.current) return;
+    if (!status) return;
+    // The same single-row read carries the lifecycle status, so the fallback
+    // notices the event completing too.
+    applyStatus(status.status);
+    if (status.sponsorsVersion === sponsorsVersionRef.current) return;
     await refreshSponsors();
-  }, [eventCode, refreshSponsors]);
+  }, [eventCode, refreshSponsors, applyStatus]);
 
   // Open auction lots for the ticker. Unlike sponsors there's no version
   // counter to compare against, so every signal costs a refetch — hence the
@@ -129,6 +144,7 @@ export default function ScoresPoller({
     },
     // Reuses this hook's socket rather than opening a second one for the ticker.
     onAuctionChanged: scheduleAuctionRefresh,
+    onEventStatusChanged: applyStatus,
   });
 
   // Poll fallback: while the hub is disconnected, check for a sponsor change on
@@ -159,7 +175,8 @@ export default function ScoresPoller({
     return () => clearInterval(id);
   }, [connected, refreshAuction]);
 
-  const tableRef = useRef<HTMLDivElement>(null);
+  const tableRef   = useRef<HTMLDivElement>(null);
+  const winnersRef = useRef<HTMLElement>(null);
 
   // Reconstruct the leaderboard object the rest of the page expects — keep
   // the SSR metadata (eventId/eventName/status) and swap in fresh standings.
@@ -181,14 +198,51 @@ export default function ScoresPoller({
     return () => clearTimeout(id);
   }, [hioAlert, dismissHioAlert]);
 
+  const isLive      = ['active', 'scoring'].includes(eventStatus);
+  const isCompleted = eventStatus === 'completed';
+  const standings   = leaderboard?.standings ?? [];
+
+  // ── Winners (AW1) ───────────────────────────────────────────────────────────
+  // SSR fetches them for a page opened after the event completed. A board that
+  // was already up when it completed fetches them here, retrying while the
+  // fetch fails (or the API doesn't yet call them final) so the ceremony slide
+  // still turns up.
+  const [awards, setAwards] = useState(initialAwards);
+  const awardsFinal = awards?.final ?? false;
+  useEffect(() => {
+    if (!isCompleted || awardsFinal) return;
+    let cancelled = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      const fresh = await fetchPublicAwards(eventCode, { fresh: true });
+      if (cancelled) return;
+      if (fresh?.final) setAwards(fresh);
+      else retry = setTimeout(load, AWARDS_RETRY_MS);
+    };
+    load();
+    return () => { cancelled = true; if (retry) clearTimeout(retry); };
+  }, [isCompleted, awardsFinal, eventCode]);
+
+  // ── TV slide rotation (AW1) ────────────────────────────────────────────────
+  // Completed with winners: the board alternates the final standings and the
+  // winners, switching when the panel on screen finishes a pass.
+  const [requestedSlide, setRequestedSlide] = useState<TvSlide>('standings');
+  const slide = activeTvSlide({
+    requested:    requestedSlide,
+    tvMode,
+    completed:    isCompleted,
+    hasWinners:   hasPublicWinners(awards),
+    hasStandings: standings.length > 0,
+  });
+  const advanceSlide = useCallback(() => setRequestedSlide(nextTvSlide), []);
+
   // ── TV mode auto-scroll ────────────────────────────────────────────────────
   // Nobody is at a TV to scroll it, so a field taller than the screen cycles
-  // through on its own (see tvAutoScroll.ts).
-  useTvAutoScroll(tableRef, tvMode);
-
-  const isLive      = ['active', 'scoring'].includes(event.status);
-  const isCompleted = event.status === 'completed';
-  const standings   = leaderboard?.standings ?? [];
+  // through on its own (see tvAutoScroll.ts). Only the panel on screen runs;
+  // the end of its pass is the cue to rotate. With nothing to rotate to the
+  // cue is a no-op, because activeTvSlide holds the standings.
+  useTvAutoScroll(tableRef,   tvMode && slide === 'standings', advanceSlide);
+  useTvAutoScroll(winnersRef, tvMode && slide === 'winners',   advanceSlide);
   // Stroke Play is individual (Rule 3.3, U8): the golfers ARE the board.
   // Stableford ranks on points, scored per golfer and summed.
   const format      = leaderboard?.format ?? event.format;
@@ -268,13 +322,15 @@ export default function ScoresPoller({
 
         {/* ── TABLE ── */}
         <main style={st.main}>
-          {standings.length === 0 ? (
+          {slide === 'winners' && awards ? (
+            <TvWinnersPanel ref={winnersRef} awards={awards} />
+          ) : standings.length === 0 ? (
             <div style={st.empty}>
               <p style={st.emptyIcon}>🏆</p>
               <p style={st.emptyText}>No scores submitted yet.</p>
             </div>
           ) : golfers ? (
-            <div ref={tableRef} style={st.tableWrap}>
+            <div ref={tableRef} style={st.tableWrap} className={tvMode ? 'gfp-motion' : undefined}>
               <table style={st.table}>
                 <thead>
                   <tr>
@@ -295,7 +351,7 @@ export default function ScoresPoller({
               </table>
             </div>
           ) : (
-            <div ref={tableRef} style={st.tableWrap}>
+            <div ref={tableRef} style={st.tableWrap} className={tvMode ? 'gfp-motion' : undefined}>
               <table style={st.table}>
                 <thead>
                   <tr>

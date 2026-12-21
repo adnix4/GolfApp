@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { PublicAuctionItem, PublicEventData } from '@/lib/api';
 import { resolveMedia } from '@/lib/api';
 import { nm, tv } from './scoresPollerStyles';
-import { buildCells, type Cell } from './tickerCells';
+import { buildCells, tickerDurationS, type Cell } from './tickerCells';
 
 /**
  * One continuous marquee across the live scoreboard, carrying the event's
@@ -21,11 +21,6 @@ import { buildCells, type Cell } from './tickerCells';
  * Sponsors lead: they paid for placement and their entry is static, so a
  * consistent position is worth more to them than proximity to the bidding.
  */
-
-/** Seconds of travel per cell — the cycle grows with the content so a long list
- *  doesn't turn into a blur, and a short one doesn't crawl. */
-const SECONDS_PER_CELL = 6;
-const MIN_DURATION_S   = 20;
 
 export default function EventTicker({
   sponsors,
@@ -53,7 +48,9 @@ export default function EventTicker({
 
   if (cells.length === 0) return null;
 
-  const durationS = Math.max(MIN_DURATION_S, cells.length * SECONDS_PER_CELL);
+  // Loop length is capped near a minute so no sponsor waits much longer than
+  // that between appearances (U7e) — see tickerDurationS.
+  const durationS = tickerDurationS(cells);
 
   const renderCell = (cell: Cell) => {
     switch (cell.kind) {

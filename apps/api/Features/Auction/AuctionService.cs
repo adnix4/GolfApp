@@ -232,7 +232,16 @@ public class AuctionService
 
         if (req.Title               is not null) item.Title               = req.Title;
         if (req.Description         is not null) item.Description         = req.Description;
-        if (req.PhotoUrls           is not null) item.PhotoUrlsJson        = JsonSerializer.Serialize(req.PhotoUrls);
+        if (req.PhotoUrls is not null)
+        {
+            item.PhotoUrlsJson = JsonSerializer.Serialize(req.PhotoUrls);
+            // Drop thumbnails for photos the organizer removed, so the map only
+            // ever describes photos the item still has.
+            var thumbs = ReadThumbnails(item.PhotoThumbnailsJson);
+            var kept   = thumbs.Where(t => req.PhotoUrls.Contains(t.Key))
+                               .ToDictionary(t => t.Key, t => t.Value);
+            if (kept.Count != thumbs.Count) item.PhotoThumbnailsJson = JsonSerializer.Serialize(kept);
+        }
         if (req.StartingBidCents    is not null) item.StartingBidCents     = req.StartingBidCents.Value;
         if (req.BidIncrementCents   is not null) item.BidIncrementCents    = req.BidIncrementCents.Value;
         if (req.BuyNowPriceCents is not null)
@@ -306,6 +315,22 @@ public class AuctionService
         // while looking fine on web and admin. See Common/Images/ImageNormalizer.
         await using var source = file.OpenReadStream();
         await using var png    = await ImageNormalizer.ToPngAsync(source, file.ContentType, ct);
+
+        // The small copy the scoreboard ticker shows (U7f). Made BEFORE the
+        // photo is saved: the S3 client closes the stream it uploads, so the
+        // PNG can't be read a second time afterwards. Best effort — without a
+        // thumbnail the ticker loads the full image, as it always did.
+        MemoryStream? thumb = null;
+        try
+        {
+            thumb = await ImageNormalizer.ToThumbnailAsync(png, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Thumbnail failed for auction item {ItemId}; the full image will be shown", itemId);
+        }
+        png.Position = 0;
+
         var filename = $"{itemId}-{Guid.NewGuid()}{ImageNormalizer.PngExtension}";
         var url      = await _storage.SaveAsync(
             "auction-photos", filename, png, ImageNormalizer.PngContentType, ct: ct);
@@ -315,6 +340,27 @@ public class AuctionService
                        ?? new List<string>();
         existing.Add(url);
         item.PhotoUrlsJson = JsonSerializer.Serialize(existing);
+
+        if (thumb is not null)
+        {
+            await using (thumb)
+            {
+                try
+                {
+                    var thumbUrl = await _storage.SaveAsync(
+                        "auction-photos",
+                        Path.GetFileNameWithoutExtension(filename) + "-thumb" + ImageNormalizer.ThumbnailExtension,
+                        thumb, ImageNormalizer.ThumbnailContentType, ct: ct);
+                    var thumbs = ReadThumbnails(item.PhotoThumbnailsJson);
+                    thumbs[url] = thumbUrl;
+                    item.PhotoThumbnailsJson = JsonSerializer.Serialize(thumbs);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "Saving the thumbnail failed for auction item {ItemId} photo {Url}; the full image will be shown", itemId, url);
+                }
+            }
+        }
         await _db.SaveChangesAsync(ct);
         await BroadcastItemsChangedAsync(eventId, item.Id, ct);
 
@@ -1333,6 +1379,14 @@ public class AuctionService
         return leaders;
     }
 
+    /// <summary>The photo URL → thumbnail URL map; empty for a missing or unreadable value.</summary>
+    private static Dictionary<string, string> ReadThumbnails(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) return new();
+        try { return JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new(); }
+        catch (JsonException) { return new(); }
+    }
+
     private static AuctionItemResponse MapItem(
         Domain.Entities.AuctionItem i,
         IReadOnlyDictionary<Guid, int>? donationTotals = null)
@@ -1340,6 +1394,7 @@ public class AuctionService
         var photos = string.IsNullOrEmpty(i.PhotoUrlsJson)
             ? new List<string>()
             : JsonSerializer.Deserialize<List<string>>(i.PhotoUrlsJson) ?? new();
+        var thumbs = ReadThumbnails(i.PhotoThumbnailsJson);
 
         List<int>? denominations = null;
         if (!string.IsNullOrEmpty(i.DonationDenominationsJson))
@@ -1352,6 +1407,7 @@ public class AuctionService
             Title                 = i.Title,
             Description           = i.Description,
             PhotoUrls             = photos,
+            PhotoThumbnailUrls    = photos.Select(p => thumbs.GetValueOrDefault(p)).ToList(),
             AuctionType           = i.AuctionType.ToString(),
             Status                = i.Status.ToString(),
             StartingBidCents      = i.StartingBidCents,

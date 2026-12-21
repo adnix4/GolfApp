@@ -82,6 +82,13 @@ export interface UseLiveLeaderboardOptions<TStanding, TIndividual = never> {
    * broadcast, so debounce if a burst matters to you.
    */
   onAuctionChanged?: () => void;
+  /**
+   * Called when the hub emits 'EventStatusChanged' with the event's new
+   * lifecycle status, as the server spells it ("Scoring", "Completed").
+   * A board left running through the end of the round needs this to stop
+   * claiming it is live and to bring up the winners (AW1) without a reload.
+   */
+  onEventStatusChanged?: (status: string) => void;
 }
 
 export interface UseLiveLeaderboardResult<TStanding, TIndividual = never> {
@@ -120,6 +127,7 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
     fetchStandings,
     onSponsorsChanged,
     onAuctionChanged,
+    onEventStatusChanged,
   } = opts;
 
   const [standings, setStandings]     = useState<TStanding[] | null>(initialStandings);
@@ -144,6 +152,9 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
 
   const auctionChangedRef = useRef(onAuctionChanged);
   useEffect(() => { auctionChangedRef.current = onAuctionChanged; }, [onAuctionChanged]);
+
+  const statusChangedRef = useRef(onEventStatusChanged);
+  useEffect(() => { statusChangedRef.current = onEventStatusChanged; }, [onEventStatusChanged]);
 
   /**
    * One-shot fetch on an explicit user action (pull to refresh).
@@ -208,6 +219,10 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
       sponsorsChangedRef.current?.(payload?.version ?? 0);
     });
 
+    hub.on('EventStatusChanged', (payload: { status?: string }) => {
+      if (payload?.status) statusChangedRef.current?.(payload.status);
+    });
+
     // Every auction broadcast collapses to the same "something moved" signal.
     // Registered unconditionally: reading the ref here to decide would freeze
     // the decision at mount, and these handlers are a no-op when no consumer
@@ -221,7 +236,8 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
     // LeaderboardRefreshed, so no-op the rest to avoid SignalR "no client method
     // found" warnings on every score.
     silenceUnhandledHubEvents(hub, [
-      'LeaderboardRefreshed', 'HoleInOneAlert', 'SponsorsChanged', ...AUCTION_HUB_EVENTS,
+      'LeaderboardRefreshed', 'HoleInOneAlert', 'SponsorsChanged', 'EventStatusChanged',
+      ...AUCTION_HUB_EVENTS,
     ]);
 
     hub.onreconnecting(() => setConnected(false));

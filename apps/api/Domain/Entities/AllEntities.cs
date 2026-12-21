@@ -1026,6 +1026,16 @@ public class AuctionItem
     [Column("photo_urls", TypeName = "jsonb")]
     public string PhotoUrlsJson { get; set; } = "[]";
 
+    /// <summary>
+    /// JSONB object mapping a photo URL to its small WebP copy (U7f), for the
+    /// photos uploaded through the API since thumbnails existed. Keyed by URL
+    /// rather than kept as a parallel list because an organizer can reorder or
+    /// remove photos through PhotoUrls, and a pasted external URL never has
+    /// one. A photo with no entry falls back to the full image.
+    /// </summary>
+    [Column("photo_thumbnails", TypeName = "jsonb")]
+    public string PhotoThumbnailsJson { get; set; } = "{}";
+
     [Column("auction_type")]
     public AuctionType AuctionType { get; set; }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 /**
  * TV-mode standings auto-scroll.
@@ -28,6 +28,12 @@ export const DWELL_BOTTOM_MS    = 4_000;
 export const FADE_MS            = 500;
 /** Reduced motion: how long each page stays on screen. */
 export const PAGE_DWELL_MS      = 8_000;
+/**
+ * A panel that fits on one screen never scrolls, so it has no natural end. It
+ * counts as one pass after this long — what the board's slide rotation (AW1)
+ * waits for before moving on.
+ */
+export const FIT_CYCLE_MS       = 20_000;
 
 export type AutoScrollPhase = 'dwell' | 'scroll' | 'fadeOut' | 'fadeIn';
 
@@ -54,6 +60,13 @@ export interface AutoScrollOutput {
   state:     AutoScrollState;
   scrollTop: number;
   opacity:   number;
+  /**
+   * True on the one frame a full pass ends: the moment the board is fully
+   * faded out before the jump back to the top, the reduced-motion flip from
+   * the last page back to the first, or FIT_CYCLE_MS on a panel that fits.
+   * Each is a point where swapping in a different panel can't cut anything off.
+   */
+  cycleEnded?: boolean;
 }
 
 export function initialAutoScroll(now: number): AutoScrollState {
@@ -67,8 +80,9 @@ export function nextAutoScroll(s: AutoScrollState, f: AutoScrollFrame): AutoScro
 
   // Everything fits (or a refresh removed rows until it did): sit still at the top.
   if (f.max <= 1) {
-    const state = s.phase === 'dwell' && s.pos === 0 ? s : at('dwell', 0);
-    return { state, scrollTop: 0, opacity: 1 };
+    if (s.phase !== 'dwell' || s.pos !== 0) return { state: at('dwell', 0), scrollTop: 0, opacity: 1 };
+    if (f.now - s.phaseStart < FIT_CYCLE_MS) return { state: s, scrollTop: 0, opacity: 1 };
+    return { state: at('dwell', 0), scrollTop: 0, opacity: 1, cycleEnded: true };
   }
 
   // A refresh can shorten the table while we're further down than its new end.
@@ -82,7 +96,7 @@ export function nextAutoScroll(s: AutoScrollState, f: AutoScrollFrame): AutoScro
     if (s.phase !== 'dwell') return { state: at('dwell', pos), scrollTop: pos, opacity: 1 };
     if (elapsed < PAGE_DWELL_MS) return { state: { ...s, pos }, scrollTop: pos, opacity: 1 };
     const next = atEnd ? 0 : Math.min(pos + Math.max(f.page, 1), f.max);
-    return { state: at('dwell', next), scrollTop: next, opacity: 1 };
+    return { state: at('dwell', next), scrollTop: next, opacity: 1, cycleEnded: atEnd };
   }
 
   switch (s.phase) {
@@ -103,7 +117,7 @@ export function nextAutoScroll(s: AutoScrollState, f: AutoScrollFrame): AutoScro
     case 'fadeOut': {
       if (elapsed < FADE_MS) return { state: { ...s, pos }, scrollTop: pos, opacity: 1 - elapsed / FADE_MS };
       // Fully faded out: jump to the top where nobody can see it happen.
-      return { state: at('fadeIn', 0), scrollTop: 0, opacity: 0 };
+      return { state: at('fadeIn', 0), scrollTop: 0, opacity: 0, cycleEnded: true };
     }
     case 'fadeIn': {
       if (elapsed < FADE_MS) return { state: { ...s, pos: 0 }, scrollTop: 0, opacity: elapsed / FADE_MS };
@@ -117,7 +131,16 @@ export function nextAutoScroll(s: AutoScrollState, f: AutoScrollFrame): AutoScro
  * overflow (overflow: hidden) and have a bounded height, or there is nothing
  * to scroll. Its <thead> should be sticky so the column labels stay put.
  */
-export function useTvAutoScroll(ref: RefObject<HTMLElement | null>, enabled: boolean): void {
+export function useTvAutoScroll(
+  ref: RefObject<HTMLElement | null>,
+  enabled: boolean,
+  /** Called each time a full pass ends (see AutoScrollOutput.cycleEnded). */
+  onCycleEnd?: () => void,
+): void {
+  // In a ref so a fresh closure each render doesn't restart the loop.
+  const cycleEndRef = useRef(onCycleEnd);
+  useEffect(() => { cycleEndRef.current = onCycleEnd; }, [onCycleEnd]);
+
   useEffect(() => {
     if (!enabled) return;
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -157,6 +180,7 @@ export function useTvAutoScroll(ref: RefObject<HTMLElement | null>, enabled: boo
       if (Math.abs(el.scrollTop - out.scrollTop) >= 0.5) el.scrollTop = out.scrollTop;
       const opacity = out.opacity >= 1 ? '' : out.opacity.toFixed(3);
       if (el.style.opacity !== opacity) el.style.opacity = opacity;
+      if (out.cycleEnded) cycleEndRef.current?.();
     }
 
     return () => {

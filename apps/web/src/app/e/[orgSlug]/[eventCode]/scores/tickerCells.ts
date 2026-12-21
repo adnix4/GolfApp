@@ -40,7 +40,9 @@ export function buildCells(
       // ballroom better than the words "Bidding now", and the price beside it
       // already says the lot is live.
       label:  donation ? 'Fund a need' : 'Bidding now',
-      photoUrl: item.photoUrls?.[0] ?? null,
+      // The small copy when there is one (U7f): the ticker shows this at
+      // 64x44, and the full photo can be a 2048px PNG.
+      photoUrl: item.photoThumbnailUrls?.[0] ?? item.photoUrls?.[0] ?? null,
       amount: donation
         ? `${formatCents(item.totalRaisedCents)} raised${
             item.goalCents ? ` of ${formatCents(item.goalCents)}` : ''}`
@@ -72,4 +74,40 @@ export function buildCells(
   if (cells.length > 0) cells.push({ kind: 'gap', key: 'g-end' });
 
   return cells;
+}
+
+// ── LOOP LENGTH (U7e) ─────────────────────────────────────────────────────────
+
+/**
+ * How long one full loop of the strip should take. A sponsor waits a whole
+ * loop between appearances, so this is the wait the room sees. The strip used
+ * to give every cell a flat 6 s, so a typical event (4 sponsors, 8 lots) ran a
+ * ~96 s loop and the last sponsor in it waited over a minute and a half.
+ */
+export const TICKER_TARGET_CYCLE_S = 60;
+/** Never slower than the old flat rate: a short strip shouldn't crawl. */
+export const TICKER_MAX_SECONDS_PER_CELL = 6;
+/**
+ * Never faster than this, however long the list. At 3.5 s a TV-sized cell
+ * moves about 110 px/s, which still leaves each one on a 1080p screen for
+ * over 15 s. Past ~17 cells the loop grows again rather than turning into a
+ * blur; splitting sponsors and lots into two tracks is the next step if one
+ * ever needs to.
+ */
+export const TICKER_MIN_SECONDS_PER_CELL = 3.5;
+export const TICKER_MIN_DURATION_S = 20;
+
+/**
+ * Seconds for one loop. Counts headings, sponsors and lots; the section gaps
+ * are spacing, and counting them as cells (as the old formula did) lengthened
+ * the loop without putting anything more on screen.
+ */
+export function tickerDurationS(cells: Cell[]): number {
+  const content = cells.filter(c => c.kind !== 'gap').length;
+  if (content === 0) return TICKER_MIN_DURATION_S;
+  const perCell = Math.min(
+    TICKER_MAX_SECONDS_PER_CELL,
+    Math.max(TICKER_MIN_SECONDS_PER_CELL, TICKER_TARGET_CYCLE_S / content),
+  );
+  return Math.max(TICKER_MIN_DURATION_S, Math.round(content * perCell));
 }

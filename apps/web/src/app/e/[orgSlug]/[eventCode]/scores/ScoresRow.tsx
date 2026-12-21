@@ -2,7 +2,7 @@
 
 import { memo } from 'react';
 import type { PublicIndividualEntry, PublicLeaderboardEntry } from '@/lib/api';
-import { tvRowStyles, tvCellStyles, nmRowStyles, nmCellStyles } from './scoresPollerStyles';
+import { tvRowStyles, tvCellStyles, nmRowStyles, nmCellStyles, TV_GOOD, TV_BAD } from './scoresPollerStyles';
 
 /**
  * One leaderboard row, memoized with a custom equality check on the fields
@@ -23,11 +23,12 @@ interface RowProps {
   stableford?: boolean;
 }
 
+// TV: derived against the event's tinted board (U7g), not fixed literals.
 function toParColorFor(toPar: number, tvMode: boolean): string {
   return toPar < 0
-    ? (tvMode ? '#3fb950' : '#27ae60')
+    ? (tvMode ? TV_GOOD : '#27ae60')
     : toPar > 0
-      ? (tvMode ? '#f85149' : '#e74c3c')
+      ? (tvMode ? TV_BAD : '#e74c3c')
       : (tvMode ? '#e6edf3' : '#1a1a2e');
 }
 

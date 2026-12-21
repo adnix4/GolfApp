@@ -82,6 +82,36 @@ U7i. ONE EXTRA REQUEST PER AUCTION REFRESH (2026-12-21) — the public lot
 U7j. STATUS TRAILED THE PRICE (2026-12-21) — closed by U7i: the status now
      arrives in the same response as the price, and a failed history fetch no
      longer blanks the card's tone or max line.
+U7e. TICKER LOOP TOO LONG (2026-12-21) — the loop no longer gives every cell
+     a flat 6 s. tickerDurationS (tickerCells.ts) aims for a 60 s loop, at
+     between 3.5 and 6 s a cell, and does not count the section gaps. A
+     typical event (4 sponsors, 8 lots) went from ~96 s to 60 s; a short
+     strip is no slower than before. Past ~17 cells the loop grows again
+     rather than blur; two tracks is the next step if one ever needs it.
+U7f. TICKER LOADED FULL-SIZE LOT PHOTOS (2026-12-21) — an auction photo upload
+     also stores a 320px lossy WebP (alpha kept,
+     ImageNormalizer.ToThumbnailAsync), made before the PNG is saved because
+     the S3 client closes the stream it uploads. auction_items.photo_thumbnails
+     (jsonb, photo URL → thumbnail URL; migration Phase21) records it, pruned
+     when an organizer removes a photo. Items return photoThumbnailUrls index
+     for index with photoUrls (null for older uploads and pasted URLs); the
+     ticker prefers it. Uploads were already immutable-cached, so the "re-
+     downloads on every reload" half no longer held. Checked on Postgres:
+     thumbnails served as image/webp with the immutable header, and the
+     ticker loads them.
+U7g. TV STATUS COLOURS (2026-12-21) — buildTvThemeCss derives the to-par
+     green/red, the price green and the dimmed text against the tinted
+     board (AA on every surface), and rings the LIVE / Final badge in the
+     header's text colour when its fill is under 3:1 against the brand
+     header. The fixed values are the unthemed fallbacks. tvTheme.test.ts
+     holds both to the contract on nine palettes, including brands that match
+     the badges; the contrast-lint opt-out on the TV styles is gone. Seen in
+     Edge on a dark red brand (LIVE and Final ringed).
+U7h. TV LOGO SIZE (2026-12-21) — admin's event and org branding screens warn
+     under the logo preview when it is too small for the TV header (64 px
+     tall / 220 wide, planned at 2x), naming its size and the size to upload
+     (logoSize.ts; SVG URLs are never flagged). Checked in admin web: 32x32
+     warns, 600x200 and SVG don't.
 U7k. "WINNING" / "OUTBID" WORDS (2026-11-06) — kept by decision; colour alone
      fails colour-blind golfers and sunlight.
 U7l. OFFLINE BIDS (2026-10-28) — queue built for Silent lots and pledges
@@ -214,6 +244,18 @@ CH1. CHALLENGE EDITS REACH JOINED PHONES (2026-12-21) — the "Challenge
      null on a failed read so a dropped refetch keeps the list on screen.
      Setting or clearing a winner does not bump: the public challenge payload
      carries no winners (AW1).
+AW1-TV. WINNERS ON THE TV BOARD (2026-12-21) — once the event is Completed
+     and something was won, the TV board alternates the final standings and a
+     winners slide (TvWinnersPanel: hole challenges, then player awards, the
+     golfer on a big line and the team beneath). It switches when the panel
+     on screen finishes an auto-scroll pass (tvAutoScroll cycleEnded: fully
+     faded out, the reduced-motion wrap, or 20 s on a panel that fits), so
+     neither is cut off mid-scroll. The board also follows the event's status
+     live now: useLiveLeaderboard takes onEventStatusChanged, the poll
+     fallback reads status from /status, and a board left running into the
+     ceremony drops LIVE for Final and fetches the winners (retrying until
+     final) without a reload. Checked in Edge: completed via the API with the
+     board open, Final in under 1 s, winners slide 8 s later.
 CH2. CHALLENGES ON THE PHONE (2026-12-21) — the CH1 follow-ups.
      GET /pub/events/{code}/challenges serves a Draft (test-mode) event to a
      golfer who joined it (session headers, the same gate as /sponsors), so a

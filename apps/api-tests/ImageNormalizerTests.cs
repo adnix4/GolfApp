@@ -167,4 +167,60 @@ public class ImageNormalizerTests
     [InlineData(null, false)]
     public void Reports_what_it_supports(string? contentType, bool expected) =>
         Assert.Equal(expected, ImageNormalizer.IsSupported(contentType));
+
+    // ── THUMBNAILS (U7f) ─────────────────────────────────────────────────────
+
+    private static void AssertIsWebp(MemoryStream webp)
+    {
+        Assert.True(webp.Length > 0);
+        Assert.Equal(0, webp.Position);
+        var header = new byte[12];
+        webp.ReadExactly(header);
+        Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(header, 0, 4));
+        Assert.Equal("WEBP", System.Text.Encoding.ASCII.GetString(header, 8, 4));
+        webp.Position = 0;
+    }
+
+    [Fact]
+    public async Task Thumbnail_is_a_webp_capped_at_the_thumbnail_edge()
+    {
+        using var source = MakeRaster("png", width: 2048, height: 1536);
+        using var png    = await ImageNormalizer.ToPngAsync(source, "image/png");
+        using var thumb  = await ImageNormalizer.ToThumbnailAsync(png);
+
+        AssertIsWebp(thumb);
+        using var decoded = Image.Load<Rgba32>(thumb);
+        Assert.Equal(ImageNormalizer.ThumbnailMaxDimension, decoded.Width);
+        Assert.Equal(240, decoded.Height);       // aspect ratio kept
+        Assert.True(thumb.Length < png.Length);
+    }
+
+    [Fact]
+    public async Task Thumbnail_never_upscales()
+    {
+        using var source = MakeRaster("png", width: 100, height: 60);
+        using var thumb  = await ImageNormalizer.ToThumbnailAsync(source);
+
+        using var decoded = Image.Load<Rgba32>(thumb);
+        Assert.Equal(100, decoded.Width);
+        Assert.Equal(60,  decoded.Height);
+    }
+
+    [Fact]
+    public async Task Thumbnail_keeps_transparency()
+    {
+        // Left half clear, right half opaque — a logo-on-transparency lot photo.
+        using var img = new Image<Rgba32>(400, 200);
+        for (var y = 0; y < 200; y++)
+        for (var x = 200; x < 400; x++)
+            img[x, y] = new Rgba32(218, 31, 51, 255);
+        using var source = new MemoryStream();
+        await img.SaveAsPngAsync(source);
+        source.Position = 0;
+
+        using var thumb   = await ImageNormalizer.ToThumbnailAsync(source);
+        using var decoded = Image.Load<Rgba32>(thumb);
+        Assert.Equal(0,   decoded[decoded.Width / 4,     decoded.Height / 2].A);
+        Assert.Equal(255, decoded[decoded.Width * 3 / 4, decoded.Height / 2].A);
+    }
 }
