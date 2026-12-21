@@ -36,15 +36,17 @@ public record AuctionItemResponse
 }
 
 /// <summary>
-/// One golfer's position on an open lot (U7i). <see cref="MaxCents"/> is their
-/// highest amount — on a Silent lot a PRIVATE ceiling, which is why this is only
-/// ever sent back to the golfer who set it. <see cref="Status"/> is
-/// Winning / Outbid / Pledged, from AuctionBidRules.OpenItemBidStatus.
+/// One golfer's position on an open lot (U7i). <see cref="AmountCents"/> is
+/// their standing amount: on a bid lot their highest bid — on a Silent lot a
+/// PRIVATE ceiling, which is why this is only ever sent back to the golfer who
+/// set it — and on a Fund-a-Need lot the TOTAL they have pledged, because
+/// pledges stack. <see cref="Status"/> is Winning / Outbid / Pledged, from
+/// AuctionBidRules.OpenItemBidStatus.
 /// </summary>
 public record MyItemStanding
 {
-    public int    MaxCents { get; init; }
-    public string Status   { get; init; } = string.Empty;
+    public int    AmountCents { get; init; }
+    public string Status      { get; init; } = string.Empty;
 }
 
 public record CreateAuctionItemRequest

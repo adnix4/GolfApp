@@ -326,12 +326,12 @@ describe('fetchAuctionItems', () => {
     expect(headers['X-GFP-Player-Id']).toBeUndefined();
     expect(headers['X-GFP-Session-Token']).toBeUndefined();
 
-    mockOk([{ ...AUCTION_ITEM, mine: { maxCents: 9000, status: 'Winning' } }]);
+    mockOk([{ ...AUCTION_ITEM, mine: { amountCents: 9000, status: 'Winning' } }]);
     const items = await fetchAuctionItems('ev1', { playerId: 'pl1', sessionToken: 'tok-1' });
     headers = (mockFetch.mock.calls[1][1] as RequestInit).headers as Record<string, string>;
     expect(headers['X-GFP-Player-Id']).toBe('pl1');
     expect(headers['X-GFP-Session-Token']).toBe('tok-1');
-    expect(items[0].mine).toEqual({ maxCents: 9000, status: 'Winning' });
+    expect(items[0].mine).toEqual({ amountCents: 9000, status: 'Winning' });
   });
 
   it('returns the items array on success', async () => {

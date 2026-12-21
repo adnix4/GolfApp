@@ -104,10 +104,7 @@ pilot; each is a decision or a small task.
   etc.) with no readable companion shades.
 - AX1-AX5, U2/U3, D20/D21: what phones and a real projector actually do is
   verified under AX6 / D4 / D5, and reset emails need D1 delivery.
-- U7i: a Fund-a-Need card's "You Pledged" shows the golfer's LARGEST single
-  pledge (mine.maxCents), not their total, although pledges stack. Same as
-  before U7i (the old client fold also took the max); a sum would be the
-  honest number. The personalized list was checked against a local API and
+- U7i: the personalized lot list was checked against a local API and
   Postgres, not on a phone.
 - AW1: the TV scoreboard (?tv=1) shows no winners — it auto-scrolls the table
   and has no second panel; a ceremony slide there is its own small task. The

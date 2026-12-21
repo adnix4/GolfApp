@@ -471,10 +471,12 @@ export interface AuctionItemDto {
   /**
    * This golfer's standing on the lot — present only when the list was fetched
    * with their session (fetchAuctionItems' auth) and they have bid on it (U7i).
-   * maxCents is their top amount (a PRIVATE ceiling on a Silent lot); status is
-   * Winning / Outbid / Pledged, decided server-side with the price it came with.
+   * amountCents is their standing amount: their top bid (a PRIVATE ceiling on a
+   * Silent lot), or on Fund-a-Need the total they have pledged, since pledges
+   * stack. status is Winning / Outbid / Pledged, decided server-side with the
+   * price it came with.
    */
-  mine?: { maxCents: number; status: string } | null;
+  mine?: { amountCents: number; status: string } | null;
 }
 
 export interface BidResponse {

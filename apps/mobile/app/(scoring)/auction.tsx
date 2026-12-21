@@ -583,7 +583,7 @@ export default function AuctionScreen() {
                         </Text>
                         {mine && (
                           <Text style={{ color: theme.mutedText, fontSize: fontSize.xs, marginTop: spacing[0.5] }}>
-                            You Pledged: {fmt(mine.maxCents)}
+                            You Pledged: {fmt(mine.amountCents)}
                           </Text>
                         )}
                       </>
@@ -610,7 +610,7 @@ export default function AuctionScreen() {
                             {/* Only a Silent bid is a ceiling; calling a called-out
                                 Live bid a "maximum" would be wrong. */}
                             {usesProxyBidding(item.auctionType) ? 'Your Max Bid' : 'Your Bid'}
-                            : {fmt(mine.maxCents)}
+                            : {fmt(mine.amountCents)}
                           </Text>
                         )}
                         <Text style={{ color: neutral.mutedText, fontSize: fontSize.xs, marginTop: spacing[0.5] }}>

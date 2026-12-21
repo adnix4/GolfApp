@@ -71,9 +71,10 @@ U7d. HOLE CHALLENGES NEVER SHOWED ON THE EVENT PAGE (2026-11-06) — public
      sponsors carry their holes; the page lists each contest on its hole.
 U7i. ONE EXTRA REQUEST PER AUCTION REFRESH (2026-12-21) — the public lot
      list takes the golfer's optional X-GFP-Player-Id / X-GFP-Session-Token
-     headers and returns `mine` { maxCents, status } on each lot they have bid
-     on (Cache-Control: private, no-store when personalized; a bad token gets
-     the anonymous list). Winning/Outbid/Pledged is decided in one place,
+     headers and returns `mine` { amountCents, status } on each lot they have
+     bid on — their top bid, or on Fund-a-Need the total they pledged, since
+     pledges stack (Cache-Control: private, no-store when personalized; a bad
+     token gets the anonymous list). Winning/Outbid/Pledged is decided in one place,
      AuctionBidRules.OpenItemBidStatus, shared with the bid history. The
      phone's cards read item.mine and fetch the history only while My Bids is
      open; foldPlayerBidsByItem was removed from shared-types. Checked on

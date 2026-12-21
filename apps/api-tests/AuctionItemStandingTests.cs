@@ -126,7 +126,7 @@ public class AuctionItemStandingTests
 
         var lot = items.Single(i => i.Id == silent.Id);
         Assert.NotNull(lot.Mine);
-        Assert.Equal(6500, lot.Mine!.MaxCents);        // the ceiling, not the $45 price
+        Assert.Equal(6500, lot.Mine!.AmountCents);        // the ceiling, not the $45 price
         Assert.Equal("Winning", lot.Mine.Status);
         Assert.Null(items.Single(i => i.Id == untouched.Id).Mine);
     }
@@ -139,7 +139,7 @@ public class AuctionItemStandingTests
         var items = await c.Svc.GetPublicItemsAsync(c.EventId, bob.Id, "tok-bob");
 
         var mine = items.Single(i => i.Id == silent.Id).Mine;
-        Assert.Equal(4000, mine!.MaxCents);
+        Assert.Equal(4000, mine!.AmountCents);
         Assert.Equal("Outbid", mine.Status);
     }
 
@@ -189,6 +189,7 @@ public class AuctionItemStandingTests
         AddBid(c, live, ann, 6000, minutesAgo: 4);
         AddBid(c, live, bob, 7000, minutesAgo: 3);
         AddBid(c, fan, ann, 2500, minutesAgo: 2);
+        AddBid(c, fan, ann, 1000, minutesAgo: 1);
         await c.Db.SaveChangesAsync();
 
         foreach (var (player, token) in new[] { (ann, "tok-ann"), (bob, "tok-bob") })
@@ -199,10 +200,11 @@ public class AuctionItemStandingTests
             foreach (var item in items.Where(i => i.Mine is not null))
             {
                 // The standing row: the golfer's top amount, latest on a tie.
-                var top = history.Where(h => h.AuctionItemId == item.Id)
-                                 .OrderByDescending(h => h.AmountCents).ThenByDescending(h => h.PlacedAt)
-                                 .First();
-                Assert.Equal(top.AmountCents, item.Mine!.MaxCents);
+                var rows = history.Where(h => h.AuctionItemId == item.Id).ToList();
+                var top  = rows.OrderByDescending(h => h.AmountCents).ThenByDescending(h => h.PlacedAt).First();
+                // A bid lot shows the top bid; a Fund-a-Need lot the pledges summed.
+                var expected = item.AuctionType.StartsWith("Donation") ? rows.Sum(h => h.AmountCents) : top.AmountCents;
+                Assert.Equal(expected, item.Mine!.AmountCents);
                 Assert.Equal(top.Status, item.Mine.Status);
             }
         }
@@ -212,5 +214,25 @@ public class AuctionItemStandingTests
         Assert.Equal("Pledged", annItems.Single(i => i.Id == fan.Id).Mine!.Status);
         var bobItems = await c.Svc.GetPublicItemsAsync(c.EventId, bob.Id, "tok-bob");
         Assert.Equal("Winning", bobItems.Single(i => i.Id == live.Id).Mine!.Status);
+    }
+
+    [Fact]
+    public async Task A_Fund_a_Need_lot_reports_the_total_pledged_not_the_largest_pledge()
+    {
+        // Pledges stack (standing rule U4), so "You Pledged" must be the sum: a
+        // golfer who gave $25 then $100 has given $125, not $100.
+        var c = Build();
+        var ann = AddPlayer(c, "tok-ann");
+        var bob = AddPlayer(c, "tok-bob");
+        var fan = AddItem(c, AuctionType.DonationLive, 0, "Fund a Need");
+        AddBid(c, fan, ann, 2500, minutesAgo: 3);
+        AddBid(c, fan, ann, 10000, minutesAgo: 2);
+        AddBid(c, fan, bob, 5000, minutesAgo: 1);   // someone else's pledge is not hers
+        await c.Db.SaveChangesAsync();
+
+        var mine = (await c.Svc.GetPublicItemsAsync(c.EventId, ann.Id, "tok-ann")).Single().Mine;
+
+        Assert.Equal(12500, mine!.AmountCents);
+        Assert.Equal("Pledged", mine.Status);
     }
 }

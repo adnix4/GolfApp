@@ -112,26 +112,33 @@ public class AuctionService
         if (!Common.PlayerSessionAuth.Matches(stored, sessionToken)) return none;
 
         var itemIds = items.Select(i => i.Id).ToList();
-        var maxByItem = await _db.Bids
+        var mineByItem = await _db.Bids
             .AsNoTracking()
             .Where(b => b.PlayerId == playerId.Value && itemIds.Contains(b.AuctionItemId))
             .GroupBy(b => b.AuctionItemId)
-            .Select(g => new { ItemId = g.Key, MaxCents = g.Max(b => b.AmountCents) })
-            .ToDictionaryAsync(r => r.ItemId, r => r.MaxCents, ct);
-        if (maxByItem.Count == 0) return none;
+            .Select(g => new
+            {
+                ItemId     = g.Key,
+                MaxCents   = g.Max(b => b.AmountCents),
+                TotalCents = g.Sum(b => b.AmountCents),
+            })
+            .ToDictionaryAsync(r => r.ItemId, ct);
+        if (mineByItem.Count == 0) return none;
 
-        var bidOn = items.Where(i => maxByItem.ContainsKey(i.Id)).ToList();
+        var bidOn = items.Where(i => mineByItem.ContainsKey(i.Id)).ToList();
         var proxyLeaders = await ResolveProxyLeadersAsync(
             bidOn.Where(i => AuctionBidRules.UsesProxyBidding(i.AuctionType)).ToList(), ct);
 
         return bidOn.ToDictionary(i => i.Id, i =>
         {
-            var max = maxByItem[i.Id];
+            var mine = mineByItem[i.Id];
             return new MyItemStanding
             {
-                MaxCents = max,
-                Status   = AuctionBidRules.OpenItemBidStatus(
-                    i.AuctionType, i.CurrentHighBidCents, max, max,
+                // Bids compete, so only the top one stands; Fund-a-Need pledges
+                // stack, so what the golfer has given is their total.
+                AmountCents = AuctionBidRules.IsDonation(i.AuctionType) ? mine.TotalCents : mine.MaxCents,
+                Status      = AuctionBidRules.OpenItemBidStatus(
+                    i.AuctionType, i.CurrentHighBidCents, mine.MaxCents, mine.MaxCents,
                     proxyLeaders.GetValueOrDefault(i.Id), playerId.Value),
             };
         });
