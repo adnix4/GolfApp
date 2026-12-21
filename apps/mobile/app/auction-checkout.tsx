@@ -150,7 +150,7 @@ export default function AuctionCheckoutScreen() {
                 accessibilityRole="button"
               >
                 {paying
-                  ? <ActivityIndicator color="#fff" />
+                  ? <ActivityIndicator color={theme.ctaLabel} />
                   : (
                     <Text style={[styles.payBtnText, { color: theme.ctaLabel }]}>
                       {cart!.hasPaymentMethod

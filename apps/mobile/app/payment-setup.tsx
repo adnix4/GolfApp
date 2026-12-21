@@ -185,7 +185,7 @@ function PaymentSetupContent() {
               accessibilityRole="button"
             >
               {saving
-                ? <ActivityIndicator color="#fff" size="small" />
+                ? <ActivityIndicator color={cardComplete && !saving ? theme.buttonLabel : '#fff'} size="small" />
                 : <Text style={[styles.saveBtnText, { color: cardComplete && !saving ? theme.buttonLabel : '#fff' }]}>Save Card</Text>}
             </Pressable>
 

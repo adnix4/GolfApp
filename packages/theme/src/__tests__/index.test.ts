@@ -334,8 +334,17 @@ describe('isLightSurface', () => {
 describe('buildEmailVars', () => {
   const vars = buildEmailVars(ECO_GREEN_DEFAULT);
 
-  it('returns 5 template placeholders', () => {
-    expect(Object.keys(vars)).toHaveLength(5);
+  it('returns 5 brand placeholders and 4 readable companions', () => {
+    expect(Object.keys(vars)).toHaveLength(9);
+  });
+
+  // AX4 follow-up: a pale Action used as a button fill or a link on white.
+  it('gives readable label and text companions for a pale palette', () => {
+    const pale = buildEmailVars({ ...ECO_GREEN_DEFAULT, action: '#ffd23f', primary: '#ecf39e', brandPriority: true });
+    expect(getContrastRatio(pale['{{ACTION_LABEL}}'], '#ffd23f')).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(pale['{{PRIMARY_LABEL}}'], '#ecf39e')).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(pale['{{ACTION_TEXT}}'], '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(pale['{{PRIMARY_TEXT}}'], '#ffffff')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('maps {{PRIMARY_COLOR}} to primary hex', () => {

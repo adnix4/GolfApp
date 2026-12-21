@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { useTheme, useClasses, Heading } from '@gfp/ui';
 import { useResponsive } from '@/lib/responsive';
-import { fontSize, neutral, radius, spacing, status } from '@gfp/theme';
+import { fontSize, radius, spacing, status, toneText } from '@gfp/theme';
 
 // ── Content ───────────────────────────────────────────────────────────────────
 
-// Each colour fills a numbered circle with a white digit, so they are the
-// text tokens (white reads ≥ 4.5:1 on each), not the bright status fills.
+// Each tone fills a numbered circle with a white digit and colours the
+// bullets, so it resolves to the theme's surface-derived text shade
+// (toneText, AX8); white reads ≥ 4.5:1 on each, unlike the status fills.
 const LIFECYCLE = [
   {
-    step: 1, status: 'Draft', color: neutral.mutedText,
+    step: 1, status: 'Draft', tone: 'muted' as const,
     title: 'Draft — Set Up Your Event',
     items: [
       'Create the event from the Events list (name, format, start type, holes).',
@@ -23,7 +24,7 @@ const LIFECYCLE = [
     ],
   },
   {
-    step: 2, status: 'Registration', color: status.infoText,
+    step: 2, status: 'Registration', tone: 'info' as const,
     title: 'Registration — Golfers Join',
     items: [
       'Your tournament appears in the mobile app event picker and on the public event site.',
@@ -35,7 +36,7 @@ const LIFECYCLE = [
     ],
   },
   {
-    step: 3, status: 'Active', color: status.successText,
+    step: 3, status: 'Active', tone: 'success' as const,
     title: 'Active — Day of Event',
     items: [
       'Use the Registration tab to check in golfers as they arrive and take entry fees.',
@@ -44,7 +45,7 @@ const LIFECYCLE = [
     ],
   },
   {
-    step: 4, status: 'Scoring', color: status.warningText,
+    step: 4, status: 'Scoring', tone: 'warning' as const,
     title: 'Scoring — Round in Progress',
     items: [
       'Golfers enter scores hole by hole on their mobile Scorecard tab.',
@@ -56,7 +57,7 @@ const LIFECYCLE = [
     ],
   },
   {
-    step: 5, status: 'Completed', color: status.successText,
+    step: 5, status: 'Completed', tone: 'success' as const,
     title: 'Completed — Wrap Up',
     items: [
       'Scoring closes and the final leaderboard is published on the public event page.',
@@ -166,8 +167,9 @@ function Section({ title, subtitle, children, defaultOpen = true }: {
   );
 }
 
-function LifecycleStep({ step, color, title, items }: typeof LIFECYCLE[0]) {
+function LifecycleStep({ step, tone, title, items }: typeof LIFECYCLE[0]) {
   const theme = useTheme();
+  const color = toneText(theme, tone);
   return (
     <View style={styles.stepRow}>
       <View style={[styles.stepBadge, { backgroundColor: color }]}>

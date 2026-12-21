@@ -320,7 +320,7 @@ export default function EventOverviewScreen() {
                       aria-disabled={gated}
                     >
                       {updating || checkingScores
-                        ? <ActivityIndicator color="#fff" size="small" />
+                        ? <ActivityIndicator color={gated ? '#fff' : theme.buttonLabel} size="small" />
                         : <Text style={[styles.advanceBtnText, { color: gated ? '#fff' : theme.buttonLabel }]}>{t.label}</Text>}
                     </Pressable>
                   );
@@ -487,7 +487,7 @@ function DraftSetupSection({ event, updating, seeding, onOpenEdit, onOpenCourse,
         aria-disabled={!canOpen}
       >
         {updating
-          ? <ActivityIndicator color="#fff" />
+          ? <ActivityIndicator color={theme.buttonLabel} />
           : (
             <>
               <Text style={[styles.openRegBtnText, { color: canOpen ? theme.buttonLabel : '#fff' }]}>Open Registration</Text>

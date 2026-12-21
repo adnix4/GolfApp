@@ -2,39 +2,40 @@ import { useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { useTheme, useClasses, Heading } from '@gfp/ui';
 import { useResponsive } from '@/lib/responsive';
-import { fontSize, neutral, radius, spacing, status } from '@gfp/theme';
+import { fontSize, radius, spacing, status, toneText } from '@gfp/theme';
 
 // ── Content ───────────────────────────────────────────────────────────────────
 
-// Each colour fills a badge with white text AND colours the "Then click" line,
-// so they are the text tokens (≥ 4.5:1 both ways), not the status fills.
+// Each tone fills a badge with white text AND colours the "Then click" line,
+// so it resolves to the theme's surface-derived text shade (toneText, AX8):
+// ≥ 4.5:1 both ways, unlike the bright status fills.
 const STATUS_FLOW = [
   {
-    status: 'Draft',       color: neutral.mutedText,
+    status: 'Draft',       tone: 'muted' as const,
     next: 'Open Registration',
     req:  'Set a Start Date & Time on the Overview tab.',
     what: 'Build your event: set the date, attach a course, add teams, configure sponsors and the auction. Use Seed Test Data to preview the flow — golfers can join a Draft event only with its event code.',
   },
   {
-    status: 'Registration', color: status.infoText,
+    status: 'Registration', tone: 'info' as const,
     next: 'Go Active',
     req:  'Attach a Course and clear any test data.',
     what: 'Golfers find the event in the mobile app and on the public site, sign up, and join. Monitor sign-ups on the Teams tab.',
   },
   {
-    status: 'Active',       color: status.successText,
+    status: 'Active',       tone: 'success' as const,
     next: 'Open Scoring',
     req:  'Every team checked in — or use "Open Scoring anyway".',
     what: 'Check in golfers (Registration tab), take entry fees, and confirm starting holes (Shotgun tab). The auction can run.',
   },
   {
-    status: 'Scoring',      color: status.warningText,
+    status: 'Scoring',      tone: 'warning' as const,
     next: 'Mark Complete',
     req:  'All teams have finished their round.',
     what: 'Golfers enter scores on mobile. Late arrivals can still check in. Monitor the Leaderboard and run the Live Auction.',
   },
   {
-    status: 'Completed',    color: status.successText,
+    status: 'Completed',    tone: 'success' as const,
     next: null,
     req:  null,
     what: 'Scoring is closed and final results are published. The auction can keep running into the banquet; settle up on the Checkout tab.',
@@ -277,20 +278,21 @@ function Section({ title, subtitle, children, defaultOpen = true }: {
 
 function StatusStep({ item }: { item: typeof STATUS_FLOW[0] }) {
   const theme = useTheme();
+  const color = toneText(theme, item.tone);
   return (
     <View style={styles.statusRow}>
-      <View style={[styles.statusBadge, { backgroundColor: item.color }]}>
+      <View style={[styles.statusBadge, { backgroundColor: color }]}>
         <Text style={styles.statusBadgeText}>{item.status}</Text>
       </View>
       <View style={styles.statusBody}>
         <Text style={[styles.statusWhat, { color: theme.colors.primary }]}>{item.what}</Text>
         {item.next && (
-          <View style={[styles.statusNext, { borderColor: item.color + '55', backgroundColor: item.color + '11' }]}>
+          <View style={[styles.statusNext, { borderColor: color + '55', backgroundColor: color + '11' }]}>
             <Text style={[styles.statusNextLabel, { color: theme.mutedText }]}>
               To advance:{'  '}
               <Text style={[styles.statusNextReq, { color: theme.colors.primary }]}>{item.req}</Text>
             </Text>
-            <Text style={[styles.statusNextBtn, { color: item.color }]}>Then click "{item.next}"</Text>
+            <Text style={[styles.statusNextBtn, { color: color }]}>Then click "{item.next}"</Text>
           </View>
         )}
       </View>

@@ -128,7 +128,7 @@ export default function ShotgunScreen() {
               ]}
             >
               {saving
-                ? <ActivityIndicator color="#fff" size="small" />
+                ? <ActivityIndicator color={theme.buttonLabel} size="small" />
                 : <Text style={[styles.saveBtnText, { color: theme.buttonLabel }]}>Save All</Text>}
             </Pressable>
           </View>

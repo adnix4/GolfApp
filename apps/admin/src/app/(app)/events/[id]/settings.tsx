@@ -198,7 +198,7 @@ export default function EventSettingsScreen() {
             accessibilityRole="button"
           >
             {extracting
-              ? <ActivityIndicator color="#fff" />
+              ? <ActivityIndicator color={theme.buttonLabel} />
               : <Text style={[styles.extractBtnText, { color: theme.buttonLabel }]}>Fetch Brand</Text>}
           </Pressable>
         </View>
@@ -355,7 +355,7 @@ export default function EventSettingsScreen() {
         disabled={saving}
       >
         {saving
-          ? <ActivityIndicator color="#fff" />
+          ? <ActivityIndicator color={theme.buttonLabel} />
           : <Text style={[styles.saveBtnText, { color: theme.buttonLabel }]}>Save Event Branding</Text>}
       </Pressable>
       <SaveStatus saved={saved.message} error={saveError} />

@@ -311,7 +311,7 @@ export default function RegistrationScreen() {
                       style={[styles.actionBtn, { borderColor: theme.colors.action, backgroundColor: theme.colors.action }]}
                     >
                       {busy[team.id + '_ci']
-                        ? <ActivityIndicator size="small" color="#fff" />
+                        ? <ActivityIndicator size="small" color={theme.ctaLabel} />
                         : <Text style={[styles.actionBtnText, { color: theme.ctaLabel }]}>Check In Team</Text>}
                     </Pressable>
                   )}
@@ -656,7 +656,7 @@ function WalkUpModal({ visible, eventId, onClose, onRegistered, onGuestRegistere
               style={[styles.modalSubmit, { backgroundColor: theme.colors.action }, blocked && { opacity: 0.5 }]}
             >
               {saving
-                ? <ActivityIndicator size="small" color="#fff" />
+                ? <ActivityIndicator size="small" color={theme.ctaLabel} />
                 : <Text style={[styles.modalSubmitText, { color: theme.ctaLabel }]}>Register</Text>}
             </Pressable>
           </View>
