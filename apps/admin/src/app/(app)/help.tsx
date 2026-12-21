@@ -122,6 +122,18 @@ const TAB_GROUPS = [
   },
 ];
 
+// What the public and the golfers see (problemList U7(c)): organizers should
+// know before an event what each surface shows, sponsors above all — they
+// appear in more places than the Sponsors tab suggests.
+const PUBLIC_ITEMS = [
+  'Public event page (from Registration on; Draft and Cancelled events have no public page): event details, your mission statement, registration and entry-fee payment while sign-up is open, the live leaderboard during play, and winners once Completed.',
+  'Its sidebar shows the fundraising thermometer once money is raised, a Donate button, the hole challenges with their prizes and sponsors, and a sponsor banner listing every sponsor with logo and tagline, ordered by tier (turn off "Show on Public Pages" in the sponsor form to leave it out of the banner and the ticker).',
+  'Live scores page and TV scoreboard (the scores page with ?tv=1, for a screen at the clubhouse): the leaderboard plus a scrolling ticker of every sponsor and the auction lots still open. After the event the TV board alternates the final standings with the winners.',
+  'Scorer app (golfers, by event code and email): Scorecard, Standings, Team, Auction (bid, buy now, or pledge), League and Help. A hole\'s sponsor and its challenge show on the scorecard at that hole.',
+  'Emails you send from the Email Builder, and the Print Kit sponsor sheet, also carry your sponsors.',
+  'Your branding (logo and colours from Settings or the event\'s Settings tab) is applied across all of these.',
+];
+
 const LEAGUE_ITEMS = [
   'Create a League from the Leagues navigation item.',
   'Add Seasons to the league, then add members with their handicaps.',
@@ -249,6 +261,10 @@ export default function HelpScreen() {
         <View style={{ gap: spacing[5] }}>
           {TAB_GROUPS.map(group => <TabGroupSection key={group.id} group={group} />)}
         </View>
+      </Section>
+
+      <Section title="What Golfers and Guests See" subtitle="Every public page and app screen, and where sponsors appear" defaultOpen={false}>
+        <BulletList items={PUBLIC_ITEMS} color={theme.colors.primary} />
       </Section>
 
       <Section title="Leagues" subtitle="Season-long competitive play with handicap tracking" defaultOpen={false}>

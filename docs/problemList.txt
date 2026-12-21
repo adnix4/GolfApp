@@ -32,9 +32,6 @@ P3 — PERFORMANCE BEFORE A REAL CROWD
      Tier clear (D18, PF1 done).
 
 P4 — FEATURES / POLISH
-     U7   follow-ups from the 2026-08-02/03 work (sponsors, ticker, TV branding,
-          bid confirmation). All done but (c) and (m), which are decisions
-          rather than defects.
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
      AX6  device pass: VoiceOver, TalkBack, max text size on the scorer flow.
           ANDROID HALF DONE 2026-11-20 on an emulator (TalkBack speech log +
@@ -588,49 +585,3 @@ Captured while filling API test-coverage holes. Mark [x] when done.
         404, and the S4 Draft session-token gate). Remaining orchestration paths
         (create/update/status machine, leaderboard, public event/challenges/
         fundraising) still untested; defer.
-
-  [ ] U7. (OPEN, added 2026-08-03) KNOWN ISSUES AND CONFLICTS LEFT BY THE
-        2026-08-02/03 WORK — sponsors on the scoreboard, the ticker rewrite, TV
-        branding, and the mobile bid confirmation. Written at the time by the
-        author of those changes, so nobody has to re-derive them. None of these
-        block the work that shipped; each is a decision or a follow-up.
-
-        [x] (a) Bid history required no session token — FIXED 2026-08-15, see
-            docs/completedFixes.txt (U7a).
-
-        (b) [x] FIXED 2026-11-06 — sponsor form merges placements (U7b).
-
-        (c) EVERY EVENT'S PUBLIC PAGE GAINED ITS SPONSORS AT ONCE. Same change,
-            wider blast radius than the ticker it was made for: the event
-            landing page's sponsor banner was empty everywhere and now is not.
-            Intended, but no organizer asked for it and none were told.
-
-        (d) [x] FIXED 2026-11-06 — hole challenges on the event page (U7d).
-
-        (e) [x] FIXED 2026-12-21 — ticker loop capped near a minute (U7e).
-
-        (f) [x] FIXED 2026-12-21 — lot photos get a 320px WebP thumbnail (U7f).
-
-        (g) [x] FIXED 2026-12-21 — TV status colours derived against the board;
-            badges ringed when they match the brand header (U7g).
-
-        (h) [x] FIXED 2026-12-21 — admin warns when a logo is too small for the
-            TV header (U7h).
-
-        (i) [x] FIXED 2026-12-21 — the lot list carries the golfer's own
-            standing; no history fetch per refresh (U7i).
-
-        (j) [x] FIXED 2026-12-21 — closed by (i): status and price arrive
-            together (U7j).
-
-        (k) [x] DECIDED 2026-11-06 — keep the "Winning"/"Outbid" words (U7k).
-
-        (l) [x] FIXED 2026-10-28 — offline bid queue built (U7l).
-
-        (m) THE CONFIRMATION COPY ENCODES SERVER PRICING. buildBidConfirmation
-            quotes the buy-now price on a proxy lot and the typed amount on a
-            live one, because PlaceBidAsync bills them differently (see U6b). If
-            that server logic changes, the dialog misquotes money to a golfer.
-            The branch tests pin the copy, but they are client-side only — the
-            lockstep comment at the head of auctionRules.ts names the server
-            file to change with it.

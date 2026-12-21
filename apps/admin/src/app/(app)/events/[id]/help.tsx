@@ -175,7 +175,10 @@ const TAB_REFERENCE = [
         when: 'Anytime',
         desc: 'Add sponsors with logos and assign a tier: Title, Gold, Hole, Silver or Bronze. Any sponsor can be placed on holes, so their name and logo appear on the mobile scorecard at those holes.',
         tips: [
-          'Sponsor logos appear in event emails, the Print Kit sponsor sheet and the mobile app.',
+          'Every sponsor is shown publicly as soon as it is added: in the sponsor banner on the public event page (ordered by tier) and in the ticker on the live scores page and TV scoreboard.',
+          'To keep a sponsor off those displays, turn off "Show on Public Pages" in its form; the list marks it "Hidden from public pages". Its holes still show on the mobile scorecard, and challenges you attach it to still credit it.',
+          'Hole placements and challenge sponsors also appear on the mobile scorecard at that hole, and in the challenge list and winners on the event page.',
+          'Sponsor logos also appear in the Email Builder\'s sponsor showcase and the Print Kit sponsor sheet.',
         ],
       },
       {

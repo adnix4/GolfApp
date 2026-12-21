@@ -116,6 +116,23 @@ U7k. "WINNING" / "OUTBID" WORDS (2026-11-06) — kept by decision; colour alone
      fails colour-blind golfers and sunlight.
 U7l. OFFLINE BIDS (2026-10-28) — queue built for Silent lots and pledges
      (30 min expiry, server de-duplication); help copy matches.
+U7c. SPONSORS SHOWN PUBLICLY WITHOUT A WORD TO ORGANIZERS (2026-12-21) — no
+     organizer is hosting yet, so nobody needed telling (user decision); future
+     organizers are told instead. Admin Help gained "What Golfers and Guests
+     See" (public event page, live scores / TV board, scorer app, emails and
+     print, and where sponsors appear on each), and the per-event Sponsors help
+     says every sponsor is public as soon as it is added. The sponsor form gained
+     a "Show on Public Pages" switch (writes placements.landingPage, which the
+     API already honoured as an opt-out): off keeps the sponsor out of the event
+     page banner and the scores/TV ticker; hole placements and challenge credits
+     stay. The list marks hidden sponsors.
+U7m. CONFIRMATION COPY ENCODED SERVER PRICING (2026-12-21) — one case file,
+     packages/shared-types/src/bidQuoteCases.json (Live bid, Silent maximum,
+     Silent and Live buy-now, both last-chance bids, a pledge), drives the
+     dialog-copy vitest (bidQuoteContract.test.ts) and a new e2e phase that
+     places each through the real PlaceBidAsync on Postgres, ends the auction
+     and checks the checkout charges what the dialog quoted; last-chance bids
+     must also withdraw buy-now. Run against a local API before CI: 7/7.
 U8.  SCORING FOLLOWS THE ORGANIZER'S FORMAT (2026-09-23) — Scramble sums shots
      used, Best Ball takes the lowest ball, Stableford scores points per
      golfer, Stroke Play has an individual board. The server recomputes the

@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import {
   View, Text, Pressable, FlatList, Modal, TextInput,
-  StyleSheet, ActivityIndicator, ScrollView,
+  StyleSheet, ActivityIndicator, ScrollView, Switch,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTheme, AdaptiveLogoFrame, MoneyInput, useClasses, Heading } from '@gfp/ui';
 import { dollarsToCents, formatCentsShort, centsToMoneyValue } from '@gfp/shared-types';
 import { sponsorsApi, type Sponsor, type CreateSponsorPayload } from '@/lib/api';
-import { mergeSponsorPlacements } from '@/lib/sponsorPlacements';
+import { mergeSponsorPlacements, showsPublicly } from '@/lib/sponsorPlacements';
 import { useSponsorList } from '@/lib/queries';
 import { UPLOAD_ABORTED } from '@/lib/upload';
 import { UploadProgress } from '@/components/UploadProgress';
@@ -189,6 +189,11 @@ export default function SponsorsScreen() {
                       {formatCentsShort(s.donationAmountCents)} donation
                     </Text>
                   )}
+                  {!showsPublicly(s.placements) && (
+                    <Text style={[styles.hiddenNote, { color: theme.mutedText }]}>
+                      Hidden from public pages
+                    </Text>
+                  )}
                   {holeNums.length > 0 && (
                     <View style={styles.holeChipsRow}>
                       {holeNums.map(h => (
@@ -256,6 +261,7 @@ function SponsorFormModal({ visible, eventId, initialData, onClose, onSaved }: S
   const [tagline,         setTagline]         = useState('');
   const [donationAmt,     setDonationAmt]     = useState('');
   const [selectedHoles,   setSelectedHoles]   = useState<number[]>([]);
+  const [showPublic,      setShowPublic]      = useState(true);
   const [loading,         setLoading]         = useState(false);
   const [error,           setError]           = useState<string | null>(null);
   const [pendingFile,     setPendingFile]      = useState<File | null>(null);
@@ -275,6 +281,7 @@ function SponsorFormModal({ visible, eventId, initialData, onClose, onSaved }: S
       setTagline(initialData?.tagline ?? '');
       setDonationAmt(centsToMoneyValue(initialData?.donationAmountCents));
       setSelectedHoles(initialData?.placements?.holeNumbers ?? []);
+      setShowPublic(showsPublicly(initialData?.placements));
       setError(null);
       setPendingFile(null);
       setLocalPreview(null);
@@ -315,6 +322,7 @@ function SponsorFormModal({ visible, eventId, initialData, onClose, onSaved }: S
       const placements = mergeSponsorPlacements(
         isEdit ? initialData?.placements : undefined,
         selectedHoles,
+        showPublic,
       );
 
       const payload: CreateSponsorPayload = {
@@ -480,6 +488,26 @@ function SponsorFormModal({ visible, eventId, initialData, onClose, onSaved }: S
               ))}
             </ScrollView>
 
+            {/* ── PUBLIC DISPLAY (U7c) ── */}
+            <View style={styles.toggleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[c.fieldLabel, { marginTop: 0 }]}>Show on Public Pages</Text>
+                <Text style={[styles.holeHint, { color: theme.mutedText }]}>
+                  Lists this sponsor in the sponsor banner on the public event page and in the
+                  ticker on the live scores page and TV scoreboard. Turn off to keep them off
+                  those displays. Holes picked below still show on the mobile scorecard, and a
+                  challenge you attach this sponsor to still credits them.
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Show on public pages"
+                value={showPublic}
+                onValueChange={setShowPublic}
+                trackColor={{ true: theme.colors.primary }}
+                disabled={loading}
+              />
+            </View>
+
             {/* ── HOLE SPONSORSHIP ── */}
             <View style={styles.holeSection}>
               <Text style={[c.fieldLabel, { marginTop: 0 }]}>
@@ -570,6 +598,8 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#e0e0e0',
   },
   holeHint: { fontSize: fontSize.xs, marginBottom: spacing[1] },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginTop: spacing[4] },
+  hiddenNote: { fontSize: fontSize.xs, fontStyle: 'italic', marginTop: spacing[1] },
   holeSelectionSummary: { fontSize: fontSize.xs, fontWeight: '600', marginTop: spacing[2] },
   logoPreviewWrap: { alignItems: 'center', marginBottom: spacing[2] },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginBottom: spacing[2] },

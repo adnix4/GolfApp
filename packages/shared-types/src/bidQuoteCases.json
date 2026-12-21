@@ -1,0 +1,70 @@
+{
+  "_comment": [
+    "U7(m): what the golfer's bid/buy-now confirmation quotes, against what the server bills.",
+    "Read by BOTH sides so neither can drift alone:",
+    "  packages/shared-types/src/__tests__/bidQuoteContract.test.ts asserts buildBidConfirmation /",
+    "    buildBuyNowConfirmation quote `quotedCents` (and offer `buyNowOfferCents`);",
+    "  scripts/e2e-clean.js (phaseBidQuotes) creates each lot on a real API + Postgres, performs",
+    "    `action` as a lone golfer through PlaceBidAsync, ends the auction, and asserts the",
+    "    checkout line is `chargeCents`.",
+    "quoteKind 'exact': the dialog names the amount the golfer pays, so chargeCents == quotedCents.",
+    "quoteKind 'ceiling': a Silent (proxy) maximum; the dialog promises never more than it, and a",
+    "  lone bidder pays the opening bid. Multi-bidder ladder prices are pinned by",
+    "  apps/api-tests/AuctionCloseJobIntegrationTests.cs.",
+    "If a server pricing change breaks the e2e, change the confirmation copy in",
+    "auctionRules.ts with it, then update these cases."
+  ],
+  "cases": [
+    {
+      "id": "live-bid",
+      "lot": { "auctionType": "Live", "startingBidCents": 5000, "bidIncrementCents": 500, "buyNowPriceCents": null },
+      "action": "bid", "amountCents": 7500,
+      "title": "Confirm your bid", "quoteKind": "exact", "quotedCents": 7500,
+      "chargeCents": 7500
+    },
+    {
+      "id": "silent-max",
+      "lot": { "auctionType": "Silent", "startingBidCents": 5000, "bidIncrementCents": 500, "buyNowPriceCents": null },
+      "action": "bid", "amountCents": 9000,
+      "title": "Confirm your maximum", "quoteKind": "ceiling", "quotedCents": 9000,
+      "chargeCents": 5000
+    },
+    {
+      "id": "silent-buy-now",
+      "lot": { "auctionType": "Silent", "startingBidCents": 5000, "bidIncrementCents": 500, "buyNowPriceCents": 20000 },
+      "action": "buy-now", "amountCents": 20000,
+      "title": "Buy it now?", "quoteKind": "exact", "quotedCents": 20000,
+      "chargeCents": 20000
+    },
+    {
+      "id": "live-buy-now",
+      "lot": { "auctionType": "Live", "startingBidCents": 5000, "bidIncrementCents": 500, "buyNowPriceCents": 20000 },
+      "action": "buy-now", "amountCents": 20000,
+      "title": "Buy it now?", "quoteKind": "exact", "quotedCents": 20000,
+      "chargeCents": 20000
+    },
+    {
+      "id": "silent-last-chance-bid",
+      "lot": { "auctionType": "Silent", "startingBidCents": 5000, "bidIncrementCents": 500, "buyNowPriceCents": 20000 },
+      "action": "bid", "amountCents": 16000,
+      "title": "Last chance to buy it now", "quoteKind": "ceiling", "quotedCents": 16000,
+      "buyNowOfferCents": 20000, "withdrawsBuyNow": true,
+      "chargeCents": 5000
+    },
+    {
+      "id": "live-last-chance-bid",
+      "lot": { "auctionType": "Live", "startingBidCents": 5000, "bidIncrementCents": 500, "buyNowPriceCents": 20000 },
+      "action": "bid", "amountCents": 16000,
+      "title": "Last chance to buy it now", "quoteKind": "exact", "quotedCents": 16000,
+      "buyNowOfferCents": 20000, "withdrawsBuyNow": true,
+      "chargeCents": 16000
+    },
+    {
+      "id": "pledge",
+      "lot": { "auctionType": "DonationSilent", "startingBidCents": 1000, "bidIncrementCents": 100, "buyNowPriceCents": null },
+      "action": "pledge", "amountCents": 2500,
+      "title": "Confirm your pledge", "quoteKind": "exact", "quotedCents": 2500,
+      "chargeCents": 2500
+    }
+  ]
+}

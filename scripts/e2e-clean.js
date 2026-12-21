@@ -1584,6 +1584,7 @@ async function phaseWebhooks(ctx) {
   //    charge's webhooks move the line Pending → Failed → Succeeded.
   phaseStart = Date.now();
   await api('POST', `/events/${ctx.eventId}/auction/end`, { token: ctx.token });
+  await checkBidQuoteCharges(ctx);
   const line = async () => (await api('GET', `/events/${ctx.eventId}/auction/checkout/${ctx.joinPlayerId}`,
     { token: ctx.token })).lines?.[0];
   const won = await line();
@@ -1716,6 +1717,56 @@ async function phaseTransactions(ctx) {
   pass('buy-now closes the lot at the posted price', c.dim('$200.00, under a $149.99 standing max'));
 }
 
+// U7(m): the golfer's confirmation dialog quotes money the server bills. The
+// cases live in one file, read here and by the shared-types vitest that pins
+// the dialog copy (bidQuoteContract.test.ts): each lot is bid on or bought
+// through the real PlaceBidAsync, and once the auction ends the golfer's
+// checkout must charge what the dialog quoted. A pricing change on either side
+// alone fails one of the two.
+const BID_QUOTES = require(path.join(ROOT, 'packages/shared-types/src/bidQuoteCases.json')).cases;
+
+async function phaseBidQuotes(ctx) {
+  phase('Bid confirmation quotes vs billing (U7m)');
+  const playerId = ctx.joinPlayerId;
+  if (!playerId) { record('bid quotes', 'no player id captured at join'); return; }
+  const who = { playerId, sessionToken: ctx.sessionToken };
+  ctx.bidQuoteLots = [];
+  for (const q of BID_QUOTES) {
+    const lot = await api('POST', `/events/${ctx.eventId}/auction/items`, {
+      token: ctx.token,
+      body: {
+        title: `E2E Quote ${q.id}`, description: 'U7m quote contract',
+        ...q.lot, closesAt: new Date(Date.now() + 36e5).toISOString(),
+      },
+    });
+    const route = q.action === 'pledge' ? 'pledge' : q.action === 'buy-now' ? 'buy-now' : 'bid';
+    await api('POST', `/auction/items/${lot.id}/${route}`, { body: { ...who, amountCents: q.amountCents } });
+    if (q.withdrawsBuyNow) {
+      const pub = (await api('GET', `/events/${ctx.eventId}/auction/items/public`)).find(i => i.id === lot.id);
+      if (pub?.buyNowPriceCents !== null) {
+        fail(`bid quote ${q.id}`, `the dialog says this bid takes buy-now away, but the lot still offers ${pub?.buyNowPriceCents}`);
+      }
+    }
+    ctx.bidQuoteLots.push({ q, itemId: lot.id });
+  }
+  pass('quote-contract lots bid on', c.dim(`${BID_QUOTES.length} cases`));
+}
+
+/** After the auction ends: each quote lot's checkout line is what the dialog quoted. */
+async function checkBidQuoteCharges(ctx) {
+  if (!ctx.bidQuoteLots?.length) return;
+  const cart = await api('GET', `/events/${ctx.eventId}/auction/checkout/${ctx.joinPlayerId}`, { token: ctx.token });
+  const wrong = [];
+  for (const { q, itemId } of ctx.bidQuoteLots) {
+    const line = cart.lines?.find(l => l.auctionItemId === itemId);
+    if (line?.amountCents !== q.chargeCents) {
+      wrong.push(`${q.id}: dialog quoted ${q.quotedCents} (${q.quoteKind}), expected a ${q.chargeCents} line, got ${line ? line.amountCents : 'no line'}`);
+    }
+  }
+  if (wrong.length) fail('bid quotes billed as quoted', wrong.join('\n'));
+  pass('bid quotes billed as quoted', c.dim(`${ctx.bidQuoteLots.length} lots · bid, max, buy-now, last chance, pledge`));
+}
+
 // ── main ──────────────────────────────────────────────────────────────────────
 (async () => {
   const t0 = Date.now();
@@ -1731,6 +1782,7 @@ async function phaseTransactions(ctx) {
     await phaseTeamInvite(ctx);
     await phaseJoinCost(ctx);
     await phaseTransactions(ctx);
+    await phaseBidQuotes(ctx);
     await phaseWebhooks(ctx);
     await phaseFormats(ctx);
     await phaseConflict(ctx);

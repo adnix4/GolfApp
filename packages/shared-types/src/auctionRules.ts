@@ -12,6 +12,12 @@
 //   apps/api/Features/Auction/AuctionBidRules.cs  (NeedsPaymentMethod, MinimumRequired, IsBuyNow)
 //   apps/api/Features/Auction/AuctionService.cs   (PlaceBidAsync — what a buy-now sale bills)
 //   apps/api-tests/AuctionBidRulesTests.cs        (the same cases, per rule)
+//
+// The confirmation copy (buildBidConfirmation / buildBuyNowConfirmation) quotes
+// money the server bills. bidQuoteCases.json holds one case per way it does;
+// __tests__/bidQuoteContract.test.ts pins the copy to it, and the e2e harness
+// (scripts/e2e-clean.js, phaseBidQuotes) places each bid through the real API
+// and checks the checkout charges the quoted amount (U7m).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { formatCentsShort } from './money';
