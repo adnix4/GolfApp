@@ -66,7 +66,8 @@ export function FormModal({
 }: FormModalProps) {
   const theme = useTheme();
   const c = useClasses();
-  const submitBg = destructive ? status.danger : theme.buttonBackground;
+  // dangerText, not danger: white on the #e74c3c fill is 3.82:1, on this 5.44.
+  const submitBg = destructive ? status.dangerText : theme.buttonBackground;
   // Label derived per-fill: a custom brand may pick a light primary where
   // hardcoded white would vanish. Danger red always takes white.
   const submitFg = destructive ? '#fff' : theme.buttonLabel;

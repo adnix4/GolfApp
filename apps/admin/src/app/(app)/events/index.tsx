@@ -78,7 +78,7 @@ const EventRow = memo(function EventRow({
           <Pressable
             style={[
               styles.openRegBtn,
-              { backgroundColor: item.startAt ? theme.colors.primary : '#bdbdbd' },
+              { backgroundColor: item.startAt ? theme.colors.primary : neutral.greyFill },
               isOpeningReg && { opacity: 0.6 },
             ]}
             onPress={() => onOpenRegistration(item)}

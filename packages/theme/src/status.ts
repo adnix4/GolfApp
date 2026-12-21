@@ -30,6 +30,12 @@ export const status = {
   warningText: '#8a5a00',
   /** Informational / neutral-action text (blue): 5.28:1 on white, 4.83 on cream */
   infoText:    '#1f6fb2',
+  // A label ON a fill. White fails on all three fills above (success 2.87:1,
+  // warning 2.19, danger 3.82), so a solid button or badge uses the *Text
+  // shade as its fill (white on it: 5.05 / 5.93 / 5.44), or keeps the amber
+  // and takes this dark label.
+  /** Label on a `warning` (amber) fill: 6.38:1 */
+  warningLabel: '#3d2800',
 } as const;
 
 export const neutral = {
@@ -40,6 +46,12 @@ export const neutral = {
   mutedText:   '#4b5563',
   /** Input placeholder: lighter than typed text, still 4.63:1 on inputBg. */
   placeholder: '#6b7280',
+  /**
+   * Grey button or badge fill (a secondary action, or one that is not
+   * available yet) with a white label: 4.83:1. The old #aaa / #bdbdbd /
+   * #7f8c8d fills held white at 1.9 to 3.5.
+   */
+  greyFill: '#6b7280',
   /** Text-input fill */
   inputBg: '#fafafa',
   /** Modal / dialog panel fill */

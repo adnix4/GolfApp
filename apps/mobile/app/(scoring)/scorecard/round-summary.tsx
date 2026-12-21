@@ -134,7 +134,7 @@ export default function SyncScreen() {
   }, 0);
   const toParLabel =
     toPar === 0 ? 'Even' : toPar > 0 ? `+${toPar}` : `${toPar}`;
-  const toParColor = toPar < 0 ? '#27ae60' : toPar > 0 ? '#e74c3c' : theme.mutedText;
+  const toParColor = toPar < 0 ? status.successText : toPar > 0 ? status.dangerText : theme.mutedText;
 
   const holesComplete = pendingScores.length;
   const totalHoles    = session.event.holes;
@@ -214,8 +214,8 @@ export default function SyncScreen() {
             styles.syncBtn,
             {
               backgroundColor:
-                !scoringLive            ? '#bbb'     :
-                syncStatus === 'synced' ? '#27ae60'  :
+                !scoringLive            ? neutral.greyFill :
+                syncStatus === 'synced' ? status.successText :
                 pressed                 ? theme.colors.accent :
                                           theme.colors.primary,
               opacity: syncing ? 0.7 : 1,
@@ -289,8 +289,8 @@ export default function SyncScreen() {
               relative > 0      ? `+${relative}` : `${relative}`;
             const relColor =
               relative === null ? theme.mutedText :
-              relative < 0      ? '#27ae60' :
-              relative > 0      ? '#e74c3c' : theme.mutedText;
+              relative < 0      ? status.successText :
+              relative > 0      ? status.dangerText : theme.mutedText;
 
             const rowBg = isConflict
               ? '#fff8f0'

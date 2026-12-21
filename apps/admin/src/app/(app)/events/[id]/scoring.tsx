@@ -15,7 +15,7 @@ import {
 } from '@/lib/scoring';
 import { countingPlayerId, isOwnBallFormat, stablefordPoints, FORMAT_LABELS, MAX_GOLFER_HOLE_STROKES } from '@gfp/shared-types';
 import { TestDataWarningModal } from '@/components/TestDataWarningModal';
-import { fontSize, radius, spacing, status } from '@gfp/theme';
+import { fontSize, neutral, radius, spacing, status } from '@gfp/theme';
 
 export default function ScoringScreen() {
   const { id }   = useLocalSearchParams<{ id: string }>();
@@ -453,13 +453,13 @@ export default function ScoringScreen() {
                       </Text>
                       <View style={styles.resolveBtnRow}>
                         <Pressable accessibilityRole="button"
-                          style={[styles.resolveBtn, styles.resolveBtnHalf, { backgroundColor: status.success }]}
+                          style={[styles.resolveBtn, styles.resolveBtnHalf, { backgroundColor: status.successText }]}
                           onPress={() => handleResolveConflict(holeNum, proposedScore)}
                         >
                           <Text style={styles.resolveBtnText}>Approve {proposedScore}</Text>
                         </Pressable>
                         <Pressable accessibilityRole="button"
-                          style={[styles.resolveBtn, styles.resolveBtnHalf, { backgroundColor: '#7f8c8d' }]}
+                          style={[styles.resolveBtn, styles.resolveBtnHalf, { backgroundColor: neutral.greyFill }]}
                           onPress={() => handleResolveConflict(holeNum, score)}
                         >
                           <Text style={styles.resolveBtnText}>Keep {score}</Text>
@@ -594,7 +594,7 @@ export default function ScoringScreen() {
                         styles.completeBtn,
                         isComplete
                           ? { backgroundColor: 'transparent', borderColor: theme.colors.primary }
-                          : { backgroundColor: status.success, borderColor: status.success },
+                          : { backgroundColor: status.successText, borderColor: status.successText },
                         score == null && { opacity: 0.35 },
                       ]}
                     >

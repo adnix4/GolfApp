@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { getContrastRatio, status } from '@gfp/theme';
 import { chipSpeech, formatToPar, spokenToPar, toParColor } from '../lib/toPar';
 
 const MUTED = '#4b5563';
@@ -26,8 +27,14 @@ describe('formatToPar', () => {
 
 describe('toParColor', () => {
   it('greens an under-par score and reds an over-par one', () => {
-    expect(toParColor(-2, MUTED)).toBe('#27ae60');
-    expect(toParColor(3, MUTED)).toBe('#e74c3c');
+    expect(toParColor(-2, MUTED)).toBe(status.successText);
+    expect(toParColor(3, MUTED)).toBe(status.dangerText);
+  });
+
+  // The status FILLS (#27ae60, #e74c3c) were used here and are 2.87 / 3.82:1.
+  it('is readable as text on white', () => {
+    expect(getContrastRatio(toParColor(-1, MUTED), '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(toParColor(1, MUTED), '#ffffff')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('mutes even par and no score', () => {
@@ -38,8 +45,8 @@ describe('toParColor', () => {
   // The theming contract keeps these two fixed rather than deriving them from
   // the brand palette — "under par" must never read as a warning.
   it('does not take its colors from the passed theme value', () => {
-    expect(toParColor(-1, '#ff00ff')).toBe('#27ae60');
-    expect(toParColor(1, '#ff00ff')).toBe('#e74c3c');
+    expect(toParColor(-1, '#ff00ff')).toBe(status.successText);
+    expect(toParColor(1, '#ff00ff')).toBe(status.dangerText);
   });
 });
 

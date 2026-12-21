@@ -1,5 +1,5 @@
 import { View, Text, StyleSheet } from 'react-native';
-import { fontSize, spacing } from '@gfp/theme';
+import { fontSize, spacing, status } from '@gfp/theme';
 
 interface Props {
   totalTestRecords: number;
@@ -20,7 +20,7 @@ export function TestingWarningBar({ totalTestRecords }: Props) {
 
 const styles = StyleSheet.create({
   bar: {
-    backgroundColor: '#f39c12',
+    backgroundColor: status.warning,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -28,6 +28,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
     gap: spacing[2],
   },
-  icon: { fontSize: fontSize.xl, color: '#fff' },
-  text: { fontSize: fontSize.sm, fontWeight: '700', color: '#fff', textAlign: 'center', flex: 1 },
+  icon: { fontSize: fontSize.xl, color: status.warningLabel },
+  text: { fontSize: fontSize.sm, fontWeight: '700', color: status.warningLabel, textAlign: 'center', flex: 1 },
 });

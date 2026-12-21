@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { useTheme, Heading } from '@gfp/ui';
 import { screenStyles } from './scorecardStyles';
-import { fontSize, radius, spacing } from '@gfp/theme';
+import { fontSize, outlineFor, radius, spacing, status } from '@gfp/theme';
 import { useLineClamp } from '@/lib/a11y';
 
 export function ScoringHeader({
@@ -16,6 +16,11 @@ export function ScoringHeader({
 }) {
   const clamp = useLineClamp();
   const theme = useTheme();
+  // The badge keeps its status colour whatever the brand, so a green header
+  // swallowed the green tick (1.6:1 on the default brand). Under 3:1 it gets
+  // an outline in the header's own text colour.
+  const badgeFill = roundFullySynced ? SYNCED_FILL : PENDING_FILL;
+  const badgeOutline = outlineFor(badgeFill, theme.colors.primary, theme.highlightText);
   return (
     <View style={[screenStyles.header, { backgroundColor: theme.colors.primary }]}>
       <Heading level={1} style={[styles.headerTeam, { color: theme.highlightText }]} numberOfLines={clamp(1)}>
@@ -38,7 +43,7 @@ export function ScoringHeader({
         </Heading>
         {isCurrentHoleDone && (
           // A bare "✓" was all TalkBack said here; name what it means.
-          <View style={[styles.completedBadge, roundFullySynced ? styles.badgeSynced : styles.badgePending]}
+          <View style={[styles.completedBadge, { backgroundColor: badgeFill }, badgeOutline ? { borderColor: badgeOutline } : null]}
             accessible accessibilityLabel={roundFullySynced ? 'Hole complete, saved' : 'Hole complete, pending sync'}>
             <Text style={[styles.completedBadgeText, !roundFullySynced && styles.badgePendingText]}>
               {roundFullySynced ? '✓' : 'Pending sync'}
@@ -49,6 +54,12 @@ export function ScoringHeader({
     </View>
   );
 }
+
+// White on the old #27ae60 was 2.87:1; on successText it is 5.05.
+const SYNCED_FILL = status.successText;
+// Amber reads as "in flight", not "broken": an unsynced hole is normal on a
+// course with patchy signal and resolves itself. Dark label, 5.72:1.
+const PENDING_FILL = '#f0a500';
 
 const styles = StyleSheet.create({
   headerTeam:  { fontSize: fontSize.xl, fontWeight: '800' },
@@ -61,12 +72,10 @@ const styles = StyleSheet.create({
   headerPar:  { fontSize: fontSize.sm, fontWeight: '500', opacity: 0.85 },
   completedBadge: {
     borderRadius: radius.lg,
+    // Always 2px so the badge does not jump when the outline comes and goes.
+    borderWidth: 2, borderColor: 'transparent',
     paddingHorizontal: spacing[2], paddingVertical: spacing[0.5],
   },
-  badgeSynced:  { backgroundColor: '#27ae60' },
-  // Amber reads as "in flight", not "broken" — an unsynced hole is normal on a
-  // course with patchy signal and resolves itself.
-  badgePending: { backgroundColor: '#f0a500' },
   completedBadgeText:  { color: '#fff', fontSize: fontSize.xxs, fontWeight: '700' },
   badgePendingText:    { color: '#4a3300' },
 });

@@ -10,7 +10,7 @@ import { useTheme, useClasses, Heading } from '@gfp/ui';
 import { useSession } from '@/lib/session';
 import { checkConnectivity } from '@/lib/api';
 import { formatTime } from '@gfp/shared-types';
-import { fontSize, radius, spacing, status } from '@gfp/theme';
+import { fontSize, neutral, radius, spacing, status } from '@gfp/theme';
 import { useLineClamp } from '@/lib/a11y';
 
 // ── TYPES ─────────────────────────────────────────────────────────────────────
@@ -36,8 +36,8 @@ function CheckItem({
     state.status === 'ok'       ? '✓' :
     state.status === 'warn'     ? '⚠' : '✗';
   const iconColor =
-    state.status === 'ok'   ? '#27ae60' :
-    state.status === 'warn' ? '#f39c12' : '#e74c3c';
+    state.status === 'ok'   ? status.successText :
+    state.status === 'warn' ? status.warningText : status.dangerText;
 
   return (
     <View style={itemStyles.row}>
@@ -233,7 +233,7 @@ export default function PreflightScreen() {
             {
               backgroundColor: requiredOk
                 ? (pressed ? theme.colors.accent : theme.colors.action)
-                : '#ccc',
+                : neutral.greyFill,
             },
           ]}
           accessibilityRole="button"

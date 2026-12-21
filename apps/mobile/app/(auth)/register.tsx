@@ -280,7 +280,7 @@ export default function RegisterScreen() {
             {entryFeeCents != null && entryFeeCents > 0 && (
               entryFeePaid ? (
                 <View style={[styles.feeNotice, { backgroundColor: '#f0faf3', borderColor: status.success }]}>
-                  <Heading level={2} style={[styles.feeNoticeTitle, { color: '#1e8449' }]} accessibilityLabel="Entry Fee Paid">✓ Entry Fee Paid</Heading>
+                  <Heading level={2} style={[styles.feeNoticeTitle, { color: status.successText }]} accessibilityLabel="Entry Fee Paid">✓ Entry Fee Paid</Heading>
                   <Text style={styles.feeNoticeText}>
                     Your {formatCentsShort(entryFeeCents)} entry fee has been paid. See you on the course!
                   </Text>
@@ -790,7 +790,7 @@ function EntryFeePayCard({ clientSecret, amountCents, golferCount, onPaid }: Ent
       {payError && <Text style={styles.feePayError}>{payError}</Text>}
 
       <Pressable
-        style={[styles.feePayBtn, { backgroundColor: cardComplete && !paying ? '#27ae60' : '#aaa' }]}
+        style={[styles.feePayBtn, { backgroundColor: cardComplete && !paying ? status.successText : neutral.greyFill }]}
         onPress={handlePay}
         disabled={!cardComplete || paying}
         accessibilityRole="button"

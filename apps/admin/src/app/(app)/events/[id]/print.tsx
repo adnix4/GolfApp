@@ -5,7 +5,7 @@ import {
 import { useLocalSearchParams } from 'expo-router';
 import { useEventDetail } from '@/lib/eventContext';
 import { useTheme, useClasses, Heading } from '@gfp/ui';
-import { ECO_GREEN_DEFAULT, spacing, fontSize, radius } from '@gfp/theme';
+import { ECO_GREEN_DEFAULT, spacing, fontSize, radius, status } from '@gfp/theme';
 import {
   eventsApi, teamsApi, sponsorsApi,
   type EventDetail, type Team, type LeaderboardEntry, type IndividualLeaderboardEntry, type Sponsor,
@@ -252,7 +252,7 @@ function fmtToPar(toPar: number): string {
 }
 
 function toParColor(toPar: number): string {
-  return toPar < 0 ? '#27ae60' : toPar > 0 ? '#e74c3c' : '#111';
+  return toPar < 0 ? status.successText : toPar > 0 ? status.dangerText : '#111';
 }
 
 /** Stroke Play is scored per golfer (Rule 3.3, U8) — its board leads the printout. */

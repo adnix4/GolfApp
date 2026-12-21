@@ -632,7 +632,7 @@ export default function AuctionScreen() {
           <View style={styles.modalBtnRow}>
             <Pressable accessibilityRole="button"
               onPress={() => setShowModal(false)}
-              style={[styles.btn, { backgroundColor: '#888', flex: 1, marginRight: spacing[2] }]}
+              style={[styles.btn, { backgroundColor: neutral.greyFill, flex: 1, marginRight: spacing[2] }]}
             >
               <Text style={styles.btnText}>Cancel</Text>
             </Pressable>
@@ -672,7 +672,7 @@ const styles = StyleSheet.create({
   // Amber, not red: ending the auction is the intended end of the night, not a
   // destructive accident — but it is irreversible, so it should not look like
   // the primary "add another item" action either.
-  endBtn:  { backgroundColor: '#d97706' },
+  endBtn:  { backgroundColor: '#b45309' },
   noticeBox: {
     backgroundColor: '#ecfdf5', borderRadius: radius.md, padding: spacing[3],
     marginHorizontal: spacing[4], marginBottom: spacing[3],

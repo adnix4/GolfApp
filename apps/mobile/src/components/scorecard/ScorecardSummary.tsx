@@ -121,8 +121,8 @@ export function ScorecardSummary({
             relative > 0      ? `+${relative}` : `${relative}`;
           const relColor =
             relative === null ? theme.mutedText :
-            relative < 0      ? '#27ae60' :
-            relative > 0      ? '#e74c3c' : theme.mutedText;
+            relative < 0      ? status.successText :
+            relative > 0      ? status.dangerText : theme.mutedText;
 
           return (
             <View key={holeNum} style={styles.summaryHoleBlock}>

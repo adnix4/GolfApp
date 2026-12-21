@@ -54,8 +54,8 @@ const StandingRow = memo(function StandingRow({
                         `${entry.toPar}`;
   const toParColor =
     stableford      ? theme.colors.primary :
-    entry.toPar < 0 ? '#27ae60' :
-    entry.toPar > 0 ? '#e74c3c' :
+    entry.toPar < 0 ? status.successText :
+    entry.toPar > 0 ? status.dangerText :
                       theme.colors.primary;
   const thru = !scored ? '—' : entry.isComplete ? 'F' : `${entry.holesComplete}`;
   const back = entry.holesComplete === 0 || entry.strokesBack === 0 ? '—' : `${entry.strokesBack}`;
@@ -92,8 +92,8 @@ const GolferRow = memo(function GolferRow({ entry }: { entry: PublicIndividualEn
     entry.toPar > 0   ? `+${entry.toPar}` :
                         `${entry.toPar}`;
   const toParColor =
-    entry.toPar < 0 ? '#27ae60' :
-    entry.toPar > 0 ? '#e74c3c' :
+    entry.toPar < 0 ? status.successText :
+    entry.toPar > 0 ? status.dangerText :
                       theme.colors.primary;
   const back = !scored || entry.strokesBack === 0 ? '—' : `${entry.strokesBack}`;
   const thru = !scored ? '—' : entry.isComplete ? 'F' : `${entry.holesComplete}`;

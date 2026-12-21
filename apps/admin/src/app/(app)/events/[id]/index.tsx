@@ -311,7 +311,7 @@ export default function EventOverviewScreen() {
                       key={t.status}
                       style={[
                         styles.advanceBtn,
-                        { backgroundColor: gated ? '#bdbdbd' : theme.colors.primary },
+                        { backgroundColor: gated ? neutral.greyFill : theme.colors.primary },
                         (updating || checkingScores) && { opacity: 0.6 },
                       ]}
                       onPress={() => !gated && handleStatusChange(t.status)}
@@ -478,7 +478,7 @@ function DraftSetupSection({ event, updating, seeding, onOpenEdit, onOpenCourse,
       <Pressable
         style={[
           styles.openRegBtn,
-          { backgroundColor: canOpen ? theme.colors.primary : '#bdbdbd' },
+          { backgroundColor: canOpen ? theme.colors.primary : neutral.greyFill },
           updating && { opacity: 0.6 },
         ]}
         onPress={() => canOpen && onAdvance('Registration')}
@@ -526,7 +526,7 @@ function ChecklistItem({ done, required, label, doneDetail, missingDetail, actio
   const theme = useTheme();
   return (
     <View style={styles.checklistItem}>
-      <View style={[styles.checkDot, { backgroundColor: done ? '#2ecc71' : required ? '#e74c3c' : '#f39c12' }]}>
+      <View style={[styles.checkDot, { backgroundColor: done ? status.successText : required ? status.dangerText : status.warningText }]}>
         <Text style={styles.checkDotText}>{done ? '✓' : required ? '✕' : '!'}</Text>
       </View>
       <View style={styles.checkContent}>
@@ -892,14 +892,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg, paddingVertical: spacing[4], paddingHorizontal: spacing[5], alignItems: 'center',
   },
   openRegBtnText:  { fontSize: fontSize.xl, fontWeight: '800', color: '#fff' },
-  openRegBtnSub:   { fontSize: fontSize.xxs, color: 'rgba(255,255,255,0.8)', marginTop: spacing[1] },
+  openRegBtnSub:   { fontSize: fontSize.xxs, color: '#fff', marginTop: spacing[1] },
   dangerLink:      { alignItems: 'center', paddingTop: spacing[4] },
   dangerLinkText:  { fontSize: fontSize.sm, color: status.dangerText, fontWeight: '500' },
   testDataSection: { borderWidth: 1, borderRadius: radius.md, padding: spacing[3], marginTop: spacing[1], gap: spacing[2] },
   testDataTitle:   { fontSize: fontSize.sm, fontWeight: '700' },
   testDataDesc:    { fontSize: fontSize.xs, lineHeight: 16 },
   seedBtn:         { alignSelf: 'flex-start', backgroundColor: status.warning, borderRadius: radius.sm, paddingHorizontal: spacing[4], paddingVertical: spacing[2], marginTop: spacing[1] },
-  seedBtnText:     { fontSize: fontSize.sm, fontWeight: '700', color: '#fff' },
+  seedBtnText:     { fontSize: fontSize.sm, fontWeight: '700', color: status.warningLabel },
 
   // ── Stats ────────────────────────────────────────────────────────────────────
   statsRow:       { flexDirection: 'row', gap: spacing[3] },

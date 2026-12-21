@@ -9,7 +9,7 @@ import { confirmLeaveEvent, unsyncedHoleCount } from '@/lib/confirmLeave';
 import { shouldShowTabs } from '@/lib/scoringTabs';
 import { fetchEventStatus } from '@/lib/api';
 import { isForeground, onForeground } from '@/lib/foregroundPoll';
-import { fontSize, minTouchTarget, radius, spacing } from '@gfp/theme';
+import { fontSize, minTouchTarget, radius, spacing, status } from '@gfp/theme';
 import { useLineClamp } from '@/lib/a11y';
 
 
@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
   testBannerLeave:  { marginLeft: spacing[3], paddingHorizontal: spacing[3], paddingVertical: spacing[1], borderRadius: radius.lg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' },
   testBannerLeaveText: { color: '#fff', fontSize: fontSize.xxs, fontWeight: '700' },
   preScoringBanner: { backgroundColor: '#b45309', paddingVertical: spacing[2], paddingHorizontal: spacing[3], flexDirection: 'row' },
-  offlineBanner:    { backgroundColor: '#e74c3c', paddingVertical: spacing[2], paddingHorizontal: spacing[3], flexDirection: 'row' },
+  offlineBanner:    { backgroundColor: status.dangerText, paddingVertical: spacing[2], paddingHorizontal: spacing[3], flexDirection: 'row' },
 
   // Waiting screen
   waitPage: { flex: 1 },

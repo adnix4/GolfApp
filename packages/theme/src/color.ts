@@ -106,6 +106,25 @@ export function readableOn(color: string, background: string, minRatio = MIN_TEX
 }
 
 /**
+ * MIN_NON_TEXT_CONTRAST — WCAG 1.4.11: a badge, pill or icon must stand 3:1
+ * off whatever it sits on to be seen as a shape at all.
+ */
+export const MIN_NON_TEXT_CONTRAST = 3;
+
+/**
+ * outlineFor — the outline a fixed-colour badge needs on a brand fill.
+ *
+ *   A status badge (a green "synced" tick, a red LIVE pill) keeps its colour
+ *   whatever the brand, so a brand can match it: a green header swallows the
+ *   green badge. When the badge fill is under 3:1 against the background,
+ *   this returns `outline` (pass the text colour drawn on that background,
+ *   which contrasts with it by construction); otherwise null, no outline.
+ */
+export function outlineFor(fill: string, background: string, outline: string): string | null {
+  return getContrastRatio(fill, background) < MIN_NON_TEXT_CONTRAST ? outline : null;
+}
+
+/**
  * mixUntil — the least change that satisfies `ok`: walks `color` toward
  * `target` in 2% steps and returns the first candidate that passes (the
  * colour itself when it already does, `target` when nothing short of it does).

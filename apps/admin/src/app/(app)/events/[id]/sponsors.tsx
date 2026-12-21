@@ -17,10 +17,10 @@ import { fontSize, radius, spacing, status, neutral } from '@gfp/theme';
 const TIER_OPTIONS = ['title', 'gold', 'hole', 'silver', 'bronze'] as const;
 const TIER_COLOR: Record<string, string> = {
   title:  '#8e44ad',
-  gold:   '#f39c12',
-  hole:   '#16a085',
-  silver: '#7f8c8d',
-  bronze: '#d35400',
+  gold:   '#a16207',
+  hole:   '#0f766e',
+  silver: neutral.greyFill,
+  bronze: '#c2410c',
 };
 
 // ── HOLE PICKER ───────────────────────────────────────────────────────────────
@@ -200,7 +200,7 @@ export default function SponsorsScreen() {
                   )}
                 </View>
                 <View style={styles.cardRight}>
-                  <View style={[styles.tierBadge, { backgroundColor: TIER_COLOR[s.tier] ?? '#999' }]}>
+                  <View style={[styles.tierBadge, { backgroundColor: TIER_COLOR[s.tier] ?? neutral.greyFill }]}>
                     <Text style={styles.tierText}>{s.tier}</Text>
                   </View>
                   <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${s.name}`}
@@ -471,7 +471,7 @@ function SponsorFormModal({ visible, eventId, initialData, onClose, onSaved }: S
               {TIER_OPTIONS.map(t => (
                 <Pressable accessibilityRole="radio" aria-checked={tier === t}
                   key={t}
-                  style={[styles.pill, tier === t && { backgroundColor: TIER_COLOR[t] ?? '#999', borderColor: TIER_COLOR[t] ?? '#999' }]}
+                  style={[styles.pill, tier === t && { backgroundColor: TIER_COLOR[t] ?? neutral.greyFill, borderColor: TIER_COLOR[t] ?? neutral.greyFill }]}
                   onPress={() => setTier(t)}
                 >
                   <Text style={[styles.pillText, tier === t && { color: '#fff' }]}>{t}</Text>
