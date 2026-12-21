@@ -67,8 +67,17 @@ public class AuctionService
         return items.Select(i => MapItem(i, donationTotals)).ToList();
     }
 
+    /// <summary>
+    /// The open lots. With a golfer's session headers each lot they have bid on
+    /// also carries <see cref="AuctionItemResponse.Mine"/> — their standing
+    /// amount and Winning/Outbid/Pledged — so the phone's cards no longer need a
+    /// bid-history request trailing every refresh (U7i), and the tone can't lag
+    /// the price by one request (U7j). Fail-closed like the status endpoint: a
+    /// missing or wrong token, or a player from another event, just gets the
+    /// anonymous list — never an error, never someone else's maxima.
+    /// </summary>
     public async Task<List<AuctionItemResponse>> GetPublicItemsAsync(
-        Guid eventId, CancellationToken ct)
+        Guid eventId, Guid? playerId = null, string? sessionToken = null, CancellationToken ct = default)
     {
         var items = await _db.AuctionItems
             .Where(i => i.EventId == eventId
@@ -76,7 +85,63 @@ public class AuctionService
             .OrderBy(i => i.DisplayOrder).ThenBy(i => i.CreatedAt)
             .ToListAsync(ct);
         var donationTotals = await GetDonationTotalsAsync(items, ct);
-        return items.Select(i => MapItem(i, donationTotals)).ToList();
+        var mine = await GetStandingsAsync(eventId, items, playerId, sessionToken, ct);
+        return items
+            .Select(i => MapItem(i, donationTotals) with { Mine = mine.GetValueOrDefault(i.Id) })
+            .ToList();
+    }
+
+    /// <summary>
+    /// The caller's standing on each open lot they have bid on, keyed by item.
+    /// Empty when the headers don't authenticate a golfer of THIS event. Costs
+    /// one indexed player read, one read of their own bids on these lots, and a
+    /// proxy-ladder resolve for only the Silent lots they are actually in.
+    /// </summary>
+    private async Task<Dictionary<Guid, MyItemStanding>> GetStandingsAsync(
+        Guid eventId, List<Domain.Entities.AuctionItem> items,
+        Guid? playerId, string? sessionToken, CancellationToken ct)
+    {
+        var none = new Dictionary<Guid, MyItemStanding>();
+        if (playerId is null || string.IsNullOrEmpty(sessionToken) || items.Count == 0) return none;
+
+        var stored = await _db.Players
+            .AsNoTracking()
+            .Where(p => p.Id == playerId.Value && p.EventId == eventId)
+            .Select(p => p.SessionToken)
+            .FirstOrDefaultAsync(ct);
+        if (!Common.PlayerSessionAuth.Matches(stored, sessionToken)) return none;
+
+        var itemIds = items.Select(i => i.Id).ToList();
+        var mineByItem = await _db.Bids
+            .AsNoTracking()
+            .Where(b => b.PlayerId == playerId.Value && itemIds.Contains(b.AuctionItemId))
+            .GroupBy(b => b.AuctionItemId)
+            .Select(g => new
+            {
+                ItemId     = g.Key,
+                MaxCents   = g.Max(b => b.AmountCents),
+                TotalCents = g.Sum(b => b.AmountCents),
+            })
+            .ToDictionaryAsync(r => r.ItemId, ct);
+        if (mineByItem.Count == 0) return none;
+
+        var bidOn = items.Where(i => mineByItem.ContainsKey(i.Id)).ToList();
+        var proxyLeaders = await ResolveProxyLeadersAsync(
+            bidOn.Where(i => AuctionBidRules.UsesProxyBidding(i.AuctionType)).ToList(), ct);
+
+        return bidOn.ToDictionary(i => i.Id, i =>
+        {
+            var mine = mineByItem[i.Id];
+            return new MyItemStanding
+            {
+                // Bids compete, so only the top one stands; Fund-a-Need pledges
+                // stack, so what the golfer has given is their total.
+                AmountCents = AuctionBidRules.IsDonation(i.AuctionType) ? mine.TotalCents : mine.MaxCents,
+                Status      = AuctionBidRules.OpenItemBidStatus(
+                    i.AuctionType, i.CurrentHighBidCents, mine.MaxCents, mine.MaxCents,
+                    proxyLeaders.GetValueOrDefault(i.Id), playerId.Value),
+            };
+        });
     }
 
     public async Task<AuctionItemResponse> CreateItemAsync(
@@ -1068,20 +1133,18 @@ public class AuctionService
 
         return bids.Select(b =>
         {
-            var isDonation = b.AuctionItem.AuctionType is AuctionType.DonationSilent or AuctionType.DonationLive;
+            var isOpen = b.AuctionItem.Status is AuctionItemStatus.Open or AuctionItemStatus.Extended;
             string status;
-            if (isDonation)
+            if (isOpen)
             {
-                status = (b.AuctionItem.Status == AuctionItemStatus.Open || b.AuctionItem.Status == AuctionItemStatus.Extended)
-                    ? "Pledged" : "Charged";
+                status = AuctionBidRules.OpenItemBidStatus(
+                    b.AuctionItem.AuctionType, b.AuctionItem.CurrentHighBidCents,
+                    b.AmountCents, myMaxByItem[b.AuctionItemId],
+                    proxyLeaders.GetValueOrDefault(b.AuctionItemId), playerId);
             }
-            else if (b.AuctionItem.Status == AuctionItemStatus.Open || b.AuctionItem.Status == AuctionItemStatus.Extended)
+            else if (AuctionBidRules.IsDonation(b.AuctionItem.AuctionType))
             {
-                status = AuctionBidRules.UsesProxyBidding(b.AuctionItem.AuctionType)
-                    ? (proxyLeaders.GetValueOrDefault(b.AuctionItemId) == playerId
-                       && b.AmountCents == myMaxByItem[b.AuctionItemId]
-                        ? "Winning" : "Outbid")
-                    : b.AmountCents >= b.AuctionItem.CurrentHighBidCents ? "Winning" : "Outbid";
+                status = "Charged";
             }
             else
             {

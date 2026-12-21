@@ -134,56 +134,11 @@ export function withdrawsBuyNow(
 }
 
 // ── THE GOLFER'S OWN STANDING, PER ITEM ──────────────────────────────────────
-
-/** One golfer's standing position on one item, folded from their bid history. */
-export interface PlayerItemBid {
-  /** Highest amount they have on the item — their maximum on a Silent lot. */
-  maxCents: number;
-  /** Server-computed status of THAT row: Winning/Outbid/Won/Lost/Pledged/Charged. */
-  status:   string;
-  placedAt: string;
-}
-
-/**
- * Collapses a player's bid history into one standing row per item.
- *
- * Fold by HIGHEST AMOUNT, never by most recent. A golfer who raises their own
- * maximum leaves the earlier, lower rows in the history, and the server marks a
- * row Winning only when it is the golfer's top amount on the item
- * (AuctionService.GetPlayerBidsAsync: `leader == playerId && amount == myMax`).
- * So their older rows come back "Outbid" while they are in fact leading —
- * folding by latest row would paint a winning card red.
- *
- * Ties on amount take the later placement, matching how the server picks a
- * golfer's standing bid in AuctionBidRules.ResolveProxy.
- */
-export function foldPlayerBidsByItem(
-  rows: ReadonlyArray<{
-    auctionItemId: string;
-    amountCents:   number;
-    status:        string;
-    placedAt:      string;
-  }>,
-): Map<string, PlayerItemBid> {
-  const byItem = new Map<string, PlayerItemBid>();
-
-  for (const row of rows) {
-    const held = byItem.get(row.auctionItemId);
-    const wins = !held
-      || row.amountCents > held.maxCents
-      || (row.amountCents === held.maxCents && row.placedAt > held.placedAt);
-
-    if (wins) {
-      byItem.set(row.auctionItemId, {
-        maxCents: row.amountCents,
-        status:   row.status,
-        placedAt: row.placedAt,
-      });
-    }
-  }
-
-  return byItem;
-}
+//
+// The standing itself (top amount + Winning/Outbid/Pledged) is decided
+// server-side and arrives on each lot as `mine` (U7i; AuctionBidRules.
+// OpenItemBidStatus). It used to be folded here from the bid history, which
+// the phone then had to fetch after every refresh.
 
 /**
  * How an item should read to THIS golfer. A tone, not a color — this package

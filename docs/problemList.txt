@@ -33,8 +33,9 @@ P3 — PERFORMANCE BEFORE A REAL CROWD
 
 P4 — FEATURES / POLISH
      U7   follow-ups from the 2026-08-02/03 work (sponsors, ticker, TV branding,
-          bid confirmation). (a), (b), (d), (k) and (l) are done; (c), (e)-(j)
-          and (m) remain, and are decisions or polish rather than defects.
+          bid confirmation). (a), (b), (d), (i), (j), (k) and (l) are done;
+          (c), (e)-(h) and (m) remain, and are decisions or polish rather
+          than defects.
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
      AX6  device pass: VoiceOver, TalkBack, max text size on the scorer flow.
           ANDROID HALF DONE 2026-11-20 on an emulator (TalkBack speech log +
@@ -103,6 +104,8 @@ pilot; each is a decision or a small task.
   etc.) with no readable companion shades.
 - AX1-AX5, U2/U3, D20/D21: what phones and a real projector actually do is
   verified under AX6 / D4 / D5, and reset emails need D1 delivery.
+- U7i: the personalized lot list was checked against a local API and
+  Postgres, not on a phone.
 - AW1: the TV scoreboard (?tv=1) shows no winners — it auto-scrolls the table
   and has no second panel; a ceremony slide there is its own small task. The
   mobile Winners section (round summary, and the locked Scorecard tab once
@@ -596,9 +599,7 @@ Captured while filling API test-coverage holes. Mark [x] when done.
         block the work that shipped; each is a decision or a follow-up.
 
         [x] (a) Bid history required no session token — FIXED 2026-08-15, see
-            docs/completedFixes.txt (U7a). Still open from it: personalizing
-            AuctionItemResponse with the caller's max would remove the second
-            request altogether (see (i)).
+            docs/completedFixes.txt (U7a).
 
         (b) [x] FIXED 2026-11-06 — sponsor form merges placements (U7b).
 
@@ -640,25 +641,11 @@ Captured while filling API test-coverage holes. Mark [x] when done.
             resolution at 64px on a projector. Nothing in admin guides format or
             size for a logo that now appears on a large screen.
 
-        (i) ONE EXTRA REQUEST PER AUCTION REFRESH, PER GOLFER. The bid history
-            fetch trails every snapshot; SignalR bursts are debounced to 400 ms,
-            so a hot lot can drive ~2.5 requests/second/golfer, each resolving
-            the proxy ladder server-side. Fine at pilot scale. The real fix, if
-            it bites, is to personalize AuctionItemResponse with the caller's
-            max and status so the item list carries it and the second request
-            disappears.
-            NOTE (2026-08-15): this used to read "that also removes (a)". (a) is
-            now fixed on its own, so this is a PERFORMANCE item only — the
-            exposure is closed either way. The request still costs what it costs,
-            and it now carries a session token, so the argument for folding it
-            into the item list is unchanged.
+        (i) [x] FIXED 2026-12-21 — the lot list carries the golfer's own
+            standing; no history fetch per refresh (U7i).
 
-        (j) STATUS TRAILS THE PRICE BY ONE REQUEST. The card can show a new
-            current bid with the old tone for a moment after someone else bids.
-            Self-correcting, and the golfer's own bid response tells them the
-            truth immediately. A failed history fetch degrades to black with no
-            "Your Max Bid" line — deliberately indistinguishable from "never bid
-            on this", which is the safe direction but does hide the failure.
+        (j) [x] FIXED 2026-12-21 — closed by (i): status and price arrive
+            together (U7j).
 
         (k) [x] DECIDED 2026-11-06 — keep the "Winning"/"Outbid" words (U7k).
 

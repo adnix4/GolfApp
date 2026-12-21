@@ -26,6 +26,27 @@ public record AuctionItemResponse
     public int       FairMarketValueCents  { get; init; }
     public int?      GoalCents             { get; init; }
     public int       TotalRaisedCents      { get; init; }
+
+    /// <summary>
+    /// The calling golfer's standing on this lot — only on the public list, only
+    /// when their session headers authenticate, only on lots they have bid on.
+    /// Null everywhere else (admin list, anonymous callers, the web ticker).
+    /// </summary>
+    public MyItemStanding? Mine { get; init; }
+}
+
+/// <summary>
+/// One golfer's position on an open lot (U7i). <see cref="AmountCents"/> is
+/// their standing amount: on a bid lot their highest bid — on a Silent lot a
+/// PRIVATE ceiling, which is why this is only ever sent back to the golfer who
+/// set it — and on a Fund-a-Need lot the TOTAL they have pledged, because
+/// pledges stack. <see cref="Status"/> is Winning / Outbid / Pledged, from
+/// AuctionBidRules.OpenItemBidStatus.
+/// </summary>
+public record MyItemStanding
+{
+    public int    AmountCents { get; init; }
+    public string Status      { get; init; } = string.Empty;
 }
 
 public record CreateAuctionItemRequest

@@ -78,11 +78,25 @@ public class AuctionItemsController : ControllerBase
 
     // ── PUBLIC READ (no auth) ──────────────────────────────────────────────────
 
+    /// <summary>
+    /// Open lots for the web ticker and the mobile auction screen. A golfer's
+    /// optional session headers add their own standing per lot (U7i) — see
+    /// AuctionService.GetPublicItemsAsync.
+    /// </summary>
     [HttpGet("api/v1/events/{eventId:guid}/auction/items/public")]
     [AllowAnonymous]
-    public async Task<IActionResult> GetPublicItems([FromRoute] Guid eventId, CancellationToken ct)
+    public async Task<IActionResult> GetPublicItems(
+        [FromRoute] Guid eventId,
+        [FromHeader(Name = "X-GFP-Player-Id")] Guid? playerId,
+        [FromHeader(Name = "X-GFP-Session-Token")] string? sessionToken,
+        CancellationToken ct)
     {
-        var items = await _auction.GetPublicItemsAsync(eventId, ct);
+        // A personalized body carries a golfer's private Silent maxima: no shared
+        // cache (CDN, proxy, the web server's fetch cache) may keep it.
+        if (playerId is not null || !string.IsNullOrEmpty(sessionToken))
+            Response.Headers.CacheControl = "private, no-store";
+
+        var items = await _auction.GetPublicItemsAsync(eventId, playerId, sessionToken, ct);
         return Ok(items);
     }
 

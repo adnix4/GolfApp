@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, Pressable, StyleSheet, FlatList,
   Modal, ScrollView, ActivityIndicator, Image, Platform,
@@ -9,7 +9,7 @@ import { useTheme, MoneyInput, useClasses, Heading, LiveRegion, GlyphText, plain
 import {
   formatCentsShort, dollarsToCents, centsToMoneyValue, useLiveAuction,
   needsPaymentMethod, minimumBidCents, isDonationItem, usesProxyBidding, auctionTypeLabel,
-  foldPlayerBidsByItem, bidTone, buildBidConfirmation, type BidTone,
+  bidTone, buildBidConfirmation, type BidTone,
   buyNowOffered, buyNowThresholdCents, buildBuyNowConfirmation,
   formatDateTime, useTimedMessage,
 } from '@gfp/shared-types';
@@ -138,18 +138,23 @@ export default function AuctionScreen() {
   // Live auction snapshot: SignalR bid/pledge/close events trigger a coalesced
   // refetch so amounts update without a manual pull-to-refresh. The hook keys
   // its hub subscription on eventCode; the fetcher closes over eventId.
+  // The golfer's session personalizes the list: each lot they have bid on comes
+  // back with `mine` (their standing amount + Winning/Outbid), resolved by the
+  // server against the very price it returns (U7i/U7j).
+  const playerId     = player?.id;
+  const sessionToken = session?.sessionToken;
   const fetchAuction = useCallback(async (): Promise<AuctionSnapshot | null> => {
     if (!eventId) return null;
     try {
       const [items, sessionData] = await Promise.all([
-        fetchAuctionItems(eventId),
+        fetchAuctionItems(eventId, playerId && sessionToken ? { playerId, sessionToken } : undefined),
         fetchActiveAuctionSession(eventId),
       ]);
       return { items, session: sessionData };
     } catch {
       return null;
     }
-  }, [eventId]);
+  }, [eventId, playerId, sessionToken]);
 
   const { data, loading, error: loadError, lastUpdated, refresh } = useLiveAuction<AuctionSnapshot>({
     baseUrl:        BASE,
@@ -161,10 +166,9 @@ export default function AuctionScreen() {
   const items       = data?.items ?? [];
   const liveSession = data?.session ?? null;
 
-  // Overlapping history fetches are routine now that this runs on every
-  // snapshot (a hub burst and a poll can land together), and an older response
-  // arriving late would re-paint an outbid card green. Only the newest request
-  // is allowed to write.
+  // Overlapping history fetches still happen while My Bids is open (a hub burst
+  // and a poll can land together), and an older response arriving late would
+  // show a stale status. Only the newest request is allowed to write.
   const historyReqRef = useRef(0);
 
   const loadHistory = useCallback(async () => {
@@ -177,22 +181,21 @@ export default function AuctionScreen() {
         setHistoryError(false);
       }
     } catch {
-      // Deliberately silent: this now runs in the background every time the
-      // auction refreshes, and a dialog raised behind the golfer every 15 s
-      // would be worse than a stale card. The last known rows are kept, and the
-      // My Bids tab shows an inline banner instead.
+      // Deliberately silent: this re-runs on every refresh while My Bids is
+      // open, and a dialog raised behind the golfer every 15 s would be worse
+      // than a stale row. The last known rows are kept, and the tab shows an
+      // inline banner instead.
       if (req === historyReqRef.current) setHistoryError(true);
     }
   }, [player?.id, session?.sessionToken]);
 
-  // Runs on mount and after every successful snapshot, so a bid that moves the
-  // price also re-reads where this golfer stands. Previously this only fired on
-  // opening the My Bids tab, which is why the items list knew nothing about the
-  // golfer at all.
-  useEffect(() => { loadHistory(); }, [loadHistory, lastUpdated]);
-
-  /** This golfer's standing bid per item — drives the card color and max line. */
-  const myBidsByItem = useMemo(() => foldPlayerBidsByItem(history), [history]);
+  // Only the My Bids tab reads the history now: the item cards take the golfer's
+  // standing from the list itself (item.mine). It used to be fetched after EVERY
+  // snapshot from any tab — the second request per golfer per refresh that U7i
+  // removed. While My Bids is open it still follows each snapshot.
+  useEffect(() => {
+    if (tab === 'history') loadHistory();
+  }, [tab, loadHistory, lastUpdated]);
 
   // Winnings, refreshed whenever the auction data changes — an ItemClosed event
   // is exactly when a golfer becomes a winner.
@@ -541,7 +544,7 @@ export default function AuctionScreen() {
             const isDonation = isDonationItem(item.auctionType);
             // Where this golfer stands on this item: their own standing bid and
             // whether it is still in front.
-            const mine = myBidsByItem.get(item.id);
+            const mine = item.mine ?? null;
             const tone = bidTone(mine);
             return (
               <Pressable accessibilityRole="button"
@@ -580,7 +583,7 @@ export default function AuctionScreen() {
                         </Text>
                         {mine && (
                           <Text style={{ color: theme.mutedText, fontSize: fontSize.xs, marginTop: spacing[0.5] }}>
-                            You Pledged: {fmt(mine.maxCents)}
+                            You Pledged: {fmt(mine.amountCents)}
                           </Text>
                         )}
                       </>
@@ -607,7 +610,7 @@ export default function AuctionScreen() {
                             {/* Only a Silent bid is a ceiling; calling a called-out
                                 Live bid a "maximum" would be wrong. */}
                             {usesProxyBidding(item.auctionType) ? 'Your Max Bid' : 'Your Bid'}
-                            : {fmt(mine.maxCents)}
+                            : {fmt(mine.amountCents)}
                           </Text>
                         )}
                         <Text style={{ color: neutral.mutedText, fontSize: fontSize.xs, marginTop: spacing[0.5] }}>

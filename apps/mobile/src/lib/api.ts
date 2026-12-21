@@ -468,6 +468,15 @@ export interface AuctionItemDto {
   fairMarketValueCents: number;
   goalCents: number | null;
   totalRaisedCents: number;
+  /**
+   * This golfer's standing on the lot — present only when the list was fetched
+   * with their session (fetchAuctionItems' auth) and they have bid on it (U7i).
+   * amountCents is their standing amount: their top bid (a PRIVATE ceiling on a
+   * Silent lot), or on Fund-a-Need the total they have pledged, since pledges
+   * stack. status is Winning / Outbid / Pledged, decided server-side with the
+   * price it came with.
+   */
+  mine?: { amountCents: number; status: string } | null;
 }
 
 export interface BidResponse {
@@ -504,8 +513,20 @@ export interface PlayerBidHistoryItem {
   placedAt: string;
 }
 
-export async function fetchAuctionItems(eventId: string): Promise<AuctionItemDto[]> {
-  const res = await gfpFetch(`${BASE}/api/v1/events/${eventId}/auction/items/public`);
+/**
+ * The open lots. With `auth` each lot the golfer has bid on carries `mine`, so
+ * the cards need no bid-history request alongside every refresh (U7i). A bad
+ * token is not an error — the server just returns the anonymous list.
+ */
+export async function fetchAuctionItems(
+  eventId: string,
+  auth?: { playerId: string; sessionToken: string },
+): Promise<AuctionItemDto[]> {
+  const res = await gfpFetch(`${BASE}/api/v1/events/${eventId}/auction/items/public`, {
+    headers: auth
+      ? { 'X-GFP-Player-Id': auth.playerId, 'X-GFP-Session-Token': auth.sessionToken }
+      : undefined,
+  });
   if (!res.ok) {
     throw await apiFailure(res, 'Auction items fetch failed');
   }

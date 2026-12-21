@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   needsPaymentMethod, minimumBidCents, isDonationItem, usesProxyBidding,
-  buyNowThresholdCents, buyNowOffered, withdrawsBuyNow, foldPlayerBidsByItem, bidTone,
+  buyNowThresholdCents, buyNowOffered, withdrawsBuyNow, bidTone,
   buildBidConfirmation, buildBuyNowConfirmation,
   auctionTypeLabel,
 } from '../auctionRules';
@@ -142,67 +142,6 @@ describe('buy-now withdrawal at 75%', () => {
   it('never offers buy-now on a fund-a-need item: every amount is a donation (U6c)', () => {
     expect(withdrawsBuyNow('DonationSilent', 20000, 50000)).toBe(false);
     expect(buyNowOffered({ auctionType: 'DonationLive', buyNowPriceCents: 20000 })).toBe(false);
-  });
-});
-
-describe('foldPlayerBidsByItem', () => {
-  const row = (over: Partial<{
-    auctionItemId: string; amountCents: number; status: string; placedAt: string;
-  }> = {}) => ({
-    auctionItemId: 'item-1', amountCents: 5000, status: 'Winning',
-    placedAt: '2026-08-02T10:00:00Z', ...over,
-  });
-
-  it('returns an empty map for no history', () => {
-    expect(foldPlayerBidsByItem([]).size).toBe(0);
-  });
-
-  it('collapses several rows on one item to the highest amount', () => {
-    const folded = foldPlayerBidsByItem([
-      row({ amountCents: 5000 }),
-      row({ amountCents: 20000 }),
-      row({ amountCents: 7500 }),
-    ]);
-    expect(folded.get('item-1')?.maxCents).toBe(20000);
-  });
-
-  // The regression this fold exists to prevent: the server marks a golfer's
-  // older, lower rows "Outbid" even while their top row leads, so taking the
-  // most recent row would show a winning card as outbid.
-  it('takes the status from the highest row, not the latest one', () => {
-    const folded = foldPlayerBidsByItem([
-      row({ amountCents: 20000, status: 'Winning', placedAt: '2026-08-02T10:00:00Z' }),
-      row({ amountCents: 5000,  status: 'Outbid',  placedAt: '2026-08-02T11:00:00Z' }),
-    ]);
-    expect(folded.get('item-1')?.status).toBe('Winning');
-  });
-
-  it('breaks a tie on amount with the later placement', () => {
-    const folded = foldPlayerBidsByItem([
-      row({ amountCents: 5000, status: 'Outbid',  placedAt: '2026-08-02T10:00:00Z' }),
-      row({ amountCents: 5000, status: 'Winning', placedAt: '2026-08-02T12:00:00Z' }),
-    ]);
-    expect(folded.get('item-1')?.status).toBe('Winning');
-  });
-
-  it('is independent of the order rows arrive in', () => {
-    const rows = [
-      row({ amountCents: 5000,  status: 'Outbid' }),
-      row({ amountCents: 20000, status: 'Winning' }),
-    ];
-    const forward  = foldPlayerBidsByItem(rows);
-    const backward = foldPlayerBidsByItem([...rows].reverse());
-    expect(forward.get('item-1')).toEqual(backward.get('item-1'));
-  });
-
-  it('keeps items apart', () => {
-    const folded = foldPlayerBidsByItem([
-      row({ auctionItemId: 'a', amountCents: 5000 }),
-      row({ auctionItemId: 'b', amountCents: 9000 }),
-    ]);
-    expect(folded.size).toBe(2);
-    expect(folded.get('a')?.maxCents).toBe(5000);
-    expect(folded.get('b')?.maxCents).toBe(9000);
   });
 });
 
