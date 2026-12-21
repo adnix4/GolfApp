@@ -184,6 +184,15 @@ AX3. HEADINGS — <Heading> in @gfp/ui, 145 titles converted, lint rule.
 AX4. CONTRAST — about 260 text colours fixed; brand fills stay exact with
      readable companion shades, a warning with one-tap fixes, and a
      brand-priority override; keyboard focus ring on the web.
+AX4b. LABELS ON STATUS AND GREY FILLS (2026-12-21, PR #242) — the contrast
+     lint now checks a Text against the fill under it across StyleSheet
+     entries; 35 labels fixed (status buttons/banners take the *Text shades as
+     fills, amber keeps its fill with status.warningLabel, grey buttons use
+     neutral.greyFill), plus to-par / winning-price / preflight colours that
+     used the fills as text. outlineFor() outlines fixed-colour badges under
+     3:1 on a brand header (mobile scoring header, web scoreboard Live/Final;
+     1.6:1 on the default green). Sponsor tier badges show their colours
+     (case mismatch had made them all grey). Group 2 left as AX8.
 AX5. MESSAGE TIMING — status messages stay at least 6 s (useTimedMessage),
      are announced through a live region, and sit under the button that
      caused them; lint rule.

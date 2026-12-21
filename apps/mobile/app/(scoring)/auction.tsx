@@ -41,14 +41,12 @@ const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5000';
 type AuctionSnapshot = { items: AuctionItemDto[]; session: AuctionSessionDto | null };
 
 /**
- * How the item's current price reads to THIS golfer. Local literals rather than
- * theme tokens because the theme carries no success/danger colors (see
- * ThemeContextValue) — same three values this screen already hardcodes for the
- * price, errors and muted text.
+ * How the item's current price reads to THIS golfer: the status text shades,
+ * which hold 4.5:1 on white (the old #27ae60 green was 2.87:1).
  */
 const TONE_COLOR: Record<BidTone, string> = {
-  winning: '#27ae60',
-  outbid:  '#c0392b',
+  winning: status.successText,
+  outbid:  status.dangerText,
   none:    '#1a1a1a',
 };
 
@@ -696,7 +694,7 @@ export default function AuctionScreen() {
                     ungated entirely, so a cardless golfer's live bid was accepted
                     locally and then rejected by the server. */}
                 <Pressable accessibilityRole="button" accessibilityLabel="Bid"
-                  style={[styles.bidBtn, { backgroundColor: cardRequired ? '#aaa' : theme.colors.primary }]}
+                  style={[styles.bidBtn, { backgroundColor: cardRequired ? neutral.greyFill : theme.colors.primary }]}
                   onPress={() => handleBid(currentLiveItem)}
                   disabled={bidding || cardRequired}
                 >
@@ -887,7 +885,7 @@ export default function AuctionScreen() {
                   <Pressable accessibilityRole="button" accessibilityLabel={isDonationItem(liveSelectedItem.auctionType) ? 'Pledge' : 'Bid'}
                     style={[
                       styles.bidBtn,
-                      { backgroundColor: cardRequired ? '#aaa' : theme.colors.primary },
+                      { backgroundColor: cardRequired ? neutral.greyFill : theme.colors.primary },
                     ]}
                     onPress={() => handleBid(liveSelectedItem)}
                     disabled={bidding || cardRequired}
@@ -1007,7 +1005,7 @@ const styles = StyleSheet.create({
   },
   buyNowBtnText: { fontWeight: '700', fontSize: fontSize.md },
   raiseHandBtn: {
-    backgroundColor: '#2980b9', borderRadius: radius.lg,
+    backgroundColor: status.infoText, borderRadius: radius.lg,
     paddingVertical: spacing[4], alignItems: 'center', marginTop: spacing[3],
   },
   raiseHandText: { color: '#fff', fontWeight: '800', fontSize: fontSize.xl },
@@ -1023,5 +1021,5 @@ const styles = StyleSheet.create({
   wonBannerText: { color: '#065f46', fontSize: fontSize.sm, fontWeight: '600', flex: 1 },
   wonBannerLink: { color: status.successText, fontSize: fontSize.sm, fontWeight: '700' },
   checkedInNotice:     { backgroundColor: '#eafaf1', borderLeftWidth: 3, borderLeftColor: status.success, padding: spacing[3] },
-  checkedInNoticeText: { color: '#1e8449', fontSize: fontSize.sm },
+  checkedInNoticeText: { color: status.successText, fontSize: fontSize.sm },
 });

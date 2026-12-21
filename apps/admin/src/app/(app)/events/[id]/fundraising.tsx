@@ -10,7 +10,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { testDataApi, auctionApi } from '@/lib/api';
 import { eventKeys, useFailedCharges, useFundraising } from '@/lib/queries';
 import { TestDataWarningModal } from '@/components/TestDataWarningModal';
-import { fontSize, radius, spacing, status } from '@gfp/theme';
+import { fontSize, neutral, radius, spacing, status } from '@gfp/theme';
 
 const formatCurrency = formatCents;
 
@@ -277,7 +277,7 @@ export default function FundraisingScreen() {
                         : <Text style={styles.chargeBtnText}>Re-charge</Text>}
                     </Pressable>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Waive ${fc.playerName}`}
-                      style={[styles.chargeBtn, { backgroundColor: '#95a5a6' }]}
+                      style={[styles.chargeBtn, { backgroundColor: neutral.greyFill }]}
                       onPress={() => waive(fc.winnerId)}
                       disabled={chargeWorking === fc.winnerId}
                     >
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing[8], gap: spacing[4] },
   header:        { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerActions: { flexDirection: 'row', gap: spacing[2], alignItems: 'center' },
-  clearTestBtn:  { backgroundColor: status.danger, borderRadius: radius.md, paddingHorizontal: spacing[4], paddingVertical: spacing[2], alignItems: 'center' },
+  clearTestBtn:  { backgroundColor: status.dangerText, borderRadius: radius.md, paddingHorizontal: spacing[4], paddingVertical: spacing[2], alignItems: 'center' },
   clearTestText: { fontSize: fontSize.sm, fontWeight: '700', color: '#fff' },
   refreshBtn: {
     borderWidth: 1,

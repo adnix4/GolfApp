@@ -15,9 +15,13 @@
  * `--color-on-primary` / `--color-on-action` label colors).
  */
 
-import { getContrastRatio, mixHex, readableOn, readableTextOn, status, neutral } from '@gfp/theme';
+import { ECO_GREEN_DEFAULT, getContrastRatio, mixHex, outlineFor, readableOn, readableTextOn, status, neutral } from '@gfp/theme';
+import { FINAL_PILL_FILL, LIVE_PILL_FILL, badgeRingCss } from '../eventPageStyles';
 
 export { buildThemeCss } from '../eventPageStyles';
+
+const DEFAULT_LIVE_RING  = badgeRingCss(LIVE_PILL_FILL, ECO_GREEN_DEFAULT.primary);
+const DEFAULT_FINAL_RING = badgeRingCss(FINAL_PILL_FILL, ECO_GREEN_DEFAULT.primary);
 
 // ── TV PALETTE ────────────────────────────────────────────────────────────────
 
@@ -44,8 +48,6 @@ const TV_INK_MIN_RATIO   = 7;
 const TV_BRAND_MIN_RATIO = 4.5;
 /** Status colours (to-par, prices, the dimmed columns) — AA, like the labels. */
 const TV_STATUS_MIN_RATIO = 4.5;
-/** A badge against the header it sits on — a UI component, so WCAG 1.4.11's 3:1. */
-const TV_BADGE_MIN_RATIO  = 3;
 
 /**
  * The board's fixed status colours (U7g). These are what an unthemed board
@@ -133,8 +135,10 @@ export function buildTvThemeCss(themeJson: string | null | undefined): string {
     // header swallows the red LIVE pill. When the fill doesn't clear 3:1
     // against the header, the badge gets a ring in the header's own text
     // colour, which contrasts with the header by construction.
-    const ring = (fill: string) =>
-      getContrastRatio(fill, primary) < TV_BADGE_MIN_RATIO ? `0 0 0 2px ${headerFg}` : 'none';
+    const ring = (fill: string) => {
+      const outline = outlineFor(fill, primary, headerFg);
+      return outline ? `0 0 0 2px ${outline}` : 'none';
+    };
 
     return [
       `--tv-board:${board}`,
@@ -264,9 +268,10 @@ export const nm = {
   orgName:     { fontSize: '0.7rem', fontWeight: 600, color: 'var(--color-on-primary, #fff)', opacity: 0.7, textTransform: 'uppercase' as const, letterSpacing: 1 },
   eventName:   { fontSize: '1.4rem', fontWeight: 800, color: 'var(--color-on-primary, #fff)' },
   badges:      { display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 },
-  liveBadge:   { display: 'flex', alignItems: 'center', gap: 6, backgroundColor: '#c0392b', color: '#fff', padding: '4px 12px', borderRadius: 14, fontSize: '0.8rem', fontWeight: 700, letterSpacing: 0.5 },
+  // The ring's fallback is the default brand's (no themeJson): green header, white ring.
+  liveBadge:   { display: 'flex', alignItems: 'center', gap: 6, backgroundColor: LIVE_PILL_FILL, color: '#fff', padding: '4px 12px', borderRadius: 14, fontSize: '0.8rem', fontWeight: 700, letterSpacing: 0.5, boxShadow: `var(--color-live-ring, ${DEFAULT_LIVE_RING})` },
   liveDot:     { width: 8, height: 8, borderRadius: '50%', backgroundColor: '#fff', animation: PULSE, display: 'inline-block' },
-  finalBadge:  { backgroundColor: '#1a7f43', color: '#fff', padding: '4px 12px', borderRadius: 14, fontSize: '0.8rem', fontWeight: 700 },
+  finalBadge:  { backgroundColor: FINAL_PILL_FILL, color: '#fff', padding: '4px 12px', borderRadius: 14, fontSize: '0.8rem', fontWeight: 700, boxShadow: `var(--color-final-ring, ${DEFAULT_FINAL_RING})` },
 
   main:      { flex: 1, maxWidth: 960, margin: '0 auto', width: '100%', padding: '1.5rem 1rem' },
 

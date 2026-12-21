@@ -9,7 +9,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useTheme } from '@gfp/ui';
 import { DateTimeField } from './DateTimeField';
 import type { PickerErrors } from '@/lib/dateTime';
-import { fontSize, spacing, neutral } from '@gfp/theme';
+import { fontSize, spacing, neutral, status } from '@gfp/theme';
 
 const ERROR_RED = '#e74c3c';
 
@@ -87,6 +87,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  error: { fontSize: fontSize.xs, color: ERROR_RED, marginTop: spacing[1], marginLeft: spacing[0.5] },
+  error: { fontSize: fontSize.xs, color: status.dangerText, marginTop: spacing[1], marginLeft: spacing[0.5] },
   clear: { fontSize: fontSize.xs, fontWeight: '600', marginTop: spacing[2], textDecorationLine: 'underline' },
 });

@@ -178,7 +178,7 @@ export default function LiveAuctionScreen() {
             </Text>
           )}
           <Pressable accessibilityRole="button" accessibilityLabel="Start Live Auction"
-            style={[styles.bigBtn, { backgroundColor: items.length === 0 ? '#aaa' : theme.colors.primary }]}
+            style={[styles.bigBtn, { backgroundColor: items.length === 0 ? neutral.greyFill : theme.colors.primary }]}
             onPress={startSession}
             disabled={working || items.length === 0}
           >
@@ -190,7 +190,7 @@ export default function LiveAuctionScreen() {
       ) : (
         <>
           {/* Session active banner */}
-          <View style={[styles.banner, { backgroundColor: status.danger }]}>
+          <View style={[styles.banner, { backgroundColor: status.dangerText }]}>
             <Text style={styles.bannerText}>🔴  LIVE SESSION IN PROGRESS</Text>
           </View>
 
@@ -271,7 +271,7 @@ export default function LiveAuctionScreen() {
           {/* Ends the auction independently of the event's own status — the
               round finishing and the auction finishing are different moments. */}
           <Pressable accessibilityRole="button" accessibilityLabel="End Auction"
-            style={[styles.bigBtn, { backgroundColor: '#7f8c8d', marginTop: spacing[3] }]}
+            style={[styles.bigBtn, { backgroundColor: neutral.greyFill, marginTop: spacing[3] }]}
             onPress={() => confirmAction(
               'End the live auction?',
               'Attendee screens will stop showing a live auction. Silent items keep '
@@ -354,7 +354,7 @@ function AwardWinnerInput({
           autoCorrect={false}
         />
         <Pressable accessibilityRole="button"
-          style={[styles.btn, { backgroundColor: status.success }, (disabled || !winnerId.trim()) && { opacity: 0.5 }]}
+          style={[styles.btn, { backgroundColor: status.successText }, (disabled || !winnerId.trim()) && { opacity: 0.5 }]}
           disabled={disabled || !winnerId.trim()}
           onPress={handleAward}
         >

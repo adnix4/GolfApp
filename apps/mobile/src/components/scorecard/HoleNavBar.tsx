@@ -69,7 +69,7 @@ export function HoleNavBar({
             disabled={!hasShots || !scoringEnabled || completing}
             style={({ pressed }) => [
               styles.completeBtn,
-              { backgroundColor: pressed ? '#1e8449' : '#27ae60' },
+              { backgroundColor: pressed ? '#145c33' : status.successText },
               (!hasShots || !scoringEnabled || completing) && styles.completeBtnDisabled,
             ]}
             accessibilityLabel="Complete hole"

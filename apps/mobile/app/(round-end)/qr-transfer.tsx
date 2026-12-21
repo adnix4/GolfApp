@@ -10,7 +10,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { useTheme, useClasses, Heading, GlyphText } from '@gfp/ui';
 import { useSession } from '@/lib/session';
 import { buildQrPayloads, type QrScore } from '@/lib/qrPayload';
-import { fontSize, radius, spacing, status } from '@gfp/theme';
+import { fontSize, radius, spacing } from '@gfp/theme';
 import { useLineClamp } from '@/lib/a11y';
 
 // ── MAIN SCREEN ───────────────────────────────────────────────────────────────
@@ -206,7 +206,8 @@ const styles = StyleSheet.create({
   qrPlaceholder: { alignItems: 'center', gap: spacing[4] },
   qrPlaceholderText: { color: '#fff', fontSize: fontSize.md },
 
-  errorText: { color: status.dangerText, textAlign: 'center', fontSize: fontSize.md, paddingHorizontal: spacing[8] },
+  // Pale red: this sits on the dark QR screen, where dangerText is 3.5:1.
+  errorText: { color: '#ffc9c2', textAlign: 'center', fontSize: fontSize.md, paddingHorizontal: spacing[8] },
   retryBtn:  { marginTop: spacing[3], paddingVertical: spacing[3], paddingHorizontal: spacing[6], borderRadius: radius.md, borderWidth: 1, borderColor: '#fff' },
   retryText: { color: '#fff', fontWeight: '700' },
 

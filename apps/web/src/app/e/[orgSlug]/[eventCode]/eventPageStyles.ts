@@ -10,7 +10,22 @@
  * after parsing the event's themeJson — see buildThemeCss.
  */
 
-import { ECO_GREEN_DEFAULT, brandTextColors, isHexColor, readableTextOn, type GFPTheme } from '@gfp/theme';
+import { ECO_GREEN_DEFAULT, brandTextColors, isHexColor, outlineFor, readableTextOn, type GFPTheme } from '@gfp/theme';
+
+/**
+ * The scoreboard's LIVE and Final pills: fixed fills, white text 5.4 / 5.05:1.
+ * They sit on the primary-coloured header, so the default green brand
+ * swallowed the green Final pill (1.6:1); see badgeRingCss.
+ */
+export const LIVE_PILL_FILL  = '#c0392b';
+export const FINAL_PILL_FILL = '#1a7f43';
+
+/** `0 0 0 2px <header text colour>` when a pill fill is under 3:1 on the header, else 'none'. */
+export function badgeRingCss(fill: string, primary: string): string {
+  const ring = outlineFor(fill, primary, readableTextOn(primary));
+  return ring ? `0 0 0 2px ${ring}` : 'none';
+}
+
 
 export function buildThemeCss(themeJson: string | null | undefined): string {
   if (!themeJson) return '';
@@ -31,6 +46,8 @@ export function buildThemeCss(themeJson: string | null | undefined): string {
     vars.push(
       `--color-action-text:${text.actionText}`, `--color-highlight-text:${text.highlightText}`,
       `--color-on-highlight:${text.highlightLabel}`, `--color-on-highlight-muted:${text.highlightMuted}`,
+      `--color-live-ring:${badgeRingCss(LIVE_PILL_FILL, palette.primary)}`,
+      `--color-final-ring:${badgeRingCss(FINAL_PILL_FILL, palette.primary)}`,
     );
     return vars.join(';');
   } catch { return ''; }

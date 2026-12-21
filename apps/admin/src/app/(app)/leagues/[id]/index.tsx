@@ -113,7 +113,7 @@ export default function LeagueDetailScreen() {
 
       {error && (
         <View style={styles.errorBanner}>
-          <Text style={{ color: '#dc2626' }}>{error}</Text>
+          <Text style={{ color: status.dangerText }}>{error}</Text>
         </View>
       )}
 

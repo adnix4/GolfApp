@@ -405,8 +405,8 @@ export default function SeasonDashboardScreen() {
 
       {error && (
         <View style={styles.errorBanner}>
-          <Text style={{ color: '#dc2626' }}>{error}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss error" onPress={() => setError(null)}><Text style={{ color: '#dc2626' }}>✕</Text></Pressable>
+          <Text style={{ color: status.dangerText }}>{error}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss error" onPress={() => setError(null)}><Text style={{ color: status.dangerText }}>✕</Text></Pressable>
         </View>
       )}
 
@@ -651,7 +651,7 @@ export default function SeasonDashboardScreen() {
             <View style={styles.sectionHeader}>
               <Heading level={2} style={[styles.sectionTitle, { color: theme.colors.primary }]}>Standings Board</Heading>
               {dashboard.standings.length > 0 && (
-                <Pressable accessibilityRole="button" style={[styles.smallBtn, { backgroundColor: '#0ea5e9' }]}
+                <Pressable accessibilityRole="button" style={[styles.smallBtn, { backgroundColor: '#0369a1' }]}
                   onPress={handleDownloadStandingsPdf}>
                   <Text style={{ color: '#fff', fontSize: fontSize.sm }}>Export PDF</Text>
                 </Pressable>

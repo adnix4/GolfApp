@@ -288,20 +288,163 @@ const noLowContrastText = {
       pair:
         'Text {{fg}} on {{bg}} is {{ratio}}:1 (needs 4.5:1). Use readableTextOn({{bgName}}) for the label, '
         + 'or a darker fill.',
+      onFill:
+        'This text ({{fg}}) sits on a {{bg}} fill: {{ratio}}:1, and text needs 4.5:1. '
+        + 'For a status fill use its *Text shade as the fill (status.successText, dangerText, warningText, infoText), '
+        + 'or a darker grey such as neutral.mutedText; otherwise pick the label with readableTextOn(fill).',
     },
   },
   create(context) {
     const STATUS_HEX = {
       danger: '#e74c3c', dangerText: '#c0392b', dangerBg: '#fdf2f2', success: '#27ae60', successText: '#1a7f43',
-      warning: '#f39c12', warningText: '#8a5a00', infoText: '#1f6fb2',
+      warning: '#f39c12', warningText: '#8a5a00', infoText: '#1f6fb2', warningLabel: '#3d2800',
     };
-    /** A colour known at lint time: a hex literal or a status.* token. */
+    const NEUTRAL_HEX = { mutedText: '#4b5563', placeholder: '#6b7280', greyFill: '#6b7280', inputBg: '#fafafa', panel: '#ffffff' };
+    /** A colour known at lint time: a hex literal or a status.* / neutral.* token. */
     function staticHex(n) {
       if (!n) return null;
       if (n.type === 'Literal' && typeof n.value === 'string' && HEX.test(n.value)) return n.value;
-      if (n.type === 'MemberExpression' && !n.computed && n.object.type === 'Identifier'
-        && n.object.name === 'status' && STATUS_HEX[n.property.name]) return STATUS_HEX[n.property.name];
+      if (n.type === 'MemberExpression' && !n.computed && n.object.type === 'Identifier') {
+        const table = n.object.name === 'status' ? STATUS_HEX : n.object.name === 'neutral' ? NEUTRAL_HEX : null;
+        if (table?.[n.property.name]) return table[n.property.name];
+      }
       return null;
+    }
+
+    // ── Text on a fill set elsewhere ────────────────────────────────────────
+    // The pair check below only sees a colour and a fill written in ONE object.
+    // Most labels split them: the fill on the button View, the colour on the
+    // Text inside it, each in its own StyleSheet entry. White passes the
+    // single-colour check (it reads on a dark fill), so white on a mid-tone
+    // status fill (#27ae60, #f39c12) got through. This resolves a Text's own
+    // colour and the fill under it, through `styles.x` and style arrays.
+
+    /** `const styles = StyleSheet.create({...})` entries in this file, by name. */
+    const sheets = new Map();
+    function collectSheets(program) {
+      for (const stmt of program.body) {
+        const decl = stmt.type === 'ExportNamedDeclaration' ? stmt.declaration : stmt;
+        if (decl?.type !== 'VariableDeclaration') continue;
+        for (const d of decl.declarations) {
+          const init = d.init;
+          if (d.id.type === 'Identifier' && init?.type === 'CallExpression'
+            && init.callee.type === 'MemberExpression' && init.callee.object.name === 'StyleSheet'
+            && init.callee.property.name === 'create' && init.arguments[0]?.type === 'ObjectExpression') {
+            const entries = new Map();
+            for (const p of init.arguments[0].properties) {
+              if (p.type === 'Property' && p.value.type === 'ObjectExpression') {
+                entries.set(p.key.type === 'Identifier' ? p.key.name : p.key.value, p.value);
+              }
+            }
+            sheets.set(d.id.name, entries);
+          }
+        }
+      }
+    }
+
+    const UNKNOWN = Symbol('unknown');
+    /** The colours an expression can be: hex strings, plus UNKNOWN for anything computed. */
+    function colourValues(n) {
+      if (n.type === 'ConditionalExpression') return [...colourValues(n.consequent), ...colourValues(n.alternate)];
+      if (n.type === 'LogicalExpression') return [...colourValues(n.left), ...colourValues(n.right)];
+      const hex = staticHex(n);
+      return [hex ? hex.toLowerCase() : UNKNOWN];
+    }
+
+    /**
+     * What a style expression sets `key` to: { values, src } where values is
+     * the list of colours it can be (empty when it never sets it) and src is
+     * the object that set it, or null when more than one could have.
+     */
+    function resolveKey(expr, key) {
+      const NONE = { values: [], src: null, partial: false };
+      const MAYBE = { values: [UNKNOWN], src: null, partial: true };
+      // partial: the layer may leave the key unset, so what is under it can show.
+      function layerOf(n) {
+        if (!n) return NONE;
+        switch (n.type) {
+          case 'ObjectExpression': {
+            const p = prop(n, key);
+            return p ? { values: colourValues(p.value), src: n, partial: false } : NONE;
+          }
+          case 'MemberExpression': {
+            const obj = !n.computed && n.object.type === 'Identifier'
+              ? sheets.get(n.object.name)?.get(n.property.name) : null;
+            // A style from elsewhere (useClasses(), an import) may set it.
+            return obj ? layerOf(obj) : MAYBE;
+          }
+          case 'Identifier':
+          case 'CallExpression':
+            return MAYBE;
+          case 'ArrayExpression': {
+            let values = [];
+            let src = null;
+            for (const e of n.elements) {
+              const layer = layerOf(e);
+              if (!layer.values.length) continue;
+              if (layer.partial) { values = [...values, ...layer.values]; src = null; }
+              else { values = layer.values; src = layer.src; }
+            }
+            return { values, src, partial: false };
+          }
+          case 'LogicalExpression': {
+            const r = layerOf(n.right);
+            return r.values.length ? { ...r, src: null, partial: true } : NONE;
+          }
+          case 'ConditionalExpression': {
+            const a = layerOf(n.consequent), b = layerOf(n.alternate);
+            if (!a.values.length && !b.values.length) return NONE;
+            return {
+              values: [...a.values, ...b.values], src: null,
+              partial: !a.values.length || !b.values.length || a.partial || b.partial,
+            };
+          }
+          case 'ArrowFunctionExpression':
+            // Pressable's style={({ pressed }) => [...]}
+            return n.body.type === 'BlockStatement' ? NONE : layerOf(n.body);
+          default:
+            return NONE;
+        }
+      }
+      return layerOf(expr);
+    }
+
+    function styleExpr(el) {
+      const a = attr(el.openingElement, 'style');
+      return a?.value?.type === 'JSXExpressionContainer' ? a.value.expression : null;
+    }
+
+    const TEXTS_OR_HEADINGS = new Set(['Text', 'Heading']);
+    function checkTextOnFill(el) {
+      if (!TEXTS_OR_HEADINGS.has(elementName(el.openingElement))) return;
+      const ownStyle = styleExpr(el);
+      if (!ownStyle) return;
+      const fg = resolveKey(ownStyle, 'color');
+      if (!fg.values.length) return;
+      // The fill: the Text's own, or the nearest enclosing element that sets one.
+      let bg = resolveKey(ownStyle, 'backgroundColor');
+      for (let node = el.parent; !bg.values.length && node; node = node.parent) {
+        if (node.type !== 'JSXElement') continue;
+        // A modal draws on its own layer, not on the screen behind it.
+        if (elementName(node.openingElement) === 'Modal') break;
+        const s = styleExpr(node);
+        if (s) bg = resolveKey(s, 'backgroundColor');
+      }
+      if (!bg.values.length) return;
+      // Written in one object: the pair check reports it.
+      if (fg.src && fg.src === bg.src) return;
+      // Both conditional: which colour goes with which fill is not visible here.
+      if (fg.values.length > 1 && bg.values.length > 1) return;
+      for (const f of fg.values) {
+        for (const b of bg.values) {
+          if (f === UNKNOWN || b === UNKNOWN) continue;
+          const ratio = contrast(f, b);
+          if (ratio < 4.5) {
+            context.report({ node: el.openingElement, messageId: 'onFill', data: { fg: f, bg: b, ratio: ratio.toFixed(2) } });
+            return;
+          }
+        }
+      }
     }
     const prop = (obj, name) => obj.properties.find(p => p.type === 'Property' && !p.computed
       && (p.key.type === 'Identifier' ? p.key.name : p.key.value) === name);
@@ -329,6 +472,8 @@ const noLowContrastText = {
       }
     }
     return {
+      Program: collectSheets,
+      JSXElement: checkTextOnFill,
       Property(node) {
         const key = node.key.type === 'Identifier' ? node.key.name : node.key.value;
         if (key !== 'color' || !isStyleProperty(context, node)) return;

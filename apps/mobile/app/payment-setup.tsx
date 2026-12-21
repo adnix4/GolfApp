@@ -178,7 +178,7 @@ function PaymentSetupContent() {
             <Pressable
               style={[
                 styles.saveBtn,
-                { backgroundColor: cardComplete && !saving ? theme.colors.primary : '#aaa' },
+                { backgroundColor: cardComplete && !saving ? theme.colors.primary : neutral.greyFill },
               ]}
               onPress={handleSave}
               disabled={!cardComplete || saving}

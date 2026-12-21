@@ -6,6 +6,9 @@ import {
   getContrastRatio,
   readableTextOn,
   readableOn,
+  outlineFor,
+  status,
+  neutral,
   mixHex,
   isLightSurface,
   buildCSSVars,
@@ -318,5 +321,37 @@ describe('ECO_GREEN_DEFAULT', () => {
 
   it('has exactly 5 tokens', () => {
     expect(Object.keys(ECO_GREEN_DEFAULT)).toHaveLength(5);
+  });
+});
+
+describe('outlineFor', () => {
+  it('outlines a badge that matches the brand fill it sits on', () => {
+    // A green brand header and the green "synced" badge.
+    expect(outlineFor(status.successText, '#1e7a45', '#ffffff')).toBe('#ffffff');
+  });
+
+  it('leaves a badge that already stands out alone', () => {
+    expect(outlineFor(status.successText, ECO_GREEN_DEFAULT.highlight, '#1a1a1a')).toBeNull();
+    expect(outlineFor('#c0392b', '#f4f1de', '#1a1a1a')).toBeNull();
+  });
+
+  // Two dark colours are under 3:1 even when the hues differ.
+  it('outlines a dark badge on a dark brand fill', () => {
+    expect(outlineFor('#c0392b', '#1a3a6b', '#ffffff')).toBe('#ffffff');
+  });
+});
+
+// A label ON a status or grey fill: white on the fills themselves fails, so
+// solid buttons use the *Text shades as fills (AX4 follow-up).
+describe('status fills that carry a label', () => {
+  it.each([
+    ['successText', status.successText, '#ffffff'],
+    ['dangerText', status.dangerText, '#ffffff'],
+    ['warningText', status.warningText, '#ffffff'],
+    ['infoText', status.infoText, '#ffffff'],
+    ['greyFill', neutral.greyFill, '#ffffff'],
+    ['warning + warningLabel', status.warning, status.warningLabel],
+  ])('%s holds 4.5:1', (_name, fill, label) => {
+    expect(getContrastRatio(label, fill)).toBeGreaterThanOrEqual(4.5);
   });
 });
