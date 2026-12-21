@@ -114,11 +114,13 @@ export default function ScorecardScreen() {
   useEffect(() => {
     if (!session) return;
     let stale = false;
-    fetchPublicChallenges(session.event.eventCode).then(list => {
+    fetchPublicChallenges(session.event.eventCode, {
+      playerId: session.player.id, sessionToken: session.sessionToken,
+    }).then(list => {
       if (list && !stale) setChallenges(list);
     });
     return () => { stale = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the closure reads only session.event.eventCode, which is already the dep
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reads eventCode, player.id and sessionToken, all fixed for one joined event (the token is minted once per player)
   }, [session?.event.eventCode, sponsorsRevision]);
 
   // Pull admin corrections / resolved conflicts whenever the scorecard is

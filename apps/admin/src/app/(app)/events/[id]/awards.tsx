@@ -23,7 +23,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTheme, useClasses, Heading } from '@gfp/ui';
-import { FORMAT_LABELS, useTimedMessage } from '@gfp/shared-types';
+import { FORMAT_LABELS, useTimedMessage, challengeUnit, formatChallengeMeasurement } from '@gfp/shared-types';
 import { fontSize, radius, spacing, status } from '@gfp/theme';
 import {
   awardsApi, challengesApi,
@@ -101,6 +101,8 @@ function ChallengeWinnersSection({ eventId }: { eventId: string }) {
   );
 }
 
+const UNIT_WORDS = { ft: 'feet', yd: 'yards', putts: 'putts' } as const;
+
 function ChallengeWinnerCard({ eventId, challenge, teams, onSaved }: {
   eventId:   string;
   challenge: HoleChallenge;
@@ -110,6 +112,8 @@ function ChallengeWinnerCard({ eventId, challenge, teams, onSaved }: {
   const theme = useTheme();
   const c     = useClasses();
   const winner = challenge.winner;
+  // The number typed here is shown to golfers with this unit appended.
+  const unit   = challengeUnit(challenge.challengeType);
 
   const [editing,  setEditing]  = useState(false);
   const [teamId,   setTeamId]   = useState<string | null>(null);
@@ -204,8 +208,10 @@ function ChallengeWinnerCard({ eventId, challenge, teams, onSaved }: {
               </Text>
               {(winner.resultValue != null || winner.resultNotes) && (
                 <Text style={c.muted}>
-                  {[winner.resultValue != null && String(winner.resultValue), winner.resultNotes]
-                    .filter(Boolean).join(' · ')}
+                  {[
+                    winner.resultValue != null && formatChallengeMeasurement(winner.resultValue, challenge.challengeType),
+                    winner.resultNotes,
+                  ].filter(Boolean).join(' · ')}
                 </Text>
               )}
             </View>
@@ -258,13 +264,15 @@ function ChallengeWinnerCard({ eventId, challenge, teams, onSaved }: {
 
           <View style={styles.fieldRow}>
             <View style={styles.valueField}>
-              <Text style={c.fieldLabel}>Measurement (optional)</Text>
+              <Text style={c.fieldLabel}>
+                {unit ? `Measurement in ${UNIT_WORDS[unit]} (optional)` : 'Measurement (optional)'}
+              </Text>
               <TextInput
-                accessibilityLabel="Measurement"
+                accessibilityLabel={unit ? `Measurement in ${UNIT_WORDS[unit]}` : 'Measurement'}
                 style={c.input}
                 value={value}
                 onChangeText={setValue}
-                placeholder="e.g. 4.5"
+                placeholder={unit === 'putts' ? 'e.g. 2' : unit === 'yd' ? 'e.g. 285' : 'e.g. 4.5'}
                 keyboardType="decimal-pad"
               />
             </View>

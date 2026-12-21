@@ -174,6 +174,20 @@ describe('fetchPublicChallenges', () => {
     expect(await fetchPublicChallenges('TESTCODE')).toEqual([]);
   });
 
+  // A Draft (test-mode) event answers only a golfer who joined it.
+  it('sends the session headers only when given auth', async () => {
+    mockOk({ challenges: [] });
+    await fetchPublicChallenges('TESTCODE');
+    let headers = (mockFetch.mock.calls[0][1] as RequestInit).headers as Record<string, string>;
+    expect(headers['X-GFP-Player-Id']).toBeUndefined();
+
+    mockOk({ challenges: [] });
+    await fetchPublicChallenges('TESTCODE', { playerId: 'pl1', sessionToken: 'tok-1' });
+    headers = (mockFetch.mock.calls[1][1] as RequestInit).headers as Record<string, string>;
+    expect(headers['X-GFP-Player-Id']).toBe('pl1');
+    expect(headers['X-GFP-Session-Token']).toBe('tok-1');
+  });
+
   it('is null on an error status or a network failure', async () => {
     mockErr(404);
     expect(await fetchPublicChallenges('DRAFT001')).toBeNull();

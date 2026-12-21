@@ -410,8 +410,8 @@ public class EventController : ControllerBase
     /// <summary>
     /// Public hole contests (no results: winners are announced by
     /// GET /pub/events/{code}/awards once the event is Completed).
-    /// No authentication required.
-    /// 404 for Draft and Cancelled events.
+    /// No authentication required. 404 for Cancelled events; Draft (test-mode)
+    /// events answer only a joined golfer's session headers, like /sponsors.
     /// </summary>
     [HttpGet("api/v1/pub/events/{eventCode}/challenges")]
     [AllowAnonymous]
@@ -419,9 +419,11 @@ public class EventController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PublicChallengesResponse>> GetPublicChallenges(
         [FromRoute] string eventCode,
+        [FromHeader(Name = "X-GFP-Player-Id")] Guid? playerId,
+        [FromHeader(Name = "X-GFP-Session-Token")] string? sessionToken,
         CancellationToken ct)
     {
-        var response = await _eventService.GetPublicChallengesAsync(eventCode, ct);
+        var response = await _eventService.GetPublicChallengesAsync(eventCode, playerId, sessionToken, ct);
         return Ok(response);
     }
 
