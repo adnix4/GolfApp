@@ -13,7 +13,7 @@ import { ConfirmRemoveTeamModal } from '@/components/teams/ConfirmRemoveTeamModa
 import { PlayerFormModal } from '@/components/teams/PlayerFormModal';
 import { RegisterTeamModal } from '@/components/teams/RegisterTeamModal';
 import { EditTeamModal } from '@/components/teams/EditTeamModal';
-import { fontSize, radius, spacing, status } from '@gfp/theme';
+import { fontSize, radius, spacing } from '@gfp/theme';
 
 export default function TeamsScreen() {
   const { id }   = useLocalSearchParams<{ id: string }>();
@@ -164,7 +164,7 @@ export default function TeamsScreen() {
         <View style={c.errorBox}>
           <Text style={c.errorText}>{error}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Dismiss error" onPress={() => setError(null)} style={{ marginTop: spacing[2] }}>
-            <Text style={{ color: status.dangerText, fontSize: fontSize.xs }}>Dismiss</Text>
+            <Text style={{ color: theme.statusText.danger, fontSize: fontSize.xs }}>Dismiss</Text>
           </Pressable>
         </View>
       )}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View, Text, Pressable, Modal, TextInput, ActivityIndicator } from 'react-native';
-import { useClasses, Heading } from '@gfp/ui';
+import { useClasses, useTheme, Heading } from '@gfp/ui';
 import { teamsApi, type Team } from '@/lib/api';
 import { formStyles } from './formStyles';
 import { fontSize, spacing, neutral } from '@gfp/theme';
@@ -17,6 +17,7 @@ interface EditTeamModalProps {
 
 export function EditTeamModal({ visible, eventId, team, onClose, onSaved }: EditTeamModalProps) {
   const c = useClasses();
+  const theme = useTheme();
   const [name,       setName]       = useState('');
   const [maxPlayers, setMaxPlayers] = useState('');
   const [loading,    setLoading]    = useState(false);
@@ -84,7 +85,7 @@ export function EditTeamModal({ visible, eventId, team, onClose, onSaved }: Edit
             editable={!loading}
           />
           {team && (
-            <Text style={{ color: neutral.mutedText, fontSize: fontSize.xs, marginTop: spacing[1] }}>
+            <Text style={{ color: theme.mutedText, fontSize: fontSize.xs, marginTop: spacing[1] }}>
               Currently {team.players.length} player{team.players.length !== 1 ? 's' : ''} on this team.
             </Text>
           )}

@@ -25,9 +25,8 @@
  *   API) refuse a blocking failure unless the organizer sets brandPriority.
  */
 
-import { readableTextOn } from './color';
-import { brandTextColors } from './brand';
-import { neutral } from './status';
+import { getContrastRatio, MIN_TEXT_CONTRAST, mixUntil, readableTextOn } from './color';
+import { brandTextColors, surfaceText } from './brand';
 
 // ── TOKEN TYPE ────────────────────────────────────────────────────────────────
 
@@ -142,8 +141,16 @@ export interface ThemeContextValue {
    */
   buttonBackground:   string;  // = primary
   buttonLabel:        string;  // = readableTextOn(primary) — never hardcode '#fff'
+  /**
+   * A primary button's fill while pressed: the accent tint, pulled toward
+   * primary until buttonLabel still reads on it. Screens used the raw accent,
+   * where white is ~2.7:1 on the default Sage. AX8.
+   */
+  buttonPressed:      string;
   ctaBackground:      string;  // = action
   ctaLabel:           string;  // = readableTextOn(action)
+  /** An action (CTA) button's pressed fill: as buttonPressed, against ctaLabel. */
+  ctaPressed:         string;
   pageBackground:     string;  // = surface
   cardBackground:     string;  // = surface
   linkColor:          string;  // = actionText
@@ -171,10 +178,18 @@ export interface ThemeContextValue {
    * Neutral secondary-text color for hints, captions, and metadata.
    * Deliberately NOT a brand token: accent (the old choice at many call
    * sites) is decorative and routinely fails WCAG AA as text — e.g. the
-   * default Sage on white is ~2.7:1.  This slate reads ≥ 4.5:1 on white
-   * and on any surface passing isLightSurface().
+   * default Sage on white is ~2.7:1.  The slate (neutral.mutedText, 7.56:1 on
+   * white) only holds 4.5:1 on surfaces down to luminance 0.58, so this is
+   * that slate darkened for the org's surface (surfaceText, AX8): it reads on
+   * the page, on white cards and on the tinted boxes alike.
    */
   mutedText:          string;
+  /**
+   * Status message TEXT on the page: status.dangerText / successText /
+   * warningText / infoText darkened for the org's surface, the same way as
+   * mutedText. Use these for text; the status.* fills are unchanged.
+   */
+  statusText:         { danger: string; success: string; warning: string; info: string };
 }
 
 /**
@@ -191,6 +206,7 @@ export interface ThemeContextValue {
  */
 export function buildThemeContext(theme: GFPTheme): ThemeContextValue {
   const text = brandTextColors(theme);
+  const onSurface = surfaceText(theme.surface);
   return {
     colors: theme,
 
@@ -199,8 +215,12 @@ export function buildThemeContext(theme: GFPTheme): ThemeContextValue {
     // readable even for legacy themes saved before contrast validation.
     buttonBackground:   theme.primary,
     buttonLabel:        readableTextOn(theme.primary),
+    buttonPressed:      mixUntil(theme.accent, theme.primary,
+      c => getContrastRatio(readableTextOn(theme.primary), c) >= MIN_TEXT_CONTRAST),
     ctaBackground:      theme.action,
     ctaLabel:           readableTextOn(theme.action),
+    ctaPressed:         mixUntil(theme.accent, theme.action,
+      c => getContrastRatio(readableTextOn(theme.action), c) >= MIN_TEXT_CONTRAST),
     pageBackground:     theme.surface,
     cardBackground:     theme.surface,
     linkColor:          text.actionText,
@@ -210,7 +230,8 @@ export function buildThemeContext(theme: GFPTheme): ThemeContextValue {
     highlightText:      text.highlightText,
     highlightLabel:     text.highlightLabel,
     highlightMuted:     text.highlightMuted,
-    mutedText:          neutral.mutedText,
+    mutedText:          onSurface.mutedText,
+    statusText:         onSurface.statusText,
   };
 }
 

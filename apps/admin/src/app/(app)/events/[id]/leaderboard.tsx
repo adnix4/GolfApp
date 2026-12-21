@@ -136,7 +136,7 @@ export default function LeaderboardScreen() {
                   </View>
                   <Text style={[
                     styles.colScore, styles.scoreText,
-                    { color: item.toPar < 0 ? status.successText : item.toPar > 0 ? status.dangerText : theme.colors.primary },
+                    { color: item.toPar < 0 ? theme.statusText.success : item.toPar > 0 ? theme.statusText.danger : theme.colors.primary },
                   ]}>
                     {item.holesComplete === 0 ? '—' : formatScore(item.toPar)}
                   </Text>

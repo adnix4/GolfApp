@@ -25,7 +25,7 @@ import { validatePickerDateTime } from '@/lib/dateTime';
 import { useLeagueName } from '../../_layout';
 import { useQueryClient } from '@tanstack/react-query';
 import { leagueKeys, useSeasonDashboard } from '@/lib/queries';
-import { fontSize, radius, spacing, status } from '@gfp/theme';
+import { fontSize, radius, spacing } from '@gfp/theme';
 
 type Tab = 'overview' | 'roster' | 'rounds' | 'handicaps' | 'standings' | 'skins';
 
@@ -405,8 +405,8 @@ export default function SeasonDashboardScreen() {
 
       {error && (
         <View style={styles.errorBanner}>
-          <Text style={{ color: status.dangerText }}>{error}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss error" onPress={() => setError(null)}><Text style={{ color: status.dangerText }}>✕</Text></Pressable>
+          <Text style={{ color: theme.statusText.danger }}>{error}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss error" onPress={() => setError(null)}><Text style={{ color: theme.statusText.danger }}>✕</Text></Pressable>
         </View>
       )}
 
@@ -514,11 +514,11 @@ export default function SeasonDashboardScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.memberName, { color: theme.colors.primary }]}>
                     {m.lastName}, {m.firstName}
-                    {m.isSandbagger ? <Text style={{ color: status.warningText }}> ⚠</Text> : null}
+                    {m.isSandbagger ? <Text style={{ color: theme.statusText.warning }}> ⚠</Text> : null}
                   </Text>
                   <Text style={[styles.memberMeta, { color: theme.mutedText }]}>
                     HC {m.handicapIndex.toFixed(1)} · {m.flightName ?? 'No flight'} · {m.roundsPlayed} rounds
-                    {!m.duesPaid ? <Text style={{ color: status.dangerText }}> · Dues unpaid</Text> : null}
+                    {!m.duesPaid ? <Text style={{ color: theme.statusText.danger }}> · Dues unpaid</Text> : null}
                   </Text>
                 </View>
                 <View style={styles.memberActions}>
@@ -573,7 +573,7 @@ export default function SeasonDashboardScreen() {
                     {(r.status === 'Scheduled' || r.status === 'Open') && (
                       <Pressable accessibilityRole="button" style={[styles.actionBtn, { backgroundColor: '#f59e0b22' }]}
                         onPress={() => handleOpenScoring(r)}>
-                        <Text style={{ color: status.warningText, fontSize: fontSize.xs }}>Open Scoring</Text>
+                        <Text style={{ color: theme.statusText.warning, fontSize: fontSize.xs }}>Open Scoring</Text>
                       </Pressable>
                     )}
                     {r.status === 'Scoring' && (
@@ -585,19 +585,19 @@ export default function SeasonDashboardScreen() {
                     {r.status === 'Scoring' && (
                       <Pressable accessibilityRole="button" style={[styles.actionBtn, { backgroundColor: '#16a34a22' }]}
                         onPress={() => setClosingRound(r)}>
-                        <Text style={{ color: status.successText, fontSize: fontSize.xs }}>Close Round</Text>
+                        <Text style={{ color: theme.statusText.success, fontSize: fontSize.xs }}>Close Round</Text>
                       </Pressable>
                     )}
                     {r.status === 'Closed' && (
                       <Pressable accessibilityRole="button" style={[styles.actionBtn, { backgroundColor: '#6366f122' }]}
                         onPress={() => handleLoadSkins(r)}>
-                        <Text style={{ color: status.infoText, fontSize: fontSize.xs }}>View Skins</Text>
+                        <Text style={{ color: theme.statusText.info, fontSize: fontSize.xs }}>View Skins</Text>
                       </Pressable>
                     )}
                     {(r.status === 'Scheduled' || r.status === 'Open') && (
                       <Pressable accessibilityRole="button" style={[styles.actionBtn, { backgroundColor: '#ef444422' }]}
                         onPress={() => handleOpenAbsences(r)}>
-                        <Text style={{ color: status.dangerText, fontSize: fontSize.xs }}>
+                        <Text style={{ color: theme.statusText.danger, fontSize: fontSize.xs }}>
                           Absences{r.absenceCount > 0 ? ` (${r.absenceCount})` : ''}
                         </Text>
                       </Pressable>
@@ -605,7 +605,7 @@ export default function SeasonDashboardScreen() {
                     {r.pairingCount > 0 && (
                       <Pressable accessibilityRole="button" style={[styles.actionBtn, { backgroundColor: '#0ea5e922' }]}
                         onPress={() => handleDownloadPairingsPdf(r)}>
-                        <Text style={{ color: status.infoText, fontSize: fontSize.xs }}>Print Pairings</Text>
+                        <Text style={{ color: theme.statusText.info, fontSize: fontSize.xs }}>Print Pairings</Text>
                       </Pressable>
                     )}
                   </View>
@@ -624,7 +624,7 @@ export default function SeasonDashboardScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.memberName, { color: theme.colors.primary }]}>
                     {m.lastName}, {m.firstName}
-                    {m.isSandbagger ? <Text style={{ color: status.warningText }}> ⚠</Text> : null}
+                    {m.isSandbagger ? <Text style={{ color: theme.statusText.warning }}> ⚠</Text> : null}
                   </Text>
                   <Text style={[styles.memberMeta, { color: theme.mutedText }]}>
                     Current HC: {m.handicapIndex.toFixed(1)} · {m.roundsPlayed} rounds
@@ -637,7 +637,7 @@ export default function SeasonDashboardScreen() {
                   </Pressable>
                   <Pressable accessibilityRole="button" accessibilityLabel={`Override ${m.firstName} ${m.lastName}`} style={[styles.iconBtn, { borderColor: theme.colors.accent }]}
                     onPress={() => { setSelMember(m); setOverrideIdx(m.handicapIndex.toString()); setShowOverride(true); }}>
-                    <Text style={{ fontSize: fontSize.xs, color: status.warningText }}>Override</Text>
+                    <Text style={{ fontSize: fontSize.xs, color: theme.statusText.warning }}>Override</Text>
                   </Pressable>
                 </View>
               </View>

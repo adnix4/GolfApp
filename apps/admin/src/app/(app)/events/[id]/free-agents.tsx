@@ -140,7 +140,7 @@ export default function FreeAgentsScreen() {
                   { borderColor: isSelected ? theme.colors.primary : '#ccc' },
                   isSelected && { backgroundColor: theme.colors.primary },
                 ]}>
-                  {isSelected && <Text style={styles.checkmark}>✓</Text>}
+                  {isSelected && <Text style={[styles.checkmark, { color: theme.buttonLabel }]}>✓</Text>}
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.agentName, { color: theme.colors.primary }]}>
@@ -284,7 +284,7 @@ function AddFreeAgentModal({ visible, eventId, onClose, onAdded }: AddFreeAgentM
           <Heading level={2} style={[styles.modalTitle, { color: theme.colors.primary }]}>Add Free Agent</Heading>
           {error && (
             <View style={{ backgroundColor: status.dangerBg, borderRadius: radius.md, padding: spacing[3], marginBottom: spacing[3], borderLeftWidth: 3, borderLeftColor: status.danger }}>
-              <Text style={{ color: status.dangerText, fontSize: fontSize.sm }}>{error}</Text>
+              <Text style={{ color: theme.statusText.danger, fontSize: fontSize.sm }}>{error}</Text>
             </View>
           )}
           <View style={styles.nameRow}>
@@ -328,7 +328,7 @@ function AddFreeAgentModal({ visible, eventId, onClose, onAdded }: AddFreeAgentM
               style={[styles.cancelModalBtn, { flex: 1, borderColor: '#aaa' }]}
               onPress={() => { reset(); onClose(); }}
             >
-              <Text style={[styles.cancelModalText, { color: neutral.mutedText }]}>Cancel</Text>
+              <Text style={[styles.cancelModalText, { color: theme.mutedText }]}>Cancel</Text>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Add"
               style={[{ flex: 2, borderRadius: radius.md, paddingVertical: spacing[3], alignItems: 'center' as const }, { backgroundColor: theme.colors.primary }, loading && { opacity: 0.6 }]}
@@ -337,7 +337,7 @@ function AddFreeAgentModal({ visible, eventId, onClose, onAdded }: AddFreeAgentM
             >
               {loading
                 ? <ActivityIndicator color="#fff" />
-                : <Text style={{ fontSize: fontSize.lg, fontWeight: '700', color: '#fff' }}>Add</Text>}
+                : <Text style={{ fontSize: fontSize.lg, fontWeight: '700', color: theme.buttonLabel }}>Add</Text>}
             </Pressable>
           </View>
         </View>

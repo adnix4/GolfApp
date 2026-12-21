@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { useTheme, GlyphText } from '@gfp/ui';
 import type { ChallengeCacheDto } from '@/lib/api';
-import { fontSize, radius, spacing, status } from '@gfp/theme';
+import { fontSize, radius, spacing } from '@gfp/theme';
 
 /** Challenge badge plus the conflict / organizer-edit / read-only notices. */
 export function HoleNotices({
@@ -42,7 +42,7 @@ export function HoleNotices({
       {/* ── CONFLICT / PENDING-APPROVAL NOTICE ── */}
       {holeConflict && (
         <View style={[styles.conflictNotice, { backgroundColor: '#fff7e6', borderColor: '#f0a500' }]}>
-          <GlyphText style={styles.conflictNoticeText}>
+          <GlyphText style={[styles.conflictNoticeText, { color: theme.statusText.warning }]}>
             ⚠ Your score for this hole is waiting for admin approval. The score shown is the
             organizer's current record.
           </GlyphText>
@@ -52,7 +52,7 @@ export function HoleNotices({
       {/* ── EDITING AN ORGANIZER-ENTERED HOLE ── */}
       {organizerEditHole === currentHoleNumber && !isCurrentHoleDone && scoringEnabled && (
         <View style={[styles.conflictNotice, { backgroundColor: '#fff7e6', borderColor: '#f0a500' }]}>
-          <Text style={styles.conflictNoticeText}>
+          <Text style={[styles.conflictNoticeText, { color: theme.statusText.warning }]}>
             This hole was scored by the organizer. When you tap Complete Hole, a change to
             the hole's score is sent to them to approve.
           </Text>
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderRadius: radius.lg,
     padding: spacing[3], marginBottom: spacing[3],
   },
-  conflictNoticeText: { fontSize: fontSize.sm, lineHeight: 18, color: status.warningText, fontWeight: '600' },
+  conflictNoticeText: { fontSize: fontSize.sm, lineHeight: 18, fontWeight: '600' },
   challengeBadge: {
     borderWidth: 1, borderRadius: radius.lg,
     padding: spacing[3], marginBottom: spacing[3], gap: spacing[1],

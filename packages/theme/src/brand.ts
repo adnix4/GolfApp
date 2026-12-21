@@ -26,7 +26,7 @@ import {
   MIN_TEXT_CONTRAST, getContrastRatio, isLightSurface, isHexColor, mixUntil, readableOn, readableTextOn,
   relativeLuminance,
 } from './color';
-import { neutral } from './status';
+import { neutral, status } from './status';
 
 /** Text colors derived from the brand: what the apps draw text in. */
 export interface BrandTextColors {
@@ -39,6 +39,47 @@ export interface BrandTextColors {
   /** Secondary text on a Highlight fill: the muted grey when it reads there. */
   highlightMuted: string;
 }
+
+/** Status and secondary text drawn on the page (the Surface colour). */
+export interface SurfaceTextColors {
+  mutedText: string;
+  statusText: { danger: string; success: string; warning: string; info: string };
+}
+
+/**
+ * surfaceText — the fixed text colours (status messages, the muted grey),
+ * darkened as far as the page colour needs.
+ *
+ *   status.*Text and neutral.mutedText are checked against WHITE. Mobile draws
+ *   them on the organizer's Surface: successText is 4.62:1 on the default
+ *   cream but 4.44 on #f4f1de, and at the save gate's floor (luminance 0.4) every one fails
+ *   (successText 2.17, mutedText 3.25). Each is walked toward near-black until
+ *   it clears 4.5:1 on the surface. Darker only ever reads better on white and
+ *   on the pale tinted boxes too, so call sites need not know which they are
+ *   on: on any light surface this is safe everywhere.
+ *
+ *   A DARK surface (only reachable with brandPriority) keeps the white-
+ *   referenced colours. Lightening them would fix text drawn straight on the
+ *   page but break the same text on white cards and modal panels, which is
+ *   where admin draws most of it; that layout is already the one the
+ *   organizer accepted as inside out. AX8.
+ */
+export function surfaceText(surface: string): SurfaceTextColors {
+  const ink = (c: string) =>
+    isHexColor(surface) && relativeLuminance(surface) > DARK_TEXT_SURFACE ? readableOn(c, surface) : c;
+  return {
+    mutedText: ink(neutral.mutedText),
+    statusText: {
+      danger:  ink(status.dangerText),
+      success: ink(status.successText),
+      warning: ink(status.warningText),
+      info:    ink(status.infoText),
+    },
+  };
+}
+
+/** Above this luminance a surface takes dark text (readableOn's own split). */
+const DARK_TEXT_SURFACE = 0.179;
 
 /**
  * brandTextColors — the companion shades the apps use for brand-colored text.

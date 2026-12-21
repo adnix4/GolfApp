@@ -37,7 +37,7 @@ export default function PaymentSetupScreen() {
           <Pressable
             style={({ pressed }) => [
               styles.actionBtn,
-              { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+              { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
             ]}
             onPress={goBack}
             accessibilityRole="button"

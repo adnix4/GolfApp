@@ -24,7 +24,7 @@ import { loadStripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { useTheme, useClasses, Heading } from '@gfp/ui';
 import { paymentMethodApi } from '@/lib/api';
-import { fontSize, radius, spacing, status } from '@gfp/theme';
+import { fontSize, radius, spacing } from '@gfp/theme';
 
 // The publishable key is safe to expose. With none configured the card button is
 // hidden entirely and the desk falls back to cash or check.
@@ -78,7 +78,7 @@ export function AddCardModal({ visible, eventId, playerId, playerName, onClose, 
             then be charged at checkout.
           </Text>
 
-          {loadError && <Text style={styles.error}>⚠️ {loadError}</Text>}
+          {loadError && <Text style={[styles.error, { color: theme.statusText.danger }]}>⚠️ {loadError}</Text>}
 
           {!clientSecret && !loadError && (
             <ActivityIndicator style={{ marginVertical: spacing[6] }} color={theme.colors.primary} />
@@ -148,7 +148,7 @@ function CardForm({ eventId, playerId, onSaved }: {
   return (
     <View style={{ marginTop: spacing[2] }}>
       <PaymentElement />
-      {err && <Text style={styles.error}>⚠️ {err}</Text>}
+      {err && <Text style={[styles.error, { color: theme.statusText.danger }]}>⚠️ {err}</Text>}
       <Pressable accessibilityRole="button" accessibilityLabel="Save card"
         style={[styles.saveBtn, { backgroundColor: theme.colors.primary }, (!stripe || saving) && { opacity: 0.6 }]}
         onPress={handleSubmit}
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   sheet:    { width: '100%', maxWidth: 460, backgroundColor: '#fff', borderRadius: radius.xl, padding: spacing[6] },
   title:    { fontSize: fontSize.xl, fontWeight: '800' },
   sub:      { fontSize: fontSize.sm, marginTop: spacing[1], marginBottom: spacing[3], lineHeight: 18 },
-  error:    { color: status.dangerText, fontSize: fontSize.sm, marginTop: spacing[3] },
+  error:    { fontSize: fontSize.sm, marginTop: spacing[3] },
   saveBtn:  { marginTop: spacing[4], paddingVertical: spacing[3], borderRadius: radius.md, alignItems: 'center' },
   secure:   { fontSize: fontSize.xxs, textAlign: 'center', marginTop: spacing[3] },
   cancelBtn:  { marginTop: spacing[4], alignItems: 'center' },

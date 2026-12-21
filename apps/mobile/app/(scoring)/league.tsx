@@ -71,7 +71,7 @@ function StepCard({ item, theme }: { item: StepItem; theme: ReturnType<typeof us
   return (
     <View style={promoStyles.stepRow}>
       <View style={[promoStyles.stepNum, { backgroundColor: theme.colors.primary }]}>
-        <Text style={promoStyles.stepNumText}>{item.num}</Text>
+        <Text style={[promoStyles.stepNumText, { color: theme.buttonLabel }]}>{item.num}</Text>
       </View>
       <View style={promoStyles.stepText}>
         <Heading level={3} style={[promoStyles.stepTitle, { color: theme.colors.primary }]}>{item.title}</Heading>
@@ -94,7 +94,7 @@ function LeaguePromo() {
         <View style={[promoStyles.heroIconWrap, { backgroundColor: 'rgba(255,255,255,0.15)' }]}>
           <Ionicons name="ribbon" size={40} color="#fff" />
         </View>
-        <Heading level={1} style={promoStyles.heroTitle}>League Play</Heading>
+        <Heading level={1} style={[promoStyles.heroTitle, { color: theme.buttonLabel }]}>League Play</Heading>
         <Text style={promoStyles.heroSub}>
           Turn one-off tournaments into a season-long competition with live handicaps,
           standings, and flight-based matchups.
@@ -136,7 +136,7 @@ function LeaguePromo() {
 }
 import { fetchMemberSeasonSummary, MemberSeasonSummary } from '@/lib/api';
 import { formatDateOnly, formatDate } from '@gfp/shared-types';
-import { fontSize, radius, spacing, status } from '@gfp/theme';
+import { fontSize, radius, spacing } from '@gfp/theme';
 
 export default function LeagueScreen() {
   const theme   = useTheme();
@@ -205,26 +205,26 @@ export default function LeagueScreen() {
     >
       {/* Profile card */}
       <View style={[styles.profileCard, { backgroundColor: theme.colors.primary }]}>
-        <Heading level={1} style={styles.profileName}>{summary.name}</Heading>
+        <Heading level={1} style={[styles.profileName, { color: theme.buttonLabel }]}>{summary.name}</Heading>
         <Text style={styles.profileFlight}>{summary.flightName}</Text>
         <View style={styles.profileStats}>
           <View style={styles.profileStat}>
-            <Text style={styles.profileStatVal}>{summary.handicapIndex.toFixed(1)}</Text>
+            <Text style={[styles.profileStatVal, { color: theme.buttonLabel }]}>{summary.handicapIndex.toFixed(1)}</Text>
             <Text style={styles.profileStatLabel}>Handicap</Text>
           </View>
           <View style={styles.profileStatDivider} />
           <View style={styles.profileStat}>
-            <Text style={styles.profileStatVal}>#{summary.rank || '–'}</Text>
+            <Text style={[styles.profileStatVal, { color: theme.buttonLabel }]}>#{summary.rank || '–'}</Text>
             <Text style={styles.profileStatLabel}>Rank</Text>
           </View>
           <View style={styles.profileStatDivider} />
           <View style={styles.profileStat}>
-            <Text style={styles.profileStatVal}>{summary.totalPoints}</Text>
+            <Text style={[styles.profileStatVal, { color: theme.buttonLabel }]}>{summary.totalPoints}</Text>
             <Text style={styles.profileStatLabel}>Points</Text>
           </View>
           <View style={styles.profileStatDivider} />
           <View style={styles.profileStat}>
-            <Text style={styles.profileStatVal}>{summary.roundsPlayed}</Text>
+            <Text style={[styles.profileStatVal, { color: theme.buttonLabel }]}>{summary.roundsPlayed}</Text>
             <Text style={styles.profileStatLabel}>Rounds</Text>
           </View>
         </View>
@@ -249,7 +249,7 @@ export default function LeagueScreen() {
                   {`${h.oldIndex.toFixed(1)} → ${h.newIndex.toFixed(1)}`}
                 </GlyphText>
                 <Text style={[styles.trendDiff, {
-                  color: h.differential < 0 ? status.successText : h.differential > 0 ? status.dangerText : theme.mutedText
+                  color: h.differential < 0 ? theme.statusText.success : h.differential > 0 ? theme.statusText.danger : theme.mutedText
                 }]}>
                   diff {h.differential > 0 ? '+' : ''}{h.differential.toFixed(1)}
                 </Text>

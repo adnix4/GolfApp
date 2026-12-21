@@ -189,7 +189,7 @@ export function PlayerFormModal({ visible, eventId, teamId, teams, player, title
                   onPress={() => setPickerOpen(o => !o)}
                   disabled={loading}
                 >
-                  <Text style={[styles.pickerBtnText, { color: selectedTeamId ? theme.colors.primary : neutral.mutedText }]} numberOfLines={1}>
+                  <Text style={[styles.pickerBtnText, { color: selectedTeamId ? theme.colors.primary : theme.mutedText }]} numberOfLines={1}>
                     {teamLabel(selectedTeamId)}
                   </Text>
                   <Text style={{ color: theme.mutedText, fontSize: fontSize.xs, marginLeft: spacing[2] }}>{pickerOpen ? '▲' : '▼'}</Text>
@@ -244,7 +244,7 @@ export function PlayerFormModal({ visible, eventId, teamId, teams, player, title
 
                     {availableTeams.length === 0 && (
                       <View style={styles.pickerOption}>
-                        <Text style={{ color: neutral.mutedText, fontSize: fontSize.sm, fontStyle: 'italic' }}>No teams with open slots</Text>
+                        <Text style={{ color: theme.mutedText, fontSize: fontSize.sm, fontStyle: 'italic' }}>No teams with open slots</Text>
                       </View>
                     )}
                   </ScrollView>

@@ -148,7 +148,7 @@ export default function EmailBuilderScreen() {
                   <Text style={styles.arrowText}>↓</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${SECTION_LABELS[sId]}`} onPress={() => removeSection(sId)} style={styles.removeBtn}>
-                  <Text style={styles.removeText}>✕</Text>
+                  <Text style={[styles.removeText, { color: theme.statusText.danger }]}>✕</Text>
                 </Pressable>
               </View>
             </View>
@@ -198,7 +198,7 @@ export default function EmailBuilderScreen() {
 
           {sendError && (
             <View style={styles.sendErrorBox}>
-              <Text style={styles.errorMsg}>{sendError}</Text>
+              <Text style={[styles.errorMsg, { color: theme.statusText.danger }]}>{sendError}</Text>
             </View>
           )}
 
@@ -210,7 +210,7 @@ export default function EmailBuilderScreen() {
             >
               {sending
                 ? <ActivityIndicator color="#fff" size="small" />
-                : <Text style={styles.btnText}>Send via SendGrid</Text>}
+                : <Text style={[styles.btnText, { color: theme.buttonLabel }]}>Send via SendGrid</Text>}
             </Pressable>
 
             {Platform.OS === 'web' && (
@@ -218,7 +218,7 @@ export default function EmailBuilderScreen() {
                 style={[styles.btn, styles.btnOutline, { borderColor: status.success }]}
                 onPress={handlePreviewPdf}
               >
-                <Text style={[styles.btnText, { color: status.successText }]}>Preview / Print PDF</Text>
+                <Text style={[styles.btnText, { color: theme.statusText.success }]}>Preview / Print PDF</Text>
               </Pressable>
             )}
 
@@ -231,10 +231,10 @@ export default function EmailBuilderScreen() {
           </View>
 
           {sendStatus === 'sent' && (
-            <Text style={styles.successMsg}>Email sent successfully!</Text>
+            <Text style={[styles.successMsg, { color: theme.statusText.success }]}>Email sent successfully!</Text>
           )}
           {sendStatus === 'error' && (
-            <Text style={styles.errorMsg}>Send failed. Check SENDGRID_API_KEY.</Text>
+            <Text style={[styles.errorMsg, { color: theme.statusText.danger }]}>Send failed. Check SENDGRID_API_KEY.</Text>
           )}
         </View>
 
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
   arrowDisabled:  { opacity: 0.3 },
   arrowText:      { fontSize: fontSize.md, fontWeight: '700' },
   removeBtn:      { padding: spacing[2], borderRadius: radius.sm, backgroundColor: status.dangerBg },
-  removeText:     { fontSize: fontSize.sm, color: status.dangerText, fontWeight: '700' },
+  removeText:     { fontSize: fontSize.sm, fontWeight: '700' },
 
   addRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginTop: spacing[2] },
   addLabel:  { fontSize: fontSize.xs, fontWeight: '600', alignSelf: 'center' },
@@ -296,6 +296,6 @@ const styles = StyleSheet.create({
   btnText:     { color: '#fff', fontSize: fontSize.md, fontWeight: '700' },
 
   sendErrorBox: { backgroundColor: status.dangerBg, borderRadius: radius.md, padding: spacing[3], borderLeftWidth: 3, borderLeftColor: status.danger },
-  successMsg: { color: status.successText, fontSize: fontSize.sm, fontWeight: '600', textAlign: 'center' },
-  errorMsg:   { color: status.dangerText, fontSize: fontSize.sm, fontWeight: '600' },
+  successMsg: { fontSize: fontSize.sm, fontWeight: '600', textAlign: 'center' },
+  errorMsg:   { fontSize: fontSize.sm, fontWeight: '600' },
 });

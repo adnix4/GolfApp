@@ -8,16 +8,18 @@
 import { useState } from 'react';
 import { View, Text, Pressable, Platform, StyleSheet } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { useTheme } from '@gfp/ui';
 import {
   formatPickerDate, formatPickerTime,
   pickerValuesToDate, toPickerDate, toPickerTime,
 } from '@/lib/dateTime';
 import type { DateTimeFieldProps } from './DateTimeField.types';
-import { fontSize, radius, spacing, neutral, status } from '@gfp/theme';
+import { fontSize, radius, spacing, neutral } from '@gfp/theme';
 
 export function DateTimeField({
   mode, value, onChange, min, max, placeholder, disabled, borderColor, accessibilityLabel,
 }: DateTimeFieldProps) {
+  const theme = useTheme();
   const [open, setOpen] = useState(false);
 
   const pickerValue =
@@ -67,7 +69,7 @@ export function DateTimeField({
               }}
               accessibilityRole="button"
             >
-              <Text style={styles.doneText}>Done</Text>
+              <Text style={[styles.doneText, { color: theme.statusText.info }]}>Done</Text>
             </Pressable>
           )}
         </>
@@ -87,5 +89,5 @@ const styles = StyleSheet.create({
   text:        { fontSize: fontSize.md, color: '#222' },
   placeholder: { color: neutral.placeholder },
   done:        { alignSelf: 'flex-end', paddingVertical: spacing[2], paddingHorizontal: spacing[3] },
-  doneText:    { fontSize: fontSize.lg, fontWeight: '700', color: status.infoText },
+  doneText:    { fontSize: fontSize.lg, fontWeight: '700', },
 });

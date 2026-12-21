@@ -28,20 +28,20 @@ function ConflictCard({ conflict }: { conflict: SyncConflictDto }) {
   const theme = useTheme();
   return (
     <View style={[conflictStyles.card, { backgroundColor: '#fff8f0', borderColor: '#e67e22' }]}>
-      <Heading level={3} style={conflictStyles.title} accessibilityLabel={`Score conflict — Hole ${conflict.holeNumber}`}>⚠ Score conflict — Hole {conflict.holeNumber}</Heading>
+      <Heading level={3} style={[conflictStyles.title, { color: theme.statusText.warning }]} accessibilityLabel={`Score conflict — Hole ${conflict.holeNumber}`}>⚠ Score conflict — Hole {conflict.holeNumber}</Heading>
       <Text style={[conflictStyles.detail, { color: theme.colors.primary }]}>
         Your score: {conflict.submittedScore}{'  '}|{'  '}Other device: {conflict.existingScore}
       </Text>
-      <Text style={conflictStyles.hint}>Contact the event organizer to resolve.</Text>
+      <Text style={[conflictStyles.hint, { color: theme.mutedText }]}>Contact the event organizer to resolve.</Text>
     </View>
   );
 }
 
 const conflictStyles = StyleSheet.create({
   card:   { borderWidth: 1, borderRadius: radius.lg, padding: spacing[4], marginBottom: spacing[2] },
-  title:  { fontSize: fontSize.md, fontWeight: '700', color: status.warningText, marginBottom: spacing[1] },
+  title:  { fontSize: fontSize.md, fontWeight: '700', marginBottom: spacing[1] },
   detail: { fontSize: fontSize.sm, marginBottom: spacing[1] },
-  hint:   { fontSize: fontSize.xs, color: neutral.mutedText },
+  hint:   { fontSize: fontSize.xs, },
 });
 
 // ── MAIN SCREEN ───────────────────────────────────────────────────────────────
@@ -134,7 +134,7 @@ export default function SyncScreen() {
   }, 0);
   const toParLabel =
     toPar === 0 ? 'Even' : toPar > 0 ? `+${toPar}` : `${toPar}`;
-  const toParColor = toPar < 0 ? status.successText : toPar > 0 ? status.dangerText : theme.mutedText;
+  const toParColor = toPar < 0 ? theme.statusText.success : toPar > 0 ? theme.statusText.danger : theme.mutedText;
 
   const holesComplete = pendingScores.length;
   const totalHoles    = session.event.holes;
@@ -216,7 +216,7 @@ export default function SyncScreen() {
               backgroundColor:
                 !scoringLive            ? neutral.greyFill :
                 syncStatus === 'synced' ? status.successText :
-                pressed                 ? theme.colors.accent :
+                pressed                 ? theme.buttonPressed :
                                           theme.colors.primary,
               opacity: syncing ? 0.7 : 1,
             },
@@ -242,7 +242,7 @@ export default function SyncScreen() {
         </Pressable>
 
         {syncStatus === 'error' && (
-          <Text style={styles.syncError}>
+          <Text style={[styles.syncError, { color: theme.statusText.danger }]}>
             Sync failed — check your connection and try again.
           </Text>
         )}
@@ -289,8 +289,8 @@ export default function SyncScreen() {
               relative > 0      ? `+${relative}` : `${relative}`;
             const relColor =
               relative === null ? theme.mutedText :
-              relative < 0      ? status.successText :
-              relative > 0      ? status.dangerText : theme.mutedText;
+              relative < 0      ? theme.statusText.success :
+              relative > 0      ? theme.statusText.danger : theme.mutedText;
 
             const rowBg = isConflict
               ? '#fff8f0'
@@ -477,7 +477,7 @@ const styles = StyleSheet.create({
   // Sync button
   syncBtn:     { paddingVertical: spacing[4], borderRadius: radius.lg, alignItems: 'center', marginBottom: spacing[1] },
   syncBtnText: { fontSize: fontSize.lg, fontWeight: '700', color: '#fff' },
-  syncError:   { fontSize: fontSize.xs, color: status.dangerText, textAlign: 'center', marginBottom: spacing[2] },
+  syncError:   { fontSize: fontSize.xs, textAlign: 'center', marginBottom: spacing[2] },
 
   // QR + Leave
   qrBtn:       { paddingVertical: spacing[4], borderRadius: radius.lg, alignItems: 'center', borderWidth: 1.5, marginBottom: spacing[2], marginTop: spacing[4] },

@@ -86,7 +86,7 @@ export default function QrImportScreen() {
         />
         {payload.length > 0 && (
           <Pressable accessibilityRole="button" onPress={handleReset} style={styles.clearBtn} accessibilityLabel="Clear">
-            <Text style={styles.clearText}>✕ Clear</Text>
+            <Text style={[styles.clearText, { color: theme.mutedText }]}>✕ Clear</Text>
           </Pressable>
         )}
       </View>
@@ -127,7 +127,7 @@ export default function QrImportScreen() {
       >
         {loading
           ? <ActivityIndicator color="#fff" />
-          : <Text style={styles.importBtnText}>Import Scores</Text>}
+          : <Text style={[styles.importBtnText, { color: theme.buttonLabel }]}>Import Scores</Text>}
       </Pressable>
 
       {/* Result */}
@@ -139,7 +139,7 @@ export default function QrImportScreen() {
 
       {result && (
         <View style={[styles.resultCard, { borderColor: result.conflicts > 0 ? '#f39c12' : '#27ae60' }]}>
-          <Heading level={2} style={[styles.resultTitle, { color: result.conflicts > 0 ? status.warningText : '#1a6b3c' }]}>
+          <Heading level={2} style={[styles.resultTitle, { color: result.conflicts > 0 ? theme.statusText.warning : '#1a6b3c' }]}>
             {result.conflicts > 0 ? '⚠ Import completed with conflicts' : '✓ Import successful'}
           </Heading>
           <PreviewRow label="Team"            value={result.teamName} />
@@ -148,7 +148,7 @@ export default function QrImportScreen() {
             <>
               <PreviewRow label="Conflicts" value={String(result.conflicts)} />
               {result.conflictDetails.map((c, i) => (
-                <Text key={i} style={[styles.conflictLine, { color: status.dangerText }]}>
+                <Text key={i} style={[styles.conflictLine, { color: theme.statusText.danger }]}>
                   Hole {c.holeNumber}: existing {c.existingScore} vs QR {c.qrScore}
                 </Text>
               ))}
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
   inputCard: { backgroundColor: '#fff', borderWidth: 2, borderRadius: radius.lg, padding: spacing[1], minHeight: 100 },
   input:     { fontSize: fontSize.md, padding: spacing[3], minHeight: 88, textAlignVertical: 'top', fontFamily: 'monospace' },
   clearBtn:  { alignSelf: 'flex-end', paddingHorizontal: spacing[3], paddingBottom: spacing[2] },
-  clearText: { fontSize: fontSize.xs, color: neutral.mutedText, fontWeight: '600' },
+  clearText: { fontSize: fontSize.xs, fontWeight: '600' },
 
   previewCard:  { borderWidth: 1.5, borderRadius: radius.lg, padding: spacing[4], gap: spacing[2] },
   previewTitle: { fontSize: fontSize.md, fontWeight: '800', marginBottom: spacing[1] },

@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Pressable, Platform, type ColorValue } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { Tabs, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ErrorFallback, useTheme, Heading } from '@gfp/ui';
@@ -11,6 +12,7 @@ import { fetchEventStatus } from '@/lib/api';
 import { isForeground, onForeground } from '@/lib/foregroundPoll';
 import { fontSize, minTouchTarget, radius, spacing, status } from '@gfp/theme';
 import { useLineClamp } from '@/lib/a11y';
+import { statusBarStyleOn } from '@/lib/statusBar';
 
 
 // Waiting-screen check for "has scoring opened yet". 15 s matches the
@@ -182,7 +184,7 @@ export default function ScoringLayout() {
     return (
       <SafeAreaView style={[styles.waitPage, { backgroundColor: theme.pageBackground }]}>
         <View style={[styles.waitHeader, { backgroundColor: theme.colors.primary }]}>
-          <Heading level={1} style={styles.waitHeaderTitle} numberOfLines={clamp(1)}>
+          <Heading level={1} style={[styles.waitHeaderTitle, { color: theme.buttonLabel }]} numberOfLines={clamp(1)}>
             {session?.event.name ?? 'Tournament'}
           </Heading>
         </View>
@@ -224,13 +226,13 @@ export default function ScoringLayout() {
               <Pressable
                 style={({ pressed }) => [
                   styles.continueBtn,
-                  { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+                  { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
                 ]}
                 onPress={() => setDismissed(true)}
                 accessibilityRole="button"
                 accessibilityLabel="Continue to Event"
               >
-                <Text style={styles.continueBtnText}>Continue to Event →</Text>
+                <Text style={[styles.continueBtnText, { color: theme.buttonLabel }]}>Continue to Event →</Text>
               </Pressable>
             )}
 
@@ -278,8 +280,13 @@ export default function ScoringLayout() {
     preScoringBrowse ? styles.preScoringBanner :
     offline          ? styles.offlineBanner    : null;
 
+  const topColor = topBannerStyle?.backgroundColor ?? theme.pageBackground;
+
   return (
-    <SafeAreaView edges={['top']} style={[styles.root, { backgroundColor: topBannerStyle?.backgroundColor ?? theme.pageBackground }]}>
+    <SafeAreaView edges={['top']} style={[styles.root, { backgroundColor: topColor }]}>
+      {/* The banner colours are dark, the page usually light: the icons follow
+          whichever is under them as banners come and go (AX7). */}
+      <StatusBar style={statusBarStyleOn(topColor)} />
       {isTestMode && (
         <View style={styles.testBanner}>
           <Text style={styles.bannerText}>Test Mode — scores will not appear on the live leaderboard</Text>

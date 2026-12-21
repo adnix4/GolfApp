@@ -94,7 +94,7 @@ export default function SuperAdminDashboard() {
           style={[styles.tab, tab === 'orgs' && { backgroundColor: theme.colors.primary }]}
           onPress={() => setTab('orgs')}
         >
-          <Text style={[styles.tabText, { color: tab === 'orgs' ? '#fff' : theme.mutedText }]}>
+          <Text style={[styles.tabText, { color: tab === 'orgs' ? theme.buttonLabel : theme.mutedText }]}>
             Organizations ({orgs.length})
           </Text>
         </Pressable>
@@ -102,7 +102,7 @@ export default function SuperAdminDashboard() {
           style={[styles.tab, tab === 'events' && { backgroundColor: theme.colors.primary }]}
           onPress={() => setTab('events')}
         >
-          <Text style={[styles.tabText, { color: tab === 'events' ? '#fff' : theme.mutedText }]}>
+          <Text style={[styles.tabText, { color: tab === 'events' ? theme.buttonLabel : theme.mutedText }]}>
             All Events ({totalEvents})
           </Text>
         </Pressable>

@@ -17,7 +17,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { TeamDTO } from '@gfp/shared-types';
 import { useTheme } from './ThemeProvider';
 import { formatTime } from '@gfp/shared-types';
-import { fontSize, radius, spacing, status, neutral } from '@gfp/theme';
+import { fontSize, radius, spacing } from '@gfp/theme';
 
 interface TeamCardProps {
   team: TeamDTO;
@@ -81,7 +81,7 @@ export function TeamCard({ team, showCheckIn: _showCheckIn = false }: TeamCardPr
             styles.playerStatus,
             { backgroundColor: player.checkInStatus === 'CheckedIn' ? '#eafaf1' : '#f8f9fa' }
           ]}>
-            <Text style={{ fontSize: fontSize.xxs, color: player.checkInStatus === 'CheckedIn' ? status.successText : neutral.mutedText }}>
+            <Text style={{ fontSize: fontSize.xxs, color: player.checkInStatus === 'CheckedIn' ? theme.statusText.success : theme.mutedText }}>
               {player.checkInStatus === 'CheckedIn' ? '✓ In' : 'Pending'}
             </Text>
           </View>

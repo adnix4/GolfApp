@@ -9,7 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { leagueApi } from '@/lib/api';
 import { leagueKeys, useLeagueList } from '@/lib/queries';
 import { useResponsive } from '@/lib/responsive';
-import { fontSize, radius, spacing, neutral, status } from '@gfp/theme';
+import { fontSize, radius, spacing, neutral } from '@gfp/theme';
 
 const FORMATS    = ['Stableford', 'Stroke', 'Match'];
 const HC_SYSTEMS = ['Club', 'USGA'];
@@ -190,7 +190,7 @@ export default function LeaguesScreen() {
             </View>
 
             {!!formError && (
-              <Text accessibilityRole="alert" style={styles.formError}>{formError}</Text>
+              <Text accessibilityRole="alert" style={[styles.formError, { color: theme.statusText.danger }]}>{formError}</Text>
             )}
       </FormModal>
     </View>
@@ -199,7 +199,7 @@ export default function LeaguesScreen() {
 
 const styles = StyleSheet.create({
   root:         { flex: 1 },
-  formError:    { fontSize: fontSize.xs, color: status.dangerText, marginTop: spacing[3] },
+  formError:    { fontSize: fontSize.xs, marginTop: spacing[3] },
   header:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing[5], borderBottomWidth: 1 },
   title:        { fontSize: fontSize.title, fontWeight: '700' },
   list:         { padding: spacing[3] },

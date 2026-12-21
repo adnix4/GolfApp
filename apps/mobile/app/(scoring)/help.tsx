@@ -191,7 +191,7 @@ export default function HelpScreen() {
     >
       {/* Header */}
       <View style={[styles.header, { backgroundColor: theme.colors.primary }]}>
-        <Heading level={1} style={styles.headerTitle}>Help</Heading>
+        <Heading level={1} style={[styles.headerTitle, { color: theme.buttonLabel }]}>Help</Heading>
         {session?.event && (
           <Text style={[styles.headerEvent, { color: 'rgba(255,255,255,0.75)' }]} numberOfLines={clamp(1)}>
             {session.event.name}

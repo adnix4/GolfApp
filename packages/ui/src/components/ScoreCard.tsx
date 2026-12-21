@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { readableTextOn, radius, spacing, fontSize, status } from '@gfp/theme';
+import { radius, spacing, fontSize, status } from '@gfp/theme';
 import { useTheme } from './ThemeProvider';
 
 const MIN_TOUCH_TARGET         = 56;
@@ -80,7 +80,6 @@ export function ScoreCard({
   // The +/- buttons flip from primary to accent while pressed; the label must
   // stay readable on whichever fill is showing (neither white nor surface is
   // guaranteed to contrast with accent).
-  const pressedLabel = readableTextOn(theme.colors.accent);
 
   return (
     <View
@@ -143,7 +142,7 @@ export function ScoreCard({
           style={({ pressed }) => [
             styles.button,
             {
-              backgroundColor: pressed ? theme.colors.accent : theme.colors.primary,
+              backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary,
               minWidth:  touchTarget,
               minHeight: touchTarget,
               borderRadius: touchTarget / 2,
@@ -154,9 +153,7 @@ export function ScoreCard({
           accessibilityLabel={`Decrease score for hole ${holeNumber}`}
           accessibilityRole="button"
         >
-          {({ pressed }) => (
-            <Text style={[styles.buttonText, { color: pressed ? pressedLabel : theme.buttonLabel, fontSize: compact ? 24 : 28 }]}>−</Text>
-          )}
+          <Text style={[styles.buttonText, { color: theme.buttonLabel, fontSize: compact ? 24 : 28 }]}>−</Text>
         </Pressable>
 
         {/* ── SCORE DISPLAY ── */}
@@ -172,9 +169,9 @@ export function ScoreCard({
               styles.relativeScore,
               {
                 color: relativeScore !== null && relativeScore < 0
-                  ? status.successText
+                  ? theme.statusText.success
                   : relativeScore !== null && relativeScore > 0
-                    ? status.dangerText
+                    ? theme.statusText.danger
                     : theme.mutedText,
               },
             ]}
@@ -191,7 +188,7 @@ export function ScoreCard({
           style={({ pressed }) => [
             styles.button,
             {
-              backgroundColor: pressed ? theme.colors.accent : theme.colors.primary,
+              backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary,
               minWidth:  touchTarget,
               minHeight: touchTarget,
               borderRadius: touchTarget / 2,
@@ -202,9 +199,7 @@ export function ScoreCard({
           accessibilityLabel={`Increase score for hole ${holeNumber}`}
           accessibilityRole="button"
         >
-          {({ pressed }) => (
-            <Text style={[styles.buttonText, { color: pressed ? pressedLabel : theme.buttonLabel, fontSize: compact ? 24 : 28 }]}>+</Text>
-          )}
+          <Text style={[styles.buttonText, { color: theme.buttonLabel, fontSize: compact ? 24 : 28 }]}>+</Text>
         </Pressable>
       </View>
     </View>

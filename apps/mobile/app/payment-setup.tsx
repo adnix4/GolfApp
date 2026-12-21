@@ -122,7 +122,7 @@ function PaymentSetupContent() {
             <Pressable
               style={({ pressed }) => [
                 styles.actionBtn,
-                { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+                { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
               ]}
               onPress={goBack}
               accessibilityRole="button"
@@ -140,7 +140,7 @@ function PaymentSetupContent() {
             <Pressable
               style={({ pressed }) => [
                 styles.actionBtn,
-                { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+                { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
               ]}
               onPress={initSetup}
               accessibilityRole="button"
@@ -186,10 +186,10 @@ function PaymentSetupContent() {
             >
               {saving
                 ? <ActivityIndicator color="#fff" size="small" />
-                : <Text style={styles.saveBtnText}>Save Card</Text>}
+                : <Text style={[styles.saveBtnText, { color: cardComplete && !saving ? theme.buttonLabel : '#fff' }]}>Save Card</Text>}
             </Pressable>
 
-            <Text style={styles.secureNote}>
+            <Text style={[styles.secureNote, { color: theme.mutedText }]}>
               Secured by Stripe · Card details never touch our servers
             </Text>
           </>
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   },
   saveBtnText: { color: '#fff', fontWeight: '700', fontSize: fontSize.xl },
 
-  secureNote: { fontSize: fontSize.xs, color: neutral.mutedText, textAlign: 'center', marginTop: spacing[1] },
+  secureNote: { fontSize: fontSize.xs, textAlign: 'center', marginTop: spacing[1] },
 
   actionBtn: {
     borderRadius: radius.lg, paddingVertical: spacing[4], paddingHorizontal: spacing[8],

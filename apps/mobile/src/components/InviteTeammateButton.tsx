@@ -5,7 +5,7 @@ import { useTheme, Heading } from '@gfp/ui';
 import { useSession } from '@/lib/session';
 import { fetchTeammateInvite, issueTeammateInvite, type TeammateInvite } from '@/lib/api';
 import { shareTeamInvite } from '@/lib/teamInvite';
-import { fontSize, radius, spacing, status } from '@gfp/theme';
+import { fontSize, radius, spacing } from '@gfp/theme';
 
 /**
  * "Invite a teammate" on the Team tab. Any golfer on the team can send it.
@@ -86,7 +86,7 @@ export function InviteTeammateButton() {
           ? <ActivityIndicator color={theme.buttonLabel} />
           : <Text style={[styles.btnText, { color: theme.buttonLabel }]}>Invite a Teammate</Text>}
       </Pressable>
-      {error && <Text style={styles.error}>{error}</Text>}
+      {error && <Text style={[styles.error, { color: theme.statusText.danger }]}>{error}</Text>}
     </View>
   );
 }
@@ -98,5 +98,5 @@ const styles = StyleSheet.create({
   url:     { fontSize: fontSize.xs, marginTop: spacing[3], fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
   btn:     { borderRadius: radius.lg, paddingVertical: spacing[3], alignItems: 'center', marginTop: spacing[3] },
   btnText: { fontSize: fontSize.lg, fontWeight: '700' },
-  error:   { fontSize: fontSize.xs, color: status.dangerText, marginTop: spacing[2] },
+  error:   { fontSize: fontSize.xs, marginTop: spacing[2] },
 });

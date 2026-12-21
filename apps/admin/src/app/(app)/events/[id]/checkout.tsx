@@ -25,7 +25,7 @@ import { useCheckoutDesk } from '@/lib/queries';
 import { confirmAction } from '@/lib/confirmAction';
 import { formatCents, settleCopy, paidLabel, CHECK_NUMBER_INPUT } from '@/lib/auctionEnd';
 import { AddCardModal, cardCaptureEnabled } from '@/components/AddCardModal';
-import { fontSize, radius, spacing, status } from '@gfp/theme';
+import { fontSize, radius, spacing } from '@gfp/theme';
 
 const METHODS: SettlementMethod[] = ['Card', 'Cash', 'Check'];
 
@@ -255,7 +255,7 @@ export default function AuctionCheckoutScreen() {
                 aria-checked={pickUpToo}
               >
                 <View style={[styles.checkbox, pickUpToo && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]}>
-                  {pickUpToo && <Text style={styles.checkMark}>✓</Text>}
+                  {pickUpToo && <Text style={[styles.checkMark, { color: theme.buttonLabel }]}>✓</Text>}
                 </View>
                 <Text style={styles.checkLabel}>Also mark everything as collected</Text>
               </Pressable>
@@ -269,7 +269,7 @@ export default function AuctionCheckoutScreen() {
                   onPress={() => handleSettle(m)}
                   disabled={cartBusy}
                 >
-                  <Text style={styles.methodBtnText}>
+                  <Text style={[styles.methodBtnText, { color: theme.buttonLabel }]}>
                     {m === 'Card' ? 'Charge card' : `Record ${m.toLowerCase()}`}
                   </Text>
                 </Pressable>
@@ -295,7 +295,7 @@ export default function AuctionCheckoutScreen() {
             )}
           </>
         ) : (
-          <Text style={styles.settledNote}>Paid in full.</Text>
+          <Text style={[styles.settledNote, { color: theme.statusText.success }]}>Paid in full.</Text>
         )}
 
         {cartBusy && <ActivityIndicator style={{ marginTop: spacing[3] }} color={theme.colors.primary} />}
@@ -383,11 +383,11 @@ export default function AuctionCheckoutScreen() {
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={[
                     styles.rowAmount,
-                    { color: item.outstandingCents > 0 ? '#b45309' : status.successText },
+                    { color: item.outstandingCents > 0 ? '#b45309' : theme.statusText.success },
                   ]}>
                     {item.outstandingCents > 0 ? formatCents(item.outstandingCents) : 'Paid'}
                   </Text>
-                  {item.isComplete && <Text style={styles.rowDoneTag}>Done</Text>}
+                  {item.isComplete && <Text style={[styles.rowDoneTag, { color: theme.statusText.success }]}>Done</Text>}
                 </View>
                 <Text style={[styles.chevron, { color: theme.mutedText }]}>{isOpen ? '▾' : '▸'}</Text>
               </Pressable>
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
   rowName:    { fontSize: fontSize.lg, fontWeight: '700', color: '#111' },
   rowMeta:    { fontSize: fontSize.xs, marginTop: spacing[0.5] },
   rowAmount:  { fontSize: fontSize.lg, fontWeight: '800' },
-  rowDoneTag: { fontSize: fontSize.xxs, color: status.successText, fontWeight: '700', marginTop: spacing[0.5] },
+  rowDoneTag: { fontSize: fontSize.xxs, fontWeight: '700', marginTop: spacing[0.5] },
   empty:      { textAlign: 'center', paddingVertical: spacing[8], fontSize: fontSize.md },
 
   cart:       {
@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs, lineHeight: 17, marginTop: spacing[3],
     paddingVertical: spacing[2], paddingHorizontal: spacing[3], borderRadius: radius.xs,
   },
-  settledNote: { color: status.successText, fontSize: fontSize.md, fontWeight: '600', marginTop: spacing[3] },
+  settledNote: { fontSize: fontSize.md, fontWeight: '600', marginTop: spacing[3] },
   pledgeTag:   { fontSize: fontSize.xxs, fontWeight: '700', color: '#7c3aed', letterSpacing: 0.5 },
   addCardBtn:  { marginTop: spacing[3], paddingVertical: spacing[3], borderRadius: radius.md, borderWidth: 1, borderColor: '#6b7280', alignItems: 'center' },
   addCardText: { fontSize: fontSize.sm, fontWeight: '600', color: '#374151' },

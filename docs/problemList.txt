@@ -43,10 +43,6 @@ P4 — FEATURES / POLISH
           (needs a build — see D5)
      Player awards follow-ups: tier clear (AW1, AW2 done 2026-12-11; AW3 done
      2026-12-14).
-     AX7  scorer status-bar icons are white on the cream page (unreadable clock
-          and battery); pick light/dark icons from the colour behind them
-     AX8  colour group 2: status/muted text derived against the event's surface,
-          and white labels on brand fills -> theme labels. Bundle with AX7.
 
 P5 — BLOCKED OR DEFERRED (no action available yet)
      D19  dev-loop fixes landed; three follow-ups, one gated on D6
@@ -571,56 +567,6 @@ AX6. DEVICE PASS (MCAG 4.1.1, 3.3.2, 2.1.1, 3.1.2-3.1.5, 3.5, 1.1.6, 1.4.4, 2.1.
         heard); real phones, incl. the haptics that an emulator cannot feel;
         the run sheet's remaining checks (gestures, focus traps, colour-only
         meaning); and the 4.1.2 decision on following system dark mode.
-
-AX7. SCORER STATUS BAR ICONS UNREADABLE ON LIGHT SURFACES (MCAG 1.4.11)
-        Found 2026-12-21 on the emulator (gfp_a11y_test, default brand) while
-        checking PR #242: above the scoring header the clock, signal and
-        battery icons are WHITE on the cream page colour (#f4f1de), so they all
-        but vanish. Nothing in apps/mobile renders expo-status-bar's
-        <StatusBar> (the package is installed and in app.json plugins), so the
-        icon style is the platform default for the edge-to-edge window, not
-        chosen for what is behind it.
-        What is behind it varies: the (scoring) layout's SafeAreaView paints
-        the inset with the topmost banner (test-mode purple #6a0dad,
-        pre-scoring amber #b45309, offline red = status.dangerText) or
-        theme.pageBackground (the brand surface, light by the save gate unless
-        brandPriority). The join / auth screens use pageBackground too.
-        Fix: render <StatusBar style={...}> where each inset colour is decided
-        (the (scoring) layout, the root/auth layouts), with 'dark' when
-        readableTextOn(insetColour) is dark and 'light' otherwise, so it
-        follows banners appearing and going. Check on the emulator: default
-        brand, a pale surface, a dark brandPriority surface, and with the
-        offline and test-mode banners up.
-
-AX8. STATUS AND MUTED TEXT AGAINST THE BRAND SURFACE (colour plan group 2)
-        Groups 1 and 3 of the 2026-12-21 colour plan shipped in PR #242 (white
-        labels on status/grey fills, badge outlines on brand headers; the lint
-        now checks a label against the fill under it). Group 2 is left:
-        - status.*Text, neutral.mutedText and neutral.placeholder are checked
-          against WHITE, but on mobile (and some admin screens: leagues,
-          login, the public page) they sit on the event's surface colour. On
-          the default cream, successText is 4.44:1 and placeholder 4.26; at
-          the save gate's floor (surface luminance 0.4) all of them fail
-          (successText 2.17, mutedText 3.25). The surface luminance each needs
-          for 4.5:1: danger 0.82, success 0.89, warning 0.75, info 0.84,
-          muted 0.58, placeholder 0.93. The mutedText comment in
-          packages/theme/src/index.ts ("passes on any surface passing
-          isLightSurface()") is wrong below 0.58.
-          Fix: derive companions in buildThemeContext / brandTextColors with
-          readableOn(token, surface, 4.5) (e.g. theme.statusText.*, a derived
-          mutedText and placeholder), then move the ~20 mobile files, ~14
-          admin screens and 4 packages/ui components that draw these on the
-          surface. Test across palettes down to the floor, like
-          scores/__tests__/tvTheme.test.ts.
-        - brandPriority surfaces can be dark: derive against the surface
-          anyway (these are not brand colours, so "brand colours exact" holds).
-          Recommended to the user 2026-12-21; not yet decided.
-        - White labels on theme.colors.primary instead of the theme's label
-          colour (theme.buttonLabel / readableTextOn): admin event overview
-          advance + Open Registration buttons, events list Open Registration,
-          live-auction Start, mobile preflight Start Round, payment-setup Save
-          Card, auction Bid. Breaks on a light primary. The lint cannot see
-          these (the fill is a runtime brand value).
 
 ## Test coverage & performance (2026-06-24)
 Captured while filling API test-coverage holes. Mark [x] when done.

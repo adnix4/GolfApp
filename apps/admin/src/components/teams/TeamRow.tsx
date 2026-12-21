@@ -8,7 +8,7 @@ import {
   isCheckedIn as statusIsCheckedIn, checkInLabel, checkInColor,
   checkInConfirmCopy, cardlessHint, canCheckInWholeTeam, golfersWithoutCard,
 } from '@/lib/checkIn';
-import { fontSize, radius, spacing, status } from '@gfp/theme';
+import { fontSize, radius, spacing } from '@gfp/theme';
 
 // ── Team row (memoized) ───────────────────────────────────────────────────────
 // Hoisted out of the FlatList renderItem so the closure doesn't recreate the
@@ -69,7 +69,7 @@ export const TeamRow = memo(function TeamRow({
                 style={[styles.editBtn, { borderColor: '#e74c3c' }]}
                 onPress={() => onRemoveTeam(team)}
               >
-                <Text style={[styles.editBtnText, { color: status.dangerText }]}>Remove</Text>
+                <Text style={[styles.editBtnText, { color: theme.statusText.danger }]}>Remove</Text>
               </Pressable>
             )}
             {!teamIsIn && canCheckInAll && eventStatus === 'Active' && (
@@ -124,7 +124,7 @@ export const TeamRow = memo(function TeamRow({
               <View style={styles.playerActions}>
                 {eventStatus === 'Active' && (
                   statusIsCheckedIn(p.checkInStatus) ? (
-                    <Text style={[styles.golferDone, { color: status.successText }]}>✓ In</Text>
+                    <Text style={[styles.golferDone, { color: theme.statusText.success }]}>✓ In</Text>
                   ) : (
                     <Pressable accessibilityRole="button" accessibilityLabel={`Check In ${p.firstName} ${p.lastName}`}
                       style={[styles.smallBtn, { borderColor: theme.colors.action }]}
@@ -154,7 +154,7 @@ export const TeamRow = memo(function TeamRow({
                     { destructive: true },
                   )}
                 >
-                  <Text style={[styles.smallBtnText, { color: status.dangerText }]}>Remove</Text>
+                  <Text style={[styles.smallBtnText, { color: theme.statusText.danger }]}>Remove</Text>
                 </Pressable>
               </View>
             </View>
@@ -165,7 +165,7 @@ export const TeamRow = memo(function TeamRow({
       {/* Add player row */}
       <View style={styles.cardFooter}>
         <Text style={[styles.feePill, {
-          color: team.entryFeePaid ? status.successText : status.dangerText,
+          color: team.entryFeePaid ? theme.statusText.success : theme.statusText.danger,
           borderColor: team.entryFeePaid ? '#27ae60' : '#e74c3c',
         }]}>
           {team.entryFeePaid ? 'Fee Paid' : 'Fee Unpaid'}

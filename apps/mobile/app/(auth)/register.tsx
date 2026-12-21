@@ -280,7 +280,7 @@ export default function RegisterScreen() {
             {entryFeeCents != null && entryFeeCents > 0 && (
               entryFeePaid ? (
                 <View style={[styles.feeNotice, { backgroundColor: '#f0faf3', borderColor: status.success }]}>
-                  <Heading level={2} style={[styles.feeNoticeTitle, { color: status.successText }]} accessibilityLabel="Entry Fee Paid">✓ Entry Fee Paid</Heading>
+                  <Heading level={2} style={[styles.feeNoticeTitle, { color: theme.statusText.success }]} accessibilityLabel="Entry Fee Paid">✓ Entry Fee Paid</Heading>
                   <Text style={styles.feeNoticeText}>
                     Your {formatCentsShort(entryFeeCents)} entry fee has been paid. See you on the course!
                   </Text>
@@ -312,11 +312,11 @@ export default function RegisterScreen() {
             </Text>
 
             <Pressable
-              style={({ pressed }) => [styles.submitBtn, { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary }]}
+              style={({ pressed }) => [styles.submitBtn, { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary }]}
               onPress={() => router.replace({ pathname: '/(auth)/join', params: { preEventId: eventId } })}
               accessibilityRole="button"
             >
-              <Text style={styles.submitBtnText}>View Event Details</Text>
+              <Text style={[styles.submitBtnText, { color: theme.buttonLabel }]}>View Event Details</Text>
             </Pressable>
 
             <Pressable
@@ -464,7 +464,7 @@ export default function RegisterScreen() {
                 accessibilityLabel="Invite link or code"
               />
               {inviteInput.trim() !== '' && !inviteToken && (
-                <Text style={[styles.fieldHint, { color: status.dangerText }]}>
+                <Text style={[styles.fieldHint, { color: theme.statusText.danger }]}>
                   That doesn&apos;t look like an invite. Paste the whole link from your captain.
                 </Text>
               )}
@@ -472,7 +472,7 @@ export default function RegisterScreen() {
                 <Text style={[styles.fieldHint, { color: theme.mutedText }]}>Checking your invite…</Text>
               )}
               {previewError && (
-                <Text style={[styles.fieldHint, { color: status.dangerText }]}>{previewError}</Text>
+                <Text style={[styles.fieldHint, { color: theme.statusText.danger }]}>{previewError}</Text>
               )}
               {preview && (
                 <View style={[styles.rosterBox, { backgroundColor: theme.colors.primary + '0d', borderColor: theme.colors.primary + '33' }]}>
@@ -521,7 +521,7 @@ export default function RegisterScreen() {
                   ]}
                   onPress={() => setSkillLevel(p => p === opt.value ? null : opt.value)}
                 >
-                  <Text style={[styles.chipText, { color: skillLevel === opt.value ? '#fff' : theme.mutedText }]}>
+                  <Text style={[styles.chipText, { color: skillLevel === opt.value ? theme.buttonLabel : theme.mutedText }]}>
                     {opt.label}
                   </Text>
                 </Pressable>
@@ -540,7 +540,7 @@ export default function RegisterScreen() {
                   ]}
                   onPress={() => setAgeGroup(p => p === opt.value ? null : opt.value)}
                 >
-                  <Text style={[styles.chipText, { color: ageGroup === opt.value ? '#fff' : theme.mutedText }]}>
+                  <Text style={[styles.chipText, { color: ageGroup === opt.value ? theme.buttonLabel : theme.mutedText }]}>
                     {opt.label}
                   </Text>
                 </Pressable>
@@ -649,14 +649,14 @@ export default function RegisterScreen() {
         <Pressable
           style={({ pressed }) => [
             styles.submitBtn, styles.submitBtnSpacing,
-            { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+            { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
             submitting && { opacity: 0.6 },
           ]}
           onPress={handleRegister} disabled={submitting} accessibilityRole="button"
         >
           {submitting
             ? <ActivityIndicator color="#fff" />
-            : <Text style={styles.submitBtnText}>
+            : <Text style={[styles.submitBtnText, { color: theme.buttonLabel }]}>
                 {isFreeAgent
                   ? 'Register — I\'ll be assigned to a team'
                   : mode === 'join'
@@ -716,7 +716,7 @@ function InviteTeammatesCard({ url, expiresAt, spotsLeft, teamName, eventName }:
       >
         <Text style={[styles.shareBtnText, { color: theme.buttonLabel }]}>Share Invite Link</Text>
       </Pressable>
-      {shareError && <Text style={styles.feePayError}>{shareError}</Text>}
+      {shareError && <Text style={[styles.feePayError, { color: theme.statusText.danger }]}>{shareError}</Text>}
       {until && (
         <Text style={[styles.inviteNote, { color: theme.mutedText }]}>
           Works until the tournament starts ({until}) or your team fills up.
@@ -739,6 +739,7 @@ interface EntryFeePayCardProps {
 }
 
 function EntryFeePayCard({ clientSecret, amountCents, golferCount, onPaid }: EntryFeePayCardProps) {
+  const theme = useTheme();
   const { confirmPayment } = useStripe();
   const [cardComplete, setCardComplete] = useState(false);
   const [paying,       setPaying]       = useState(false);
@@ -787,7 +788,7 @@ function EntryFeePayCard({ clientSecret, amountCents, golferCount, onPaid }: Ent
         onCardChange={(details: CardFieldInput.Details) => setCardComplete(details.complete)}
       />
 
-      {payError && <Text style={styles.feePayError}>{payError}</Text>}
+      {payError && <Text style={[styles.feePayError, { color: theme.statusText.danger }]}>{payError}</Text>}
 
       <Pressable
         style={[styles.feePayBtn, { backgroundColor: cardComplete && !paying ? status.successText : neutral.greyFill }]}
@@ -800,7 +801,7 @@ function EntryFeePayCard({ clientSecret, amountCents, golferCount, onPaid }: Ent
           : <Text style={styles.feePayBtnText}>Pay {formatCentsShort(amountCents)} Now</Text>}
       </Pressable>
 
-      <Text style={styles.feeSecureNote}>Secured by Stripe · Card details never touch our servers</Text>
+      <Text style={[styles.feeSecureNote, { color: theme.mutedText }]}>Secured by Stripe · Card details never touch our servers</Text>
     </View>
   );
 }
@@ -876,10 +877,10 @@ const styles = StyleSheet.create({
   feeNoticeTitle: { fontSize: fontSize.md, fontWeight: '700', color: '#7d6608', marginBottom: spacing[1] },
   feeNoticeText:  { fontSize: fontSize.sm, lineHeight: 19, color: '#7d6608' },
   feeCardField:   { width: '100%', height: 50, marginTop: spacing[3] },
-  feePayError:    { fontSize: fontSize.xs, color: status.dangerText, marginTop: spacing[2] },
+  feePayError:    { fontSize: fontSize.xs, marginTop: spacing[2] },
   feePayBtn:      { borderRadius: radius.lg, paddingVertical: spacing[3], alignItems: 'center', marginTop: spacing[3] },
   feePayBtnText:  { color: '#fff', fontWeight: '700', fontSize: fontSize.lg },
-  feeSecureNote:  { fontSize: fontSize.xxs, color: neutral.mutedText, textAlign: 'center', marginTop: spacing[2] },
+  feeSecureNote:  { fontSize: fontSize.xxs, textAlign: 'center', marginTop: spacing[2] },
   rosterBox:      { borderRadius: radius.lg, borderWidth: 1, padding: spacing[4], marginTop: spacing[4], gap: spacing[1] },
   inviteCard:     { borderRadius: radius.lg, borderWidth: 1, padding: spacing[4], marginTop: spacing[4] },
   inviteTitle:    { fontSize: fontSize.lg, fontWeight: '700', marginBottom: spacing[1] },

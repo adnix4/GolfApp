@@ -4,6 +4,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import * as Brightness from 'expo-brightness';
 import QRCode from 'react-native-qrcode-svg';
@@ -99,6 +100,8 @@ export default function QrTransferScreen() {
 
   return (
     <SafeAreaView style={[c.page, { backgroundColor: '#111' }]}>
+      {/* Light icons on the dark QR screen (AX7). */}
+      <StatusBar style="light" />
       {/* ── HEADER ── */}
       <View style={styles.header}>
         <Heading level={1} style={styles.headerTitle}>Scorecard QR</Heading>

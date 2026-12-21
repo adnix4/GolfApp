@@ -385,7 +385,7 @@ export default function ScoringScreen() {
               >
                 <Text style={[
                   styles.teamChipText,
-                  { color: isSelected ? '#fff' : hasConflict ? status.warningText : theme.colors.primary },
+                  { color: isSelected ? '#fff' : hasConflict ? theme.statusText.warning : theme.colors.primary },
                   hasConflict && styles.teamChipTextConflict,
                 ]}>
                   {hasConflict ? `⚠ ${team.name}` : team.name}
@@ -409,7 +409,7 @@ export default function ScoringScreen() {
             {scorecard.teamName} · {FORMAT_LABELS[format] ?? format} · {format === 'Stableford' ? `Points: ${scorecard.stablefordPoints} · ` : ''}Gross: {scorecard.grossTotal} · To Par: {scorecard.toPar >= 0 ? `+${scorecard.toPar}` : scorecard.toPar} · {scorecard.holesComplete}/{holesCount} holes
           </Text>
           {scorecard.hasConflicts && (
-            <Text style={styles.conflictWarning}>⚠ Has conflicts</Text>
+            <Text style={[styles.conflictWarning, { color: theme.statusText.warning }]}>⚠ Has conflicts</Text>
           )}
         </View>
       )}
@@ -448,7 +448,7 @@ export default function ScoringScreen() {
                 {isConflicted && score != null && (
                   proposedScore != null ? (
                     <View style={styles.resolveRow}>
-                      <Text style={styles.resolvePrompt}>
+                      <Text style={[styles.resolvePrompt, { color: theme.statusText.danger }]}>
                         Golfer proposes {proposedScore} (recorded {score})
                       </Text>
                       <View style={styles.resolveBtnRow}>
@@ -496,7 +496,7 @@ export default function ScoringScreen() {
                     </Pressable>
                     {splitOpen[holeNum] && (playerShotsByHole[holeNum] && Object.keys(playerShotsByHole[holeNum]).length > 0)
                       && !holeFullySplit(playerShotsByHole[holeNum], storedShotsByHole[holeNum]) && (
-                      <Text style={[styles.splitHint, { color: status.warningText }]}>
+                      <Text style={[styles.splitHint, { color: theme.statusText.warning }]}>
                         A golfer with only a total doesn't count toward the awards that need the drive/approach/putt split.
                       </Text>
                     )}
@@ -527,7 +527,7 @@ export default function ScoringScreen() {
                                   disabled={n <= 0 || isSaving || isComplete}
                                   style={[styles.shotBtn, { backgroundColor: theme.colors.primary, opacity: n <= 0 || isComplete ? 0.3 : 1 }]}
                                 >
-                                  <Text style={styles.shotBtnText}>−</Text>
+                                  <Text style={[styles.shotBtnText, { color: theme.buttonLabel }]}>−</Text>
                                 </Pressable>
                                 <Text style={[styles.shotCount, { color: theme.colors.primary }]}>
                                   {split ? n : '—'}
@@ -538,7 +538,7 @@ export default function ScoringScreen() {
                                   disabled={isSaving || isComplete}
                                   style={[styles.shotBtn, { backgroundColor: theme.colors.primary, opacity: isComplete ? 0.3 : 1 }]}
                                 >
-                                  <Text style={styles.shotBtnText}>+</Text>
+                                  <Text style={[styles.shotBtnText, { color: theme.buttonLabel }]}>+</Text>
                                 </Pressable>
                               </View>
                             );
@@ -570,7 +570,7 @@ export default function ScoringScreen() {
                             disabled={shots <= 0 || isSaving || isComplete}
                             style={[styles.shotBtn, { backgroundColor: theme.colors.primary, opacity: shots <= 0 || isComplete ? 0.3 : 1 }]}
                           >
-                            <Text style={styles.shotBtnText}>−</Text>
+                            <Text style={[styles.shotBtnText, { color: theme.buttonLabel }]}>−</Text>
                           </Pressable>
                           <Text style={[styles.shotCount, { color: theme.colors.primary }]}>
                             {shots > 0 ? shots : '—'}
@@ -580,7 +580,7 @@ export default function ScoringScreen() {
                             disabled={isSaving || isComplete}
                             style={[styles.shotBtn, { backgroundColor: theme.colors.primary, opacity: isComplete ? 0.3 : 1 }]}
                           >
-                            <Text style={styles.shotBtnText}>+</Text>
+                            <Text style={[styles.shotBtnText, { color: theme.buttonLabel }]}>+</Text>
                           </Pressable>
                         </View>
                       );
@@ -662,7 +662,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   summaryText: { fontSize: fontSize.md, fontWeight: '600' },
-  conflictWarning: { fontSize: fontSize.sm, fontWeight: '700', color: status.warningText },
+  conflictWarning: { fontSize: fontSize.sm, fontWeight: '700', },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -692,7 +692,7 @@ const styles = StyleSheet.create({
   },
   resolveBtnText: { fontSize: fontSize.xs, fontWeight: '700', color: '#fff' },
   resolveRow:     { marginTop: spacing[1] },
-  resolvePrompt:  { fontSize: fontSize.xxs, fontWeight: '600', color: status.dangerText, textAlign: 'center', marginBottom: spacing[1] },
+  resolvePrompt:  { fontSize: fontSize.xxs, fontWeight: '600', textAlign: 'center', marginBottom: spacing[1] },
   resolveBtnRow:  { flexDirection: 'row', gap: spacing[2] },
   resolveBtnHalf: { flex: 1, marginTop: 0 },
 

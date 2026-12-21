@@ -1,5 +1,5 @@
 import { View, Text, StyleSheet } from 'react-native';
-import { useClasses, LiveRegion } from '@gfp/ui';
+import { useClasses, useTheme, LiveRegion } from '@gfp/ui';
 import { spacing, radius, fontSize, status } from '@gfp/theme';
 
 /**
@@ -10,12 +10,13 @@ import { spacing, radius, fontSize, status } from '@gfp/theme';
  */
 export function SaveStatus({ saved, error }: { saved: string | null; error: string | null }) {
   const c = useClasses();
+  const theme = useTheme();
   return (
     <LiveRegion message={error ?? saved}>
       {error
         ? <View style={[c.errorBox, s.box]}><Text style={c.errorText}>{error}</Text></View>
         : saved
-          ? <View style={[s.successBox, s.box]}><Text style={s.successText}>✓ {saved}</Text></View>
+          ? <View style={[s.successBox, s.box]}><Text style={[s.successText, { color: theme.statusText.success }]}>✓ {saved}</Text></View>
           : null}
     </LiveRegion>
   );
@@ -27,5 +28,5 @@ const s = StyleSheet.create({
     backgroundColor: '#f0fdf4', borderRadius: radius.md, padding: spacing[3],
     borderLeftWidth: 3, borderLeftColor: status.success,
   },
-  successText: { color: status.successText, fontSize: fontSize.md, fontWeight: '600' },
+  successText: { fontSize: fontSize.md, fontWeight: '600' },
 });

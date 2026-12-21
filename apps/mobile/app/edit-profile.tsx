@@ -123,18 +123,18 @@ export default function EditProfileScreen() {
         <View style={[styles.readonlyRow, { backgroundColor: theme.colors.surface }]}>
           <Text style={[styles.readonlyLabel, { color: theme.mutedText }]}>Email</Text>
           <Text style={[styles.readonlyValue, { color: theme.colors.primary }]}>{player?.email}</Text>
-          <Text style={styles.readonlyHint}>Email cannot be changed — it identifies you in the event.</Text>
+          <Text style={[styles.readonlyHint, { color: theme.mutedText }]}>Email cannot be changed — it identifies you in the event.</Text>
         </View>
 
         <Pressable
-          style={[styles.saveBtn, { backgroundColor: saving ? theme.colors.accent : theme.colors.primary }]}
+          style={[styles.saveBtn, { backgroundColor: saving ? theme.buttonPressed : theme.colors.primary }]}
           onPress={handleSave}
           disabled={saving}
           accessibilityRole="button"
         >
           {saving
             ? <ActivityIndicator color="#fff" size="small" />
-            : <Text style={styles.saveBtnText}>Save Changes</Text>}
+            : <Text style={[styles.saveBtnText, { color: theme.buttonLabel }]}>Save Changes</Text>}
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
   },
   readonlyLabel: { fontSize: fontSize.xs, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
   readonlyValue: { fontSize: fontSize.xl, fontWeight: '500', marginTop: spacing[1] },
-  readonlyHint:  { fontSize: fontSize.xs, color: neutral.mutedText, marginTop: spacing[2] },
+  readonlyHint:  { fontSize: fontSize.xs, marginTop: spacing[2] },
 
   saveBtn: {
     borderRadius: radius.lg, paddingVertical: spacing[4],

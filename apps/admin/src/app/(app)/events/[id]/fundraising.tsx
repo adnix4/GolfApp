@@ -140,7 +140,7 @@ export default function FundraisingScreen() {
         <View style={[c.errorBox, styles.errorBox]}>
           <Text style={c.errorText}>{error}</Text>
           <Pressable accessibilityRole="button" onPress={() => load()} style={{ marginTop: spacing[2] }}>
-            <Text style={{ color: status.dangerText, fontSize: fontSize.sm, fontWeight: '600' }}>Retry</Text>
+            <Text style={{ color: theme.statusText.danger, fontSize: fontSize.sm, fontWeight: '600' }}>Retry</Text>
           </Pressable>
         </View>
       )}
@@ -249,7 +249,7 @@ export default function FundraisingScreen() {
           {/* Failed auction charges */}
           {failedCharges.length > 0 && (
             <View style={[styles.section, { borderColor: status.danger, borderWidth: 2 }]}>
-              <Heading level={2} style={[styles.sectionTitle, { color: status.dangerText }]}>
+              <Heading level={2} style={[styles.sectionTitle, { color: theme.statusText.danger }]}>
                 Failed Charges ({failedCharges.length})
               </Heading>
               <Text style={{ fontSize: fontSize.sm, color: '#666', marginBottom: spacing[2] }}>
@@ -262,7 +262,7 @@ export default function FundraisingScreen() {
                     <Text style={{ fontSize: fontSize.sm, color: '#666' }}>
                       {fc.playerName} · {fc.playerEmail}
                     </Text>
-                    <Text style={{ fontSize: fontSize.sm, color: status.dangerText, fontWeight: '600' }}>
+                    <Text style={{ fontSize: fontSize.sm, color: theme.statusText.danger, fontWeight: '600' }}>
                       {formatCurrency(fc.amountCents)}
                     </Text>
                   </View>
@@ -274,7 +274,7 @@ export default function FundraisingScreen() {
                     >
                       {chargeWorking === fc.winnerId
                         ? <ActivityIndicator size="small" color="#fff" />
-                        : <Text style={styles.chargeBtnText}>Re-charge</Text>}
+                        : <Text style={[styles.chargeBtnText, { color: theme.buttonLabel }]}>Re-charge</Text>}
                     </Pressable>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Waive ${fc.playerName}`}
                       style={[styles.chargeBtn, { backgroundColor: neutral.greyFill }]}

@@ -4,7 +4,7 @@ import {
   Switch, StyleSheet, ActivityIndicator, Platform, Image,
 } from 'react-native';
 import { useTheme, useClasses, Heading } from '@gfp/ui';
-import { ECO_GREEN_DEFAULT, isThemeSaveBlocked, type GFPTheme, spacing, radius, fontSize, status, neutral } from '@gfp/theme';
+import { ECO_GREEN_DEFAULT, isThemeSaveBlocked, type GFPTheme, spacing, radius, fontSize, neutral } from '@gfp/theme';
 import { useResponsive } from '@/lib/responsive';
 import { orgApi, type OrgProfile } from '@/lib/api';
 import { TeamMembersCard } from '@/components/TeamMembersCard';
@@ -203,7 +203,7 @@ function OrgSettings() {
 
           {!!logoUrl && <LogoSizeHint uri={logoSrc} />}
 
-          {uploadErr && <Text style={styles.uploadErr}>{uploadErr}</Text>}
+          {uploadErr && <Text style={[styles.uploadErr, { color: theme.statusText.danger }]}>{uploadErr}</Text>}
 
           {/* Upload button (web only) */}
           {Platform.OS === 'web' && (
@@ -307,7 +307,7 @@ function OrgSettings() {
       >
         {saving
           ? <ActivityIndicator color="#fff" />
-          : <Text style={styles.saveBtnText}>Save All Changes</Text>}
+          : <Text style={[styles.saveBtnText, { color: theme.buttonLabel }]}>Save All Changes</Text>}
       </Pressable>
       <SaveStatus saved={saved.message} error={saveError} />
     </ScrollView>
@@ -330,11 +330,11 @@ const styles = StyleSheet.create({
   textArea:     { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing[4], paddingVertical: spacing[3], fontSize: fontSize.lg, backgroundColor: '#fafafa', minHeight: 100, textAlignVertical: 'top' },
   readonlyBox:  { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing[4], paddingVertical: spacing[3], backgroundColor: '#f5f5f5' },
   readonlyText: { fontSize: fontSize.lg, fontFamily: Platform.OS === 'web' ? 'monospace' : undefined },
-  hint:         { fontSize: fontSize.xs, marginTop: spacing[1], color: neutral.mutedText },
+  hint:         { fontSize: fontSize.xs, marginTop: spacing[1], },
 
   logoPreview:  { marginTop: spacing[2], marginBottom: spacing[2], height: 80, backgroundColor: '#f5f5f5', borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   logoImg:      { width: '100%', height: 80 },
-  uploadErr:    { color: status.dangerText, fontSize: fontSize.xs, marginBottom: spacing[1] },
+  uploadErr:    { fontSize: fontSize.xs, marginBottom: spacing[1] },
   uploadBtn:    { marginTop: spacing[2], borderWidth: 1.5, borderRadius: radius.md, paddingVertical: spacing[3], paddingHorizontal: spacing[4], alignItems: 'center', alignSelf: 'flex-start' },
   uploadBtnText:{ fontSize: fontSize.md, fontWeight: '700' },
 

@@ -93,7 +93,7 @@ export default function LoginScreen() {
         <Pressable
           style={({ pressed }) => [
             styles.button,
-            { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+            { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
             loading && styles.buttonDisabled,
           ]}
           onPress={handleLogin}

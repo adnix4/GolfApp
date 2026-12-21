@@ -7,12 +7,15 @@ import {
   readableTextOn,
   readableOn,
   outlineFor,
+  surfaceText,
+  relativeLuminance,
   status,
   neutral,
   mixHex,
   isLightSurface,
   buildCSSVars,
   buildThemeContext,
+  auditTheme,
   buildEmailVars,
   type GFPTheme,
 } from '../index';
@@ -209,8 +212,48 @@ describe('buildThemeContext', () => {
       'colors', 'buttonBackground', 'buttonLabel', 'ctaBackground', 'ctaLabel',
       'pageBackground', 'cardBackground', 'linkColor', 'hoverBackground',
       'selectedBackground', 'actionText', 'highlightText', 'mutedText',
+      'statusText', 'buttonPressed', 'ctaPressed',
     ];
     expectedKeys.forEach(k => expect(ctx).toHaveProperty(k));
+  });
+
+  // AX8: buttons flashed the raw accent while held, under a white label —
+  // 2.7:1 on the default Sage.
+  it('keeps the button label readable on the pressed fill', () => {
+    const brands: GFPTheme[] = [
+      ECO_GREEN_DEFAULT,
+      { ...ECO_GREEN_DEFAULT, accent: '#ffffff' },
+      { ...ECO_GREEN_DEFAULT, primary: '#0b3d91', action: '#ff6b35', accent: '#ffd23f' },
+      { primary: '#ffd700', action: '#ecf39e', accent: '#2a2a2a', highlight: '#ecf39e', surface: '#1a1a2e', brandPriority: true },
+    ];
+    for (const b of brands) {
+      const t = buildThemeContext(b);
+      expect(getContrastRatio(t.buttonLabel, t.buttonPressed)).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio(t.ctaLabel, t.ctaPressed)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  // Why the screens could keep white labels on Primary for so long: the save
+  // gate makes Primary hold 4.5:1 on a light Surface, which leaves it dark
+  // enough for white. Only brandPriority reaches a pale Primary, and that is
+  // where buttonLabel turns dark.
+  it('labels Primary in white for every palette the save gate accepts', () => {
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const hex = () => '#' + Array.from({ length: 3 }, () => Math.floor(rnd() * 256).toString(16).padStart(2, '0')).join('');
+    let accepted = 0;
+    for (let i = 0; i < 4000; i++) {
+      const b: GFPTheme = { primary: hex(), action: hex(), accent: hex(), highlight: hex(), surface: hex() };
+      if (auditTheme(b).some(x => x.kind === 'blocking')) continue;
+      accepted++;
+      expect(buildThemeContext(b).buttonLabel).toBe('#ffffff');
+    }
+    expect(accepted).toBeGreaterThan(50);
+  });
+
+  it('keeps a readable accent as the pressed fill', () => {
+    const t = buildThemeContext({ ...ECO_GREEN_DEFAULT, accent: '#2d5016' });
+    expect(t.buttonPressed).toBe('#2d5016');
   });
 
   it('mutedText passes AA on white and on the default surface', () => {
@@ -353,5 +396,56 @@ describe('status fills that carry a label', () => {
     ['warning + warningLabel', status.warning, status.warningLabel],
   ])('%s holds 4.5:1', (_name, fill, label) => {
     expect(getContrastRatio(label, fill)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+// AX8: status and muted text are drawn on the org's surface, not on white.
+describe('surfaceText', () => {
+  // Surfaces chosen to break it: the default cream, pale tints of each hue,
+  // and grey/greens down to the save gate's floor (luminance 0.4).
+  const surfaces = [
+    '#ffffff', ECO_GREEN_DEFAULT.surface, '#f4f1de', '#e0e0e0', '#fdf2f2', '#e8f5e9',
+    '#fff8e1', '#e3f2fd', '#c8e6c9', '#b0bec5', '#a8a8a8', '#aab7a0', '#d1c4e9',
+  ];
+
+  it('covers the floor', () => {
+    expect(Math.min(...surfaces.map(relativeLuminance))).toBeLessThan(MIN_SURFACE_LUMINANCE + 0.02);
+  });
+
+  it.each(surfaces)('every colour reads 4.5:1 on %s and on white', surface => {
+    const t = surfaceText(surface);
+    for (const c of [t.mutedText, ...Object.values(t.statusText)]) {
+      expect(getContrastRatio(c, surface)).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio(c, '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('changes nothing where the fixed colours already read', () => {
+    const t = surfaceText('#ffffff');
+    expect(t.mutedText).toBe(neutral.mutedText);
+    expect(t.statusText).toEqual({
+      danger: status.dangerText, success: status.successText, warning: status.warningText, info: status.infoText,
+    });
+  });
+
+  // A slightly warmer cream than the default (#f4f7de, where it is 4.62).
+  it('darkens successText on #f4f1de, where it was 4.44:1', () => {
+    const cream = surfaceText('#f4f1de');
+    expect(getContrastRatio(status.successText, '#f4f1de')).toBeLessThan(4.5);
+    expect(cream.statusText.success).not.toBe(status.successText);
+  });
+
+  // A dark surface (brandPriority only) keeps the white-referenced colours:
+  // lightening them would break the same text on white cards and panels.
+  it('leaves a dark surface alone', () => {
+    const t = surfaceText('#1a1a2e');
+    expect(t.mutedText).toBe(neutral.mutedText);
+    expect(t.statusText.danger).toBe(status.dangerText);
+  });
+
+  it('feeds buildThemeContext', () => {
+    const ctx = buildThemeContext({ ...ECO_GREEN_DEFAULT, surface: '#a8a8a8' });
+    expect(getContrastRatio(ctx.mutedText, '#a8a8a8')).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(ctx.statusText.success, '#a8a8a8')).toBeGreaterThanOrEqual(4.5);
   });
 });
