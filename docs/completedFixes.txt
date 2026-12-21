@@ -188,3 +188,16 @@ AW3. OWN-BALL AWARDS (2026-12-14) — Stroke, Best Ball and Stableford events
      API refuses to save another format's award while keeping its stored
      settings. Streaks, bounce-backs and the finish follow each team's play
      order from its shotgun hole. Match play has no player awards.
+
+## Follow-ups closed
+
+CH1. CHALLENGE EDITS REACH JOINED PHONES (2026-12-21) — the "Challenge
+     types" follow-up of 2026-12-11. Adding, editing or removing a hole
+     challenge (every create / update / upsert-by-hole / delete path in
+     SponsorService) now bumps SponsorsVersion and sends SponsorsChanged,
+     like a sponsor edit. The phone's session exposes sponsorsRevision, which
+     rises each time the poll applies a version change, and the scorecard and
+     round summary refetch challenges on it. fetchPublicChallenges returns
+     null on a failed read so a dropped refetch keeps the list on screen.
+     Setting or clearing a winner does not bump: the public challenge payload
+     carries no winners (AW1).

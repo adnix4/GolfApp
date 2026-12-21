@@ -38,7 +38,13 @@ interface SessionContextValue {
   confirmQrHandover:  () => Promise<void>;
   updateEventStatus:  (status?: string, themeJson?: string | null) => void;
   updateSponsors:     (sponsors: SponsorCacheDto[]) => Promise<void>;
-  updatePlayer:       (patch: { isCheckedIn: boolean; hasPaymentMethod: boolean }) => Promise<void>;
+  /**
+   * Goes up each time the poll applies a SponsorsVersion change (never on the
+   * first observation). The version also moves when a hole challenge is added,
+   * edited or removed, so screens holding challenges refetch on this.
+   */
+  sponsorsRevision:   number;
+  updatePlayer:      (patch: { isCheckedIn: boolean; hasPaymentMethod: boolean }) => Promise<void>;
   /** The event hub is connected: status, theme and check-in arrive as pushes (PF1). */
   liveConnected:      boolean;
   /** Subscribe to pushed status/theme changes; returns the unsubscribe. */
@@ -60,6 +66,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [syncedHoles,     setSyncedHoles]     = useState<Set<number>>(new Set());
   const [syncStatus,      setSyncStatus]      = useState<'idle' | 'syncing' | 'error' | 'synced'>('idle');
   const [endedNotice,     setEndedNotice]     = useState<string | null>(null);
+  const [sponsorsRevision, setSponsorsRevision] = useState(0);
   const networkTier = useNetworkTier();
 
   // Last SponsorsVersion the foreground poll has seen. Seeded (no refetch) on
@@ -191,6 +198,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           if (fresh) {
             lastSponsorsVersion.current = sponsorsVersion;
             await updateSponsors(fresh);
+            // Hole challenges share the version; the scorecard refetches them.
+            if (!cancelled) setSponsorsRevision(r => r + 1);
           }
         }
       } catch (e) {
@@ -503,12 +512,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // (the foreground poll fires every 10–30s) re-runs every useSession() caller.
   const value = useMemo<SessionContextValue>(() => ({
     session, deviceId, loading, pendingScores, completedHoles, syncedHoles, syncStatus, networkTier,
-    setSession, clearSession: clear, upsertScore, completeHole, reopenHole, syncScores, refreshFromServer, confirmQrHandover, updateEventStatus, updateSponsors, updatePlayer,
+    setSession, clearSession: clear, upsertScore, completeHole, reopenHole, syncScores, refreshFromServer, confirmQrHandover, updateEventStatus, updateSponsors, sponsorsRevision, updatePlayer,
     liveConnected, onEventStatus,
     endedNotice, dismissEndedNotice,
   }), [
     session, deviceId, loading, pendingScores, completedHoles, syncedHoles, syncStatus, networkTier,
-    setSession, clear, upsertScore, completeHole, reopenHole, syncScores, refreshFromServer, confirmQrHandover, updateEventStatus, updateSponsors, updatePlayer,
+    setSession, clear, upsertScore, completeHole, reopenHole, syncScores, refreshFromServer, confirmQrHandover, updateEventStatus, updateSponsors, sponsorsRevision, updatePlayer,
     liveConnected, onEventStatus,
     endedNotice, dismissEndedNotice,
   ]);

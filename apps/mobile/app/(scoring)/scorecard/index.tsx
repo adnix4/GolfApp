@@ -37,7 +37,7 @@ export default function ScorecardScreen() {
   const {
     session, loading,
     pendingScores, completedHoles, syncedHoles,
-    upsertScore, completeHole, reopenHole, refreshFromServer,
+    upsertScore, completeHole, reopenHole, refreshFromServer, sponsorsRevision,
   } = useSession();
   // /scorecard?hole=N opens that hole (the round summary links here to edit).
   const { hole: holeParam } = useLocalSearchParams<{ hole?: string }>();
@@ -108,11 +108,18 @@ export default function ScorecardScreen() {
     if (cardReady) markInteractive();
   }, [cardReady, markInteractive]);
 
+  // Refetched when sponsorsRevision moves: the organizer adding, editing or
+  // removing a challenge bumps SponsorsVersion. A failed read (null) keeps
+  // whatever is already on screen.
   useEffect(() => {
     if (!session) return;
-    fetchPublicChallenges(session.event.eventCode).then(setChallenges);
+    let stale = false;
+    fetchPublicChallenges(session.event.eventCode).then(list => {
+      if (list && !stale) setChallenges(list);
+    });
+    return () => { stale = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the closure reads only session.event.eventCode, which is already the dep
-  }, [session?.event.eventCode]);
+  }, [session?.event.eventCode, sponsorsRevision]);
 
   // Pull admin corrections / resolved conflicts whenever the scorecard is
   // focused so the golfer sees changes to their own scores immediately.

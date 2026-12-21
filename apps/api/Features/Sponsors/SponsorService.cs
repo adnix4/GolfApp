@@ -42,7 +42,11 @@ public class SponsorService
     /// <summary>
     /// Bumps the event's SponsorsVersion and broadcasts SponsorsChanged so
     /// connected scoreboards/scorers know their cached sponsor list is stale.
-    /// Called after any sponsor create/update/delete/logo change.
+    /// Called after any sponsor create/update/delete/logo change, and after any
+    /// hole-challenge create/update/delete: the version is the one signal a
+    /// joined phone listens for, and its scorecard refetches challenges on it.
+    /// Challenge winners and results do not bump it — the public challenge
+    /// payload carries neither (winners are announced by /awards, AW1).
     /// </summary>
     private async Task BumpSponsorsVersionAsync(Guid eventId, CancellationToken ct)
     {
@@ -206,6 +210,7 @@ public class SponsorService
 
         _db.HoleChallenges.Add(challenge);
         await _db.SaveChangesAsync(ct);
+        await BumpSponsorsVersionAsync(eventId, ct);
 
         _logger.LogInformation(
             "Created {Type} challenge on hole {Hole} for event {EventId}",
@@ -246,6 +251,7 @@ public class SponsorService
         if (request.DonationAmountCents.HasValue) challenge.DonationAmountCents  = request.DonationAmountCents;
 
         await _db.SaveChangesAsync(ct);
+        await BumpSponsorsVersionAsync(eventId, ct);
         return await LoadChallengeResponseAsync(challenge.Id, ct);
     }
 
@@ -255,6 +261,7 @@ public class SponsorService
         var challenge = await GetChallengeAsync(orgId, eventId, challengeId, ct);
         _db.HoleChallenges.Remove(challenge);
         await _db.SaveChangesAsync(ct);
+        await BumpSponsorsVersionAsync(eventId, ct);
         _logger.LogInformation("Deleted challenge {ChallengeId} from event {EventId}", challengeId, eventId);
     }
 
@@ -290,6 +297,7 @@ public class SponsorService
             existing.SponsorLogoUrl      = sponsorLogoUrl;
             existing.DonationAmountCents = request.DonationAmountCents;
             await _db.SaveChangesAsync(ct);
+            await BumpSponsorsVersionAsync(eventId, ct);
             return await LoadChallengeResponseAsync(existing.Id, ct);
         }
 
@@ -308,6 +316,7 @@ public class SponsorService
 
         _db.HoleChallenges.Add(challenge);
         await _db.SaveChangesAsync(ct);
+        await BumpSponsorsVersionAsync(eventId, ct);
 
         _logger.LogInformation(
             "Upserted challenge on hole {Hole} for event {EventId}", holeNumber, eventId);
@@ -328,6 +337,7 @@ public class SponsorService
 
         _db.HoleChallenges.Remove(challenge);
         await _db.SaveChangesAsync(ct);
+        await BumpSponsorsVersionAsync(eventId, ct);
         _logger.LogInformation(
             "Deleted challenge on hole {Hole} from event {EventId}", holeNumber, eventId);
     }

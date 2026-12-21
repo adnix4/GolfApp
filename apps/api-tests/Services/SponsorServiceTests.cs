@@ -176,6 +176,59 @@ public class SponsorServiceTests
     }
 
     [Fact]
+    public async Task Challenge_mutations_bump_version_and_broadcast()
+    {
+        // A phone already in the event only learns of a challenge change through
+        // the SponsorsVersion signal; before this, every challenge edit was silent
+        // and the golfer kept the old type/text until they rejoined.
+        var c = Build();
+        int Version() => c.Db.Events.Single(e => e.Id == c.EventId).SponsorsVersion;
+
+        var created = await c.Svc.CreateChallengeAsync(c.OrgId, c.EventId, new CreateChallengeRequest
+        {
+            ChallengeType = ChallengeType.LongestDrive, Description = "LD", HoleNumber = 5,
+        });
+        Assert.Equal(1, Version());
+
+        await c.Svc.UpdateChallengeAsync(c.OrgId, c.EventId, created.Id,
+            new UpdateChallengeRequest { Description = "Longest drive in the fairway" });
+        Assert.Equal(2, Version());
+
+        await c.Svc.DeleteChallengeAsync(c.OrgId, c.EventId, created.Id);
+        Assert.Equal(3, Version());
+
+        // Upsert-by-hole: the insert path and the update path both bump.
+        await c.Svc.UpsertChallengeByHoleAsync(c.OrgId, c.EventId, 7,
+            new UpsertChallengeByHoleRequest { Description = "CTP" });
+        await c.Svc.UpsertChallengeByHoleAsync(c.OrgId, c.EventId, 7,
+            new UpsertChallengeByHoleRequest { Description = "Putting", ChallengeType = ChallengeType.Putting });
+        Assert.Equal(5, Version());
+
+        await c.Svc.DeleteChallengeByHoleAsync(c.OrgId, c.EventId, 7);
+        Assert.Equal(6, Version());
+
+        Assert.Equal(6, c.RealTime.Count);
+        Assert.Equal(6, c.RealTime.LastVersion);
+    }
+
+    [Fact]
+    public async Task Challenge_winner_changes_do_not_bump_version()
+    {
+        // The public challenge payload carries no winners (AW1 announces them via
+        // /awards once Completed), so a winner change would only send every phone
+        // a refetch that returns the same list.
+        var c = Build();
+        var (challengeId, teamA, _, _, _) = await SeedWinnerAsync(c);
+        var before = c.RealTime.Count;
+
+        await c.Svc.SetWinnerAsync(c.OrgId, c.EventId, challengeId,
+            new SetChallengeWinnerRequest { TeamId = teamA });
+        await c.Svc.ClearWinnerAsync(c.OrgId, c.EventId, challengeId);
+
+        Assert.Equal(before, c.RealTime.Count);
+    }
+
+    [Fact]
     public async Task UpsertChallengeByHole_is_idempotent_per_hole()
     {
         var c = Build();
