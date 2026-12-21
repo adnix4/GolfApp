@@ -200,7 +200,8 @@ export default function SponsorsScreen() {
                   )}
                 </View>
                 <View style={styles.cardRight}>
-                  <View style={[styles.tierBadge, { backgroundColor: TIER_COLOR[s.tier] ?? neutral.greyFill }]}>
+                  {/* The API sends "Gold"; the table is keyed like the form's options. */}
+                  <View style={[styles.tierBadge, { backgroundColor: TIER_COLOR[s.tier.toLowerCase()] ?? neutral.greyFill }]}>
                     <Text style={styles.tierText}>{s.tier}</Text>
                   </View>
                   <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${s.name}`}
