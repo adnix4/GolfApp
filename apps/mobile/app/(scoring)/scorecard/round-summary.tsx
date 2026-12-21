@@ -50,7 +50,7 @@ export default function SyncScreen() {
   const theme  = useTheme();
   const c = useClasses();
   const router = useRouter();
-  const { session, loading, pendingScores, syncStatus, syncScores, clearSession, completedHoles, syncedHoles } = useSession();
+  const { session, loading, pendingScores, syncStatus, syncScores, clearSession, completedHoles, syncedHoles, sponsorsRevision } = useSession();
 
   const [syncing,           setSyncing]           = useState(false);
   const [conflicts,         setConflicts]         = useState<SyncConflictDto[]>([]);
@@ -65,11 +65,16 @@ export default function SyncScreen() {
   }, [loading, session]);
 
 
+  // Refetched on sponsorsRevision, like the scorecard; a failed read keeps the list.
   useEffect(() => {
     if (!session) return;
-    fetchPublicChallenges(session.event.eventCode).then(setChallenges).catch(() => {});
+    let stale = false;
+    fetchPublicChallenges(session.event.eventCode).then(list => {
+      if (list && !stale) setChallenges(list);
+    }).catch(() => {});
+    return () => { stale = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the closure reads only session.event.eventCode, which is already the dep
-  }, [session?.event.eventCode]);
+  }, [session?.event.eventCode, sponsorsRevision]);
 
   // Winners are announced once the event is Completed (AW1). The session
   // follows status pushes, so this runs again when the round closes.

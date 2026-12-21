@@ -17,7 +17,7 @@ import {
   fetchMyCheckout, confirmMyCheckout,
   fetchInvitePreview, joinTeam,
   fetchTeammateInvite, issueTeammateInvite,
-  fetchPublicAwards,
+  fetchPublicAwards, fetchPublicChallenges,
 } from '../lib/api';
 import type { PendingScore } from '../lib/api';
 
@@ -153,6 +153,32 @@ describe('fetchPublicAwards', () => {
     expect(await fetchPublicAwards('GONE')).toBeNull();
     mockFetch.mockRejectedValueOnce(new Error('offline'));
     expect(await fetchPublicAwards('CODE')).toBeNull();
+  });
+});
+
+// ── fetchPublicChallenges ─────────────────────────────────────────────────────
+//
+// The scorecard refetches challenges when SponsorsVersion moves; a dropped
+// request must read as "unknown" (null), not "no challenges" ([]), or the
+// refetch would wipe the list already on screen.
+
+describe('fetchPublicChallenges', () => {
+  it('returns the challenge list, and [] when the event has none', async () => {
+    mockOk({ challenges: [{ id: 'c1', holeNumber: 7, challengeType: 'ClosestToPin', description: 'CTP' }] });
+    const list = await fetchPublicChallenges('TESTCODE');
+    const [url] = mockFetch.mock.calls[0] as [string];
+    expect(url).toContain('/pub/events/TESTCODE/challenges');
+    expect(list).toHaveLength(1);
+
+    mockOk({ challenges: [] });
+    expect(await fetchPublicChallenges('TESTCODE')).toEqual([]);
+  });
+
+  it('is null on an error status or a network failure', async () => {
+    mockErr(404);
+    expect(await fetchPublicChallenges('DRAFT001')).toBeNull();
+    mockFetch.mockRejectedValueOnce(new Error('offline'));
+    expect(await fetchPublicChallenges('CODE')).toBeNull();
   });
 });
 
