@@ -218,6 +218,18 @@ AX8. STATUS AND MUTED TEXT ON THE BRAND SURFACE (2026-12-21) — colour group 2.
      neutral.inputBg (#fafafa, 4.63:1), not on the surface, so they were left.
      Correction: the default surface is #f4f7de, where successText is 4.62:1;
      the 4.44 in the original write-up was measured on #f4f1de.
+AX4c. EMAIL COLOURS AND AX8 LEFTOVERS (2026-12-21) — the admin email builder
+     (emailHtml.ts, emailColors) wrote white on the primary band and button,
+     the raw primary as link text, and #999 / #888 captions (2.8 and 3.5:1 on
+     white, failing for every org). The band and button now take
+     readableTextOn(primary), links and the fee readableOn(primary, white), and
+     captions #6b7280 (#4b5563 on the footer band); a pale brandPriority
+     primary renders dark-on-gold, checked in headless Edge. buildEmailVars
+     gained *_LABEL / *_TEXT companions. AX8 leftovers: the admin help pages'
+     status tables hold a tone resolved by toneText() at render, the
+     event-name counter and 2nd-place rank use the derived shades, and 26
+     spinners on brand fills take their button's label colour (the round
+     summary's Sync label too).
 AX5. MESSAGE TIMING — status messages stay at least 6 s (useTimedMessage),
      are announced through a live region, and sit under the button that
      caused them; lint rule.

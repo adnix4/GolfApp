@@ -1,3 +1,4 @@
+import { getContrastRatio, isHexColor, mixHex, readableOn, readableTextOn } from '@gfp/theme';
 import type { EmailBuilderData } from './api';
 
 // ── EMAIL AD TEMPLATE ─────────────────────────────────────────────────────────
@@ -40,8 +41,33 @@ function chunk<T>(items: T[], size: number): T[][] {
 // presenter, WHERE/WHEN info blocks with a Get Directions link, a pricing +
 // register block, then QR and a sponsor showcase).
 
+/**
+ * The email's colours for one primary (AX4 follow-up). Emails used to put white
+ * text on the primary band and button, the raw primary as link text, and
+ * #999 / #888 captions (2.8 and 3.5:1 on white). White on primary is safe for
+ * any palette the save gate accepts, but a brandPriority palette can have a
+ * pale primary, so the label and link shades are derived like the apps'.
+ */
+export function emailColors(primary: string) {
+  const p      = isHexColor(primary) ? primary : '#1a1a2e';
+  const label  = readableTextOn(p);
+  // The hero's secondary lines: the label softened toward the band while it
+  // still holds 4.5:1, else the label itself.
+  const soft   = mixHex(label, p, 0.85);
+  return {
+    band:      p,
+    label,
+    labelSoft: getContrastRatio(soft, p) >= 4.5 ? soft : label,
+    link:      readableOn(p, '#ffffff'),
+    footerLink: readableOn(p, '#f0f0f0'),
+    caption:   '#6b7280', // 4.8:1 on white, 4.6 on the #f9fafb mission box
+    footer:    '#4b5563', // on the #f0f0f0 footer band
+  };
+}
+
 export function buildEmailHtml(data: EmailBuilderData, sections: SectionId[], subject: string): string {
-  const p   = data.primaryColor;
+  const k   = emailColors(data.primaryColor);
+  const p   = k.band;
   const fee = formatFee(data.entryFeeCents);
 
   const bodyParts = sections.map(id => {
@@ -51,10 +77,10 @@ export function buildEmailHtml(data: EmailBuilderData, sections: SectionId[], su
   <table width="600" cellpadding="0" cellspacing="0" border="0" style="background:${p};border-radius:8px 8px 0 0;">
     <tr><td style="padding:40px 32px 34px;text-align:center;font-family:Arial,sans-serif;">
       ${data.orgLogoUrl ? `<img src="${data.orgLogoUrl}" alt="${data.orgName}" height="72" style="display:block;margin:0 auto 18px;">` : ''}
-      <p style="color:rgba(255,255,255,0.8);font-size:12px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;margin:0 0 12px;">&#9971; Charity Golf Tournament</p>
-      <h1 style="color:#ffffff;font-size:32px;line-height:38px;margin:0 0 10px;">${data.eventName}</h1>
-      <p style="color:rgba(255,255,255,0.92);font-size:15px;margin:0 0 20px;">Presented by <strong>${data.orgName}</strong></p>
-      <span style="display:inline-block;background:#ffffff;color:${p};font-size:14px;font-weight:bold;padding:9px 22px;border-radius:22px;">&#128197; ${data.eventDate}</span>
+      <p style="color:${k.labelSoft};font-size:12px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;margin:0 0 12px;">&#9971; Charity Golf Tournament</p>
+      <h1 style="color:${k.label};font-size:32px;line-height:38px;margin:0 0 10px;">${data.eventName}</h1>
+      <p style="color:${k.labelSoft};font-size:15px;margin:0 0 20px;">Presented by <strong>${data.orgName}</strong></p>
+      <span style="display:inline-block;background:#ffffff;color:${k.link};font-size:14px;font-weight:bold;padding:9px 22px;border-radius:22px;">&#128197; ${data.eventDate}</span>
     </td></tr>
   </table>`;
 
@@ -64,15 +90,15 @@ export function buildEmailHtml(data: EmailBuilderData, sections: SectionId[], su
     <tr><td style="padding:30px 32px 24px;font-family:Arial,sans-serif;">
       <table width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
         <td width="50%" valign="top" style="padding-right:16px;">
-          <p style="color:#999;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;margin:0 0 8px;">Where</p>
+          <p style="color:${k.caption};font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;margin:0 0 8px;">Where</p>
           ${data.courseName
             ? `<p style="color:#222;font-size:16px;font-weight:bold;margin:0 0 4px;">&#9971; ${data.courseName}</p>`
             : `<p style="color:#222;font-size:16px;font-weight:bold;margin:0 0 4px;">${data.eventLocation || 'Location to be announced'}</p>`}
           ${data.courseAddress ? `<p style="color:#666;font-size:13px;line-height:19px;margin:0 0 8px;">${data.courseAddress}</p>` : ''}
-          ${data.directionsUrl ? `<a href="${data.directionsUrl}" style="color:${p};font-size:13px;font-weight:bold;text-decoration:none;">Get Directions &#8594;</a>` : ''}
+          ${data.directionsUrl ? `<a href="${data.directionsUrl}" style="color:${k.link};font-size:13px;font-weight:bold;text-decoration:none;">Get Directions &#8594;</a>` : ''}
         </td>
         <td width="50%" valign="top" style="padding-left:16px;border-left:1px solid #eeeeee;">
-          <p style="color:#999;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;margin:0 0 8px;">When</p>
+          <p style="color:${k.caption};font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;margin:0 0 8px;">When</p>
           <p style="color:#222;font-size:16px;font-weight:bold;margin:0 0 4px;">&#128197; ${data.eventDate}</p>
           ${data.eventTime ? `<p style="color:#666;font-size:13px;margin:0;">&#128336; ${data.eventTime}</p>` : ''}
         </td>
@@ -85,7 +111,7 @@ export function buildEmailHtml(data: EmailBuilderData, sections: SectionId[], su
   <table width="600" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;">
     <tr><td style="padding:8px 32px 24px;font-family:Arial,sans-serif;">
       <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f9fafb;border-left:4px solid ${p};"><tr><td style="padding:18px 20px;">
-        <p style="color:#999;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;margin:0 0 8px;">Why We Play</p>
+        <p style="color:${k.caption};font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;margin:0 0 8px;">Why We Play</p>
         <p style="color:#555;font-size:14px;line-height:21px;font-style:italic;margin:0;">${data.missionStatement}</p>
       </td></tr></table>
     </td></tr>
@@ -97,13 +123,13 @@ export function buildEmailHtml(data: EmailBuilderData, sections: SectionId[], su
     <tr><td style="padding:8px 32px 28px;font-family:Arial,sans-serif;">
       <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f9fafb;border-radius:10px;"><tr><td style="padding:26px 24px;text-align:center;">
         ${fee ? `
-        <p style="color:#999;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;margin:0 0 6px;">Entry Fee</p>
-        <p style="color:${p};font-size:32px;font-weight:bold;margin:0;">${fee}</p>
-        <p style="color:#888;font-size:12px;margin:2px 0 18px;">per golfer</p>` : `
+        <p style="color:${k.caption};font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;margin:0 0 6px;">Entry Fee</p>
+        <p style="color:${k.link};font-size:32px;font-weight:bold;margin:0;">${fee}</p>
+        <p style="color:${k.caption};font-size:12px;margin:2px 0 18px;">per golfer</p>` : `
         <p style="color:#555;font-size:15px;margin:0 0 18px;">Spots are limited &mdash; reserve your team today!</p>`}
-        <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="${data.joinUrl}" style="height:50px;v-text-anchor:middle;width:240px;" arcsize="25%" strokecolor="${p}" fillcolor="${p}"><w:anchorlock/><center style="color:#ffffff;font-family:Arial,sans-serif;font-size:17px;font-weight:bold;">Register Now</center></v:roundrect><![endif]-->
-        <!--[if !mso]><!--><a href="${data.joinUrl}" style="background:${p};color:#ffffff;display:inline-block;font-family:Arial,sans-serif;font-size:17px;font-weight:bold;padding:14px 44px;border-radius:10px;text-decoration:none;">Register Now</a><!--<![endif]-->
-        <p style="color:#888;font-size:12px;margin:14px 0 0;">or visit <a href="${data.registrationUrl}" style="color:${p};text-decoration:none;">${data.registrationUrl}</a></p>
+        <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="${data.joinUrl}" style="height:50px;v-text-anchor:middle;width:240px;" arcsize="25%" strokecolor="${p}" fillcolor="${p}"><w:anchorlock/><center style="color:${k.label};font-family:Arial,sans-serif;font-size:17px;font-weight:bold;">Register Now</center></v:roundrect><![endif]-->
+        <!--[if !mso]><!--><a href="${data.joinUrl}" style="background:${p};color:${k.label};display:inline-block;font-family:Arial,sans-serif;font-size:17px;font-weight:bold;padding:14px 44px;border-radius:10px;text-decoration:none;">Register Now</a><!--<![endif]-->
+        <p style="color:${k.caption};font-size:12px;margin:14px 0 0;">or visit <a href="${data.registrationUrl}" style="color:${k.link};text-decoration:none;">${data.registrationUrl}</a></p>
       </td></tr></table>
     </td></tr>
   </table>`;
@@ -113,9 +139,9 @@ export function buildEmailHtml(data: EmailBuilderData, sections: SectionId[], su
   <table width="600" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;">
     <tr><td style="padding:8px 32px 28px;text-align:center;font-family:Arial,sans-serif;">
       <table cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;border:1px solid #e5e5e5;border-radius:10px;"><tr><td style="padding:20px 28px;text-align:center;">
-        <p style="color:#999;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;margin:0 0 12px;">Scan to Register</p>
+        <p style="color:${k.caption};font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;margin:0 0 12px;">Scan to Register</p>
         <img src="${data.qrCodeUrl}" alt="Registration QR code for ${data.eventName}" width="180" height="180" style="display:block;margin:0 auto;">
-        <p style="color:#888;font-size:12px;line-height:18px;max-width:300px;margin:12px auto 0;">Point your phone's camera at the code &mdash; it opens the event in the GFP Scorer app (or your browser) so you can register and keep score on event day.</p>
+        <p style="color:${k.caption};font-size:12px;line-height:18px;max-width:300px;margin:12px auto 0;">Point your phone's camera at the code &mdash; it opens the event in the GFP Scorer app (or your browser) so you can register and keep score on event day.</p>
       </td></tr></table>
     </td></tr>
   </table>`;
@@ -124,7 +150,7 @@ export function buildEmailHtml(data: EmailBuilderData, sections: SectionId[], su
         return data.sponsors.length > 0 ? `
   <table width="600" cellpadding="0" cellspacing="0" border="0" style="background:#f9fafb;">
     <tr><td style="padding:24px 32px;font-family:Arial,sans-serif;text-align:center;">
-      <p style="color:#888;font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:2px;margin:0 0 14px;">Thank You to Our Sponsors</p>
+      <p style="color:${k.caption};font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:2px;margin:0 0 14px;">Thank You to Our Sponsors</p>
       <table width="100%" cellpadding="0" cellspacing="0" border="0">
         ${chunk(data.sponsors.slice(0, 8), 4).map(row => `<tr>
           ${row.map(s =>
@@ -142,10 +168,10 @@ export function buildEmailHtml(data: EmailBuilderData, sections: SectionId[], su
       case 'footer':
         return `
   <table width="600" cellpadding="0" cellspacing="0" border="0" style="background:#f0f0f0;border-radius:0 0 8px 8px;">
-    <tr><td style="padding:18px 32px;text-align:center;font-family:Arial,sans-serif;font-size:11px;line-height:17px;color:#888;">
+    <tr><td style="padding:18px 32px;text-align:center;font-family:Arial,sans-serif;font-size:11px;line-height:17px;color:${k.footer};">
       ${data.is501c3 ? `${data.orgName} is a 501(c)(3) organization &mdash; your contribution may be tax-deductible.<br>` : ''}
       ${data.orgName} &middot; Powered by Golf Fundraiser Pro<br>
-      <a href="${data.registrationUrl}" style="color:${p};text-decoration:none;">${data.registrationUrl}</a>
+      <a href="${data.registrationUrl}" style="color:${k.footerLink};text-decoration:none;">${data.registrationUrl}</a>
     </td></tr>
   </table>`;
 

@@ -126,7 +126,7 @@ export default function QrImportScreen() {
         accessibilityRole="button"
       >
         {loading
-          ? <ActivityIndicator color="#fff" />
+          ? <ActivityIndicator color={theme.buttonLabel} />
           : <Text style={[styles.importBtnText, { color: theme.buttonLabel }]}>Import Scores</Text>}
       </Pressable>
 

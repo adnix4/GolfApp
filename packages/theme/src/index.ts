@@ -25,7 +25,7 @@
  *   API) refuse a blocking failure unless the organizer sets brandPriority.
  */
 
-import { getContrastRatio, MIN_TEXT_CONTRAST, mixUntil, readableTextOn } from './color';
+import { getContrastRatio, MIN_TEXT_CONTRAST, mixUntil, readableOn, readableTextOn } from './color';
 import { brandTextColors, surfaceText } from './brand';
 
 // ── TOKEN TYPE ────────────────────────────────────────────────────────────────
@@ -245,6 +245,12 @@ export function buildThemeContext(theme: GFPTheme): ThemeContextValue {
  *   substitutes each placeholder with the org's actual hex value.
  *   This means emails are branded without storing color-specific HTML per org.
  *
+ * The *_COLOR values are the brand colours exactly, for fills. Text needs the
+ * companions (AX4 follow-up): *_LABEL is the text colour ON that fill, and
+ * *_TEXT is the colour as text on a white email body. Nothing calls this yet
+ * (no stored template is rendered server-side); the admin email builder
+ * derives the same shades in apps/admin/src/lib/emailHtml.ts.
+ *
  * @param theme  a GFPTheme (org override or ECO_GREEN_DEFAULT)
  * @returns      a record of template variable names to hex color strings
  */
@@ -255,7 +261,19 @@ export function buildEmailVars(theme: GFPTheme): Record<string, string> {
     '{{ACCENT_COLOR}}':    theme.accent,
     '{{HIGHLIGHT_COLOR}}': theme.highlight,
     '{{SURFACE_COLOR}}':   theme.surface,
+    '{{PRIMARY_LABEL}}':   readableTextOn(theme.primary),
+    '{{ACTION_LABEL}}':    readableTextOn(theme.action),
+    '{{PRIMARY_TEXT}}':    readableOn(theme.primary, '#ffffff'),
+    '{{ACTION_TEXT}}':     readableOn(theme.action, '#ffffff'),
   };
+}
+
+/** A status text role, for tables written outside any component (AX8). */
+export type TextTone = 'danger' | 'success' | 'warning' | 'info' | 'muted';
+
+/** The surface-derived text colour for a tone: theme.statusText.* or mutedText. */
+export function toneText(theme: Pick<ThemeContextValue, 'statusText' | 'mutedText'>, tone: TextTone): string {
+  return tone === 'muted' ? theme.mutedText : theme.statusText[tone];
 }
 
 // ── LAYOUT SCALES ─────────────────────────────────────────────────────────────

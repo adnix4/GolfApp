@@ -229,9 +229,12 @@ export default function SyncScreen() {
           }
         >
           {syncing ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={theme.buttonLabel} />
           ) : (
-            <GlyphText style={styles.syncBtnText}>
+            <GlyphText style={[styles.syncBtnText, {
+              // White on the grey and green fills; the brand label on Primary.
+              color: !scoringLive || syncStatus === 'synced' ? '#fff' : theme.buttonLabel,
+            }]}>
               {!scoringLive
                 ? '⏸  Sync Scores  (Scoring Not Live)'
                 : syncStatus === 'synced' ? '✓  Scores Synced'

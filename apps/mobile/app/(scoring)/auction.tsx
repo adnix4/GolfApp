@@ -696,7 +696,7 @@ export default function AuctionScreen() {
                   onPress={() => handleBid(currentLiveItem)}
                   disabled={bidding || cardRequired}
                 >
-                  {bidding ? <ActivityIndicator color="#fff" size="small" /> : <Text style={[styles.bidBtnText, { color: cardRequired ? '#fff' : theme.buttonLabel }]}>Bid</Text>}
+                  {bidding ? <ActivityIndicator color={cardRequired ? '#fff' : theme.buttonLabel} size="small" /> : <Text style={[styles.bidBtnText, { color: cardRequired ? '#fff' : theme.buttonLabel }]}>Bid</Text>}
                 </Pressable>
               </View>
               <LiveRegion message={bidError}>
@@ -889,7 +889,7 @@ export default function AuctionScreen() {
                     disabled={bidding || cardRequired}
                   >
                     {bidding
-                      ? <ActivityIndicator color="#fff" size="small" />
+                      ? <ActivityIndicator color={cardRequired ? '#fff' : theme.buttonLabel} size="small" />
                       : <Text style={[styles.bidBtnText, { color: cardRequired ? '#fff' : theme.buttonLabel }]}>
                           {isDonationItem(liveSelectedItem.auctionType) ? 'Pledge' : 'Bid'}
                         </Text>}

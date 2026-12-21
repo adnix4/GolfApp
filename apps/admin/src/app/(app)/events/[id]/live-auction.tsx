@@ -183,7 +183,7 @@ export default function LiveAuctionScreen() {
             disabled={working || items.length === 0}
           >
             {working
-              ? <ActivityIndicator color="#fff" />
+              ? <ActivityIndicator color={items.length === 0 ? '#fff' : theme.buttonLabel} />
               : <Text style={[styles.bigBtnText, { color: items.length === 0 ? '#fff' : theme.buttonLabel }]}>▶  Start Live Auction</Text>}
           </Pressable>
         </View>
@@ -264,7 +264,7 @@ export default function LiveAuctionScreen() {
             disabled={working}
           >
             {working
-              ? <ActivityIndicator color="#fff" />
+              ? <ActivityIndicator color={readableTextOn(theme.colors.accent)} />
               : <Text style={[styles.bigBtnText, { color: readableTextOn(theme.colors.accent) }]}>Next Item →</Text>}
           </Pressable>
 

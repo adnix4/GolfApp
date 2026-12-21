@@ -209,7 +209,7 @@ export default function EmailBuilderScreen() {
               disabled={sending}
             >
               {sending
-                ? <ActivityIndicator color="#fff" size="small" />
+                ? <ActivityIndicator color={theme.buttonLabel} size="small" />
                 : <Text style={[styles.btnText, { color: theme.buttonLabel }]}>Send via SendGrid</Text>}
             </Pressable>
 

@@ -99,8 +99,6 @@ pilot; each is a decision or a small task.
 - E2: the ~630 hex colour literals were a separate pass (semantic colour
   tokens); E5 moved most status colours onto tokens, about 95 remain.
 - E5: mobile scorecardComponents still has 7 per-modal style sheets.
-- AX4: email templates still substitute raw brand colours ({{ACTION_COLOR}}
-  etc.) with no readable companion shades.
 - AX1-AX5, U2/U3, D20/D21: what phones and a real projector actually do is
   verified under AX6 / D4 / D5, and reset emails need D1 delivery.
 - U7i: the personalized lot list was checked against a local API and
@@ -121,6 +119,13 @@ pilot; each is a decision or a small task.
 - AW2: the admin Drive / Approach / Putt steppers were driven on the web build
   at desktop width only; on a phone-width admin an opened card is tall (three
   rows per golfer).
+- AX4c: buildEmailVars (packages/theme) now carries readable *_LABEL /
+  *_TEXT companions, but nothing calls it: no stored email_templates body is
+  rendered server-side, and the AllEntities.cs comment describing that flow
+  is aspirational. Wire it (or drop the table) when templated emails are built.
+- AX7/AX8: checked on the Android emulator only (default, grey #b0b0b0
+  surface, offline banner). The test-mode and pre-scoring banners, a dark
+  brandPriority surface, and iOS status-bar icons have not been seen (D5).
 
 ## Deployment path — real-world pilot (2026-07-09)
 Goal: deploy Golf Fundraiser Pro for a real-world test event. Ordered phases;

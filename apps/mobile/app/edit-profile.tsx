@@ -133,7 +133,7 @@ export default function EditProfileScreen() {
           accessibilityRole="button"
         >
           {saving
-            ? <ActivityIndicator color="#fff" size="small" />
+            ? <ActivityIndicator color={theme.buttonLabel} size="small" />
             : <Text style={[styles.saveBtnText, { color: theme.buttonLabel }]}>Save Changes</Text>}
         </Pressable>
       </ScrollView>

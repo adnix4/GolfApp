@@ -273,7 +273,7 @@ export default function FundraisingScreen() {
                       disabled={chargeWorking === fc.winnerId}
                     >
                       {chargeWorking === fc.winnerId
-                        ? <ActivityIndicator size="small" color="#fff" />
+                        ? <ActivityIndicator size="small" color={theme.buttonLabel} />
                         : <Text style={[styles.chargeBtnText, { color: theme.buttonLabel }]}>Re-charge</Text>}
                     </Pressable>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Waive ${fc.playerName}`}

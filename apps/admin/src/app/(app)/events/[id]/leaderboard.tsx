@@ -8,7 +8,7 @@ import { useLeaderboard, useIndividualLeaderboard } from '@/lib/queries';
 import { useTheme, useClasses, Heading } from '@gfp/ui';
 import { FORMAT_LABELS } from '@gfp/shared-types';
 import { useResponsive } from '@/lib/responsive';
-import { fontSize, radius, spacing, status, neutral } from '@gfp/theme';
+import { fontSize, radius, spacing, status } from '@gfp/theme';
 
 function formatScore(toPar: number): string {
   if (toPar === 0) return 'E';
@@ -16,9 +16,10 @@ function formatScore(toPar: number): string {
 }
 
 function RankBadge({ rank }: { rank: number }) {
+  const theme = useTheme();
   if (rank === 0) return <Text style={styles.rankBadge}>—</Text>;
   if (rank === 1) return <Text style={[styles.rankBadge, styles.rank1]}>1</Text>;
-  if (rank === 2) return <Text style={[styles.rankBadge, styles.rank2]}>2</Text>;
+  if (rank === 2) return <Text style={[styles.rankBadge, { color: theme.mutedText }]}>2</Text>;
   if (rank === 3) return <Text style={[styles.rankBadge, styles.rank3]}>3</Text>;
   return <Text style={styles.rankBadge}>{rank}</Text>;
 }
@@ -254,7 +255,6 @@ const styles = StyleSheet.create({
 
   rankBadge: { fontSize: fontSize.sm, fontWeight: '700', textAlign: 'center', width: 28 },
   rank1: { color: '#7d6315', fontSize: fontSize.md },
-  rank2: { color: neutral.mutedText },
   rank3: { color: '#94571f' },
 
   teamName:   { fontSize: fontSize.lg, fontWeight: '600', flex: 1 },

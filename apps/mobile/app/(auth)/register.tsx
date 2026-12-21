@@ -655,7 +655,7 @@ export default function RegisterScreen() {
           onPress={handleRegister} disabled={submitting} accessibilityRole="button"
         >
           {submitting
-            ? <ActivityIndicator color="#fff" />
+            ? <ActivityIndicator color={theme.buttonLabel} />
             : <Text style={[styles.submitBtnText, { color: theme.buttonLabel }]}>
                 {isFreeAgent
                   ? 'Register — I\'ll be assigned to a team'

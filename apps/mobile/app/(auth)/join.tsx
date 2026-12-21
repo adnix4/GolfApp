@@ -270,7 +270,7 @@ export default function JoinScreen() {
               accessibilityLabel="Check if you have been assigned to a team"
             >
               {joining
-                ? <ActivityIndicator color="#fff" />
+                ? <ActivityIndicator color={theme.buttonLabel} />
                 : <Text style={[styles.joinBtnText, { color: theme.buttonLabel }]}>Check Again</Text>}
             </Pressable>
 
@@ -360,7 +360,7 @@ export default function JoinScreen() {
               accessibilityLabel="Verify code and join event"
             >
               {joining
-                ? <ActivityIndicator color="#fff" />
+                ? <ActivityIndicator color={theme.buttonLabel} />
                 : <Text style={[styles.joinBtnText, { color: theme.buttonLabel }]}>Verify & Join</Text>}
             </Pressable>
 
@@ -488,7 +488,7 @@ export default function JoinScreen() {
               accessibilityLabel="Join event"
             >
               {joining
-                ? <ActivityIndicator color="#fff" />
+                ? <ActivityIndicator color={theme.buttonLabel} />
                 : <Text style={[styles.joinBtnText, { color: theme.buttonLabel }]}>Join Event</Text>}
             </Pressable>
           </View>

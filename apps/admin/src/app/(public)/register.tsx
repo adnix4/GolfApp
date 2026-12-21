@@ -238,7 +238,7 @@ export default function RegisterScreen() {
           disabled={loading}
         >
           {loading
-            ? <ActivityIndicator color="#fff" />
+            ? <ActivityIndicator color={theme.buttonLabel} />
             : <Text style={[styles.submitText, { color: theme.buttonLabel }]}>Create Account & Start →</Text>}
         </Pressable>
 

@@ -306,7 +306,7 @@ function OrgSettings() {
         disabled={saving}
       >
         {saving
-          ? <ActivityIndicator color="#fff" />
+          ? <ActivityIndicator color={theme.buttonLabel} />
           : <Text style={[styles.saveBtnText, { color: theme.buttonLabel }]}>Save All Changes</Text>}
       </Pressable>
       <SaveStatus saved={saved.message} error={saveError} />

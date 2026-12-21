@@ -641,7 +641,7 @@ export default function AuctionScreen() {
               disabled={saving}
               style={[styles.btn, { backgroundColor: theme.colors.primary, flex: 1 }, saving && { opacity: 0.6 }]}
             >
-              {saving ? <ActivityIndicator color="#fff" /> : <Text style={[styles.btnText, { color: theme.buttonLabel }]}>Save</Text>}
+              {saving ? <ActivityIndicator color={theme.buttonLabel} /> : <Text style={[styles.btnText, { color: theme.buttonLabel }]}>Save</Text>}
             </Pressable>
           </View>
         </ScrollView>

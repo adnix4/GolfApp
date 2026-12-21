@@ -87,7 +87,7 @@ const EventRow = memo(function EventRow({
             accessibilityLabel="Open registration for this event"
           >
             {isOpeningReg
-              ? <ActivityIndicator color="#fff" size="small" />
+              ? <ActivityIndicator color={item.startAt ? theme.buttonLabel : '#fff'} size="small" />
               : (
                 <Text style={[styles.openRegBtnText, { color: item.startAt ? theme.buttonLabel : '#fff' }]}>
                   {item.startAt ? 'Open Registration' : 'Set Start Date to Open Registration'}
@@ -330,7 +330,7 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
               <Text style={[styles.fieldLabel, { color: theme.colors.primary }]}>
                 Event Name <Text style={[styles.requiredStar, { color: theme.statusText.danger }]}>*</Text>
               </Text>
-              <Text style={[styles.charCount, { color: theme.mutedText }, nameCharCount > 180 && styles.charCountWarn]}>
+              <Text style={[styles.charCount, { color: theme.mutedText }, nameCharCount > 180 && { color: theme.statusText.warning }]}>
                 {nameCharCount}/200
               </Text>
             </View>
@@ -604,9 +604,6 @@ const styles = StyleSheet.create({
   },
   charCount: {
     fontSize: fontSize.xxs,
-  },
-  charCountWarn: {
-    color: status.warningText,
   },
   fieldError: {
     fontSize: fontSize.xs,
