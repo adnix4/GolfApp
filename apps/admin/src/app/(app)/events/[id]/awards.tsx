@@ -203,7 +203,7 @@ function ChallengeWinnerCard({ eventId, challenge, teams, onSaved }: {
         <View style={styles.winnerRow}>
           {winner ? (
             <View style={styles.flex}>
-              <Text style={[styles.winnerText, { color: status.successText }]}>
+              <Text style={[styles.winnerText, { color: theme.statusText.success }]}>
                 🏆 {winner.playerName ? `${winner.playerName} · ${winner.teamName}` : winner.teamName}
               </Text>
               {(winner.resultValue != null || winner.resultNotes) && (
@@ -229,7 +229,7 @@ function ChallengeWinnerCard({ eventId, challenge, teams, onSaved }: {
             <Pressable accessibilityRole="button" onPress={clear}
               accessibilityLabel={`Clear winner for ${challenge.description}, ${holeLabel}`}
               style={[styles.smallBtn, styles.outlineBtn, { borderColor: status.danger }]}>
-              <Text style={[styles.smallBtnText, { color: status.dangerText }]}>Clear</Text>
+              <Text style={[styles.smallBtnText, { color: theme.statusText.danger }]}>Clear</Text>
             </Pressable>
           )}
         </View>
@@ -436,7 +436,7 @@ function PlayerAwardsSection({ eventId, canEdit }: { eventId: string; canEdit: b
         )}
       </View>
       {saved.message && (
-        <Text accessibilityLiveRegion="polite" style={[styles.savedText, { color: status.successText }]}>
+        <Text accessibilityLiveRegion="polite" style={[styles.savedText, { color: theme.statusText.success }]}>
           {saved.message}
         </Text>
       )}
@@ -462,14 +462,14 @@ function PlayerAwardsSection({ eventId, canEdit }: { eventId: string; canEdit: b
           {(coverage.teamHolesWithoutShotSplit > 0 || coverage.teamHolesWithoutPlayerShots > 0) && (
             <View style={[styles.notice, { borderLeftColor: status.warning, backgroundColor: WARNING_BG }]}>
               {coverage.teamHolesWithoutShotSplit > 0 && (
-                <Text style={{ color: status.warningText }}>
+                <Text style={{ color: theme.statusText.warning }}>
                   {coverage.teamHolesWithoutShotSplit} team {coverage.teamHolesWithoutShotSplit === 1 ? 'hole was' : 'holes were'} entered
                   as golfer totals without a drive/approach/putt split, so {coverage.teamHolesWithoutShotSplit === 1 ? "it doesn't" : "they don't"} count
                   toward the awards that need the split ({scramble ? 'drives, approaches and putts' : 'putts and greens in regulation'}).
                 </Text>
               )}
               {coverage.teamHolesWithoutPlayerShots > 0 && (
-                <Text style={{ color: status.warningText }}>
+                <Text style={{ color: theme.statusText.warning }}>
                   {coverage.teamHolesWithoutPlayerShots} team {coverage.teamHolesWithoutPlayerShots === 1 ? 'hole has' : 'holes have'} only
                   a team score with no golfer's shots, so {coverage.teamHolesWithoutPlayerShots === 1 ? 'it counts' : 'they count'} toward no award.
                 </Text>
@@ -570,7 +570,7 @@ function WinnerLine({ award, canEdit, busy, onPick }: {
   const theme = useTheme();
   if (award.tied) {
     return (
-      <Text style={[styles.winnerText, { color: status.warningText }]}>
+      <Text style={[styles.winnerText, { color: theme.statusText.warning }]}>
         Tied for first{canEdit ? ' — pick a winner below.' : '.'}
       </Text>
     );
@@ -578,7 +578,7 @@ function WinnerLine({ award, canEdit, busy, onPick }: {
   if (!award.winner) return null;
   return (
     <View style={styles.winnerRow}>
-      <Text style={[styles.winnerText, styles.flex, { color: status.successText }]}>
+      <Text style={[styles.winnerText, styles.flex, { color: theme.statusText.success }]}>
         🏆 {award.winner.playerName} · {award.winner.teamName}
         {award.winnerChosen ? '  (picked)' : ''}
       </Text>

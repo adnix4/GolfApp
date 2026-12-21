@@ -113,7 +113,7 @@ export default function LeagueDetailScreen() {
 
       {error && (
         <View style={styles.errorBanner}>
-          <Text style={{ color: status.dangerText }}>{error}</Text>
+          <Text style={{ color: theme.statusText.danger }}>{error}</Text>
         </View>
       )}
 
@@ -170,7 +170,7 @@ export default function LeagueDetailScreen() {
           value={sName} onChangeText={setSName} placeholder="2026 Spring Season"
           placeholderTextColor={neutral.placeholder}
         />
-        {!!numErrs.name && <Text style={styles.fieldError}>{numErrs.name}</Text>}
+        {!!numErrs.name && <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{numErrs.name}</Text>}
 
         <View style={styles.row}>
           <View style={styles.half}>
@@ -184,7 +184,7 @@ export default function LeagueDetailScreen() {
               borderColor={dateErrs.start ? status.danger : theme.colors.accent}
               accessibilityLabel="Season start date"
             />
-            {!!dateErrs.start && <Text style={styles.fieldError}>{dateErrs.start}</Text>}
+            {!!dateErrs.start && <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{dateErrs.start}</Text>}
           </View>
           <View style={styles.half}>
             <Text style={c.fieldLabel}>End Date</Text>
@@ -198,7 +198,7 @@ export default function LeagueDetailScreen() {
               borderColor={dateErrs.end ? status.danger : theme.colors.accent}
               accessibilityLabel="Season end date"
             />
-            {!!dateErrs.end && <Text style={styles.fieldError}>{dateErrs.end}</Text>}
+            {!!dateErrs.end && <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{dateErrs.end}</Text>}
           </View>
         </View>
 
@@ -211,7 +211,7 @@ export default function LeagueDetailScreen() {
               value={rounds} onChangeText={setRounds} keyboardType="numeric"
               placeholderTextColor={neutral.placeholder}
             />
-            {!!numErrs.rounds && <Text style={styles.fieldError}>{numErrs.rounds}</Text>}
+            {!!numErrs.rounds && <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{numErrs.rounds}</Text>}
           </View>
           <View style={styles.half}>
             <Text style={c.fieldLabel}>Rounds Counted (0=all)</Text>
@@ -221,7 +221,7 @@ export default function LeagueDetailScreen() {
               value={counted} onChangeText={setCounted} keyboardType="numeric"
               placeholderTextColor={neutral.placeholder}
             />
-            {!!numErrs.counted && <Text style={styles.fieldError}>{numErrs.counted}</Text>}
+            {!!numErrs.counted && <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{numErrs.counted}</Text>}
           </View>
         </View>
 
@@ -239,7 +239,7 @@ export default function LeagueDetailScreen() {
             </Pressable>
           ))}
         </View>
-        {!!numErrs.save && <Text accessibilityRole="alert" style={styles.fieldError}>{numErrs.save}</Text>}
+        {!!numErrs.save && <Text accessibilityRole="alert" style={[styles.fieldError, { color: theme.statusText.danger }]}>{numErrs.save}</Text>}
       </FormModal>
     </View>
   );
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
   cardMeta:     { fontSize: fontSize.xs, marginBottom: spacing[2] },
   cardStats:    { flexDirection: 'row', gap: spacing[4] },
   stat:         { fontSize: fontSize.sm, fontWeight: '500' },
-  fieldError:   { fontSize: fontSize.xs, color: status.dangerText, marginTop: spacing[1] },
+  fieldError:   { fontSize: fontSize.xs, marginTop: spacing[1] },
   row:          { flexDirection: 'row', gap: spacing[2] },
   half:         { flex: 1 },
   segRow:       { flexDirection: 'row', gap: spacing[2], marginTop: spacing[1] },

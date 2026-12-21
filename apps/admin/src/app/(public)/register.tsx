@@ -8,7 +8,7 @@ import { useTheme, useClasses, Heading } from '@gfp/ui';
 import { GfpLogo } from '@/components/GfpLogo';
 import { useAuth } from '@/lib/auth';
 import { ApiError } from '@/lib/api';
-import { fontSize, radius, spacing, status, neutral } from '@gfp/theme';
+import { fontSize, radius, spacing, neutral } from '@gfp/theme';
 
 function toSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
@@ -118,7 +118,7 @@ export default function RegisterScreen() {
           editable={!loading}
         />
         {hint && !err && <Text style={[styles.hint, { color: theme.mutedText }]}>{hint}</Text>}
-        {err ? <Text style={styles.fieldError}>{err}</Text> : null}
+        {err ? <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{err}</Text> : null}
       </View>
     );
   }
@@ -239,7 +239,7 @@ export default function RegisterScreen() {
         >
           {loading
             ? <ActivityIndicator color="#fff" />
-            : <Text style={styles.submitText}>Create Account & Start →</Text>}
+            : <Text style={[styles.submitText, { color: theme.buttonLabel }]}>Create Account & Start →</Text>}
         </Pressable>
 
         <View style={styles.signinRow}>
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
 
   fieldWrap: { marginBottom: spacing[1] },
   hint:      { fontSize: fontSize.xs, marginTop: spacing[1] },
-  fieldError:{ color: status.dangerText, fontSize: fontSize.xs, marginTop: spacing[1] },
+  fieldError:{ fontSize: fontSize.xs, marginTop: spacing[1] },
 
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginTop: spacing[4], marginBottom: spacing[1] },
 

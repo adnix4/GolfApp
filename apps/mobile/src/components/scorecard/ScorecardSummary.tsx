@@ -121,8 +121,8 @@ export function ScorecardSummary({
             relative > 0      ? `+${relative}` : `${relative}`;
           const relColor =
             relative === null ? theme.mutedText :
-            relative < 0      ? status.successText :
-            relative > 0      ? status.dangerText : theme.mutedText;
+            relative < 0      ? theme.statusText.success :
+            relative > 0      ? theme.statusText.danger : theme.mutedText;
 
           return (
             <View key={holeNum} style={styles.summaryHoleBlock}>
@@ -173,13 +173,13 @@ export function ScorecardSummary({
               </View>
               {pending?.conflict ? (
                 <View style={styles.summarySubRow}>
-                  <GlyphText style={[styles.summarySubText, { color: status.warningText }]}>
+                  <GlyphText style={[styles.summarySubText, { color: theme.statusText.warning }]}>
                     ⚠ Your score is waiting for admin approval
                   </GlyphText>
                 </View>
               ) : roundClosed && hasScore && !syncedHoles.has(holeNum) ? (
                 <View style={styles.summarySubRow}>
-                  <GlyphText style={[styles.summarySubText, { color: status.warningText }]}>
+                  <GlyphText style={[styles.summarySubText, { color: theme.statusText.warning }]}>
                     ⚠ Not sent: the round closed before this score reached the organizer.
                   </GlyphText>
                 </View>
@@ -193,7 +193,7 @@ export function ScorecardSummary({
             QrCollect accepts Completed), so the golfer shows it the QR. */}
         {unsentCount > 0 && (
           <View style={styles.unsentBox}>
-            <Text style={[styles.unsentText, { color: status.warningText }]}>
+            <Text style={[styles.unsentText, { color: theme.statusText.warning }]}>
               {unsentCount === 1 ? '1 hole' : `${unsentCount} holes`} didn't reach the organizer before the round closed.
               Show this QR code at the scoring desk so they can add {unsentCount === 1 ? 'it' : 'them'}.
             </Text>

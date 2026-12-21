@@ -93,7 +93,7 @@ export default function ChallengesScreen() {
           onPress={openAdd}
           accessibilityRole="button"
         >
-          <Text style={[styles.addBtnText, { color: '#fff' }]}>+ Add Challenge</Text>
+          <Text style={[styles.addBtnText, { color: theme.buttonLabel }]}>+ Add Challenge</Text>
         </Pressable>
       </View>
 
@@ -124,7 +124,7 @@ export default function ChallengesScreen() {
           renderItem={({ item: ch }) => (
             <View style={[styles.card, { borderColor: '#e8e8e8' }]}>
               <View style={[styles.holeTag, { backgroundColor: theme.colors.primary }]}>
-                <Text style={styles.holeTagText}>Hole {ch.holeNumber}</Text>
+                <Text style={[styles.holeTagText, { color: theme.buttonLabel }]}>Hole {ch.holeNumber}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.challengeName, { color: theme.colors.primary }]}>
@@ -149,12 +149,12 @@ export default function ChallengesScreen() {
                   />
                 )}
                 {ch.donationAmountCents != null && ch.donationAmountCents > 0 && (
-                  <Text style={[styles.donationLine, { color: status.successText }]}>
+                  <Text style={[styles.donationLine, { color: theme.statusText.success }]}>
                     {formatCentsShort(ch.donationAmountCents)} donation
                   </Text>
                 )}
                 {ch.winner && (
-                  <Text style={[styles.winnerLine, { color: status.successText }]}>
+                  <Text style={[styles.winnerLine, { color: theme.statusText.success }]}>
                     🏆 Winner: {ch.winner.playerName
                       ? `${ch.winner.playerName} (${ch.winner.teamName})`
                       : ch.winner.teamName}
@@ -166,7 +166,7 @@ export default function ChallengesScreen() {
                   <Text style={[styles.editText, { color: theme.actionText }]}>Edit</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Delete hole ${ch.holeNumber} challenge`} onPress={() => handleDelete(ch.holeNumber)} style={styles.deleteBtn}>
-                  <Text style={styles.deleteText}>Delete</Text>
+                  <Text style={[styles.deleteText, { color: theme.statusText.danger }]}>Delete</Text>
                 </Pressable>
               </View>
             </View>
@@ -303,7 +303,7 @@ function ChallengeFormModal({ visible, eventId, holeCount, initial, existingHole
                 >
                   <Text style={[
                     styles.quickChipText,
-                    { color: challengeType === t ? '#fff' : theme.colors.primary },
+                    { color: challengeType === t ? theme.buttonLabel : theme.colors.primary },
                   ]}>{CHALLENGE_TYPE_LABELS[t]}</Text>
                 </Pressable>
               ))}
@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
   editBtn: { paddingVertical: spacing[1], paddingHorizontal: spacing[3], borderRadius: radius.sm, borderWidth: 1, borderColor: '#3498db' },
   editText: { fontSize: fontSize.xs, fontWeight: '700' },
   deleteBtn: { paddingVertical: spacing[1], paddingHorizontal: spacing[3], borderRadius: radius.sm, borderWidth: 1, borderColor: status.danger },
-  deleteText: { fontSize: fontSize.xs, fontWeight: '700', color: status.dangerText },
+  deleteText: { fontSize: fontSize.xs, fontWeight: '700', },
 
   // The overlay scrolls when the form is taller than the window, so nothing is cut off.
   overlayScroll:  { width: '100%' },

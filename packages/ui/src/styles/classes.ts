@@ -49,7 +49,8 @@ export function buildClasses(t: ThemeContextValue) {
       backgroundColor: status.dangerBg, borderRadius: radius.md, padding: spacing[3],
       marginBottom: spacing[3], borderLeftWidth: 3, borderLeftColor: status.danger,
     },
-    errorText: { color: status.dangerText, fontSize: fontSize.md },
+    // Darkened for the org surface (it is also used outside errorBox, on the page).
+    errorText: { color: t.statusText.danger, fontSize: fontSize.md },
 
     // ── Form modal ─────────────────────────────────────────────────────────
     overlay: { flex: 1, backgroundColor: neutral.scrim, justifyContent: 'center', alignItems: 'center' },

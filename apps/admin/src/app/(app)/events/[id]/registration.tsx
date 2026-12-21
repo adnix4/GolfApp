@@ -279,7 +279,7 @@ export default function RegistrationScreen() {
                       paid. Suppressed entirely on a free event (D16). */}
                   {!hasEntryFee ? null : team.entryFeePaid ? (
                     <View style={[styles.pill, { borderColor: status.success }]}>
-                      <Text style={[styles.pillText, { color: status.successText }]}>✓ Fees Paid</Text>
+                      <Text style={[styles.pillText, { color: theme.statusText.success }]}>✓ Fees Paid</Text>
                     </View>
                   ) : (
                     <>
@@ -287,7 +287,7 @@ export default function RegistrationScreen() {
                           left a team with an unpaid roster looking identical to
                           one with no fee at all. */}
                       <View style={[styles.pill, { borderColor: status.warning }]}>
-                        <Text style={[styles.pillText, { color: status.warningText }]}>
+                        <Text style={[styles.pillText, { color: theme.statusText.warning }]}>
                           {team.playersPaid}/{team.players.length} paid
                         </Text>
                       </View>
@@ -298,7 +298,7 @@ export default function RegistrationScreen() {
                       >
                         {busy[team.id + '_fee']
                           ? <ActivityIndicator size="small" color="#2980b9" />
-                          : <Text style={[styles.actionBtnText, { color: status.infoText }]}>Mark All Paid</Text>}
+                          : <Text style={[styles.actionBtnText, { color: theme.statusText.info }]}>Mark All Paid</Text>}
                       </Pressable>
                     </>
                   )}
@@ -337,22 +337,22 @@ export default function RegistrationScreen() {
                             {name}
                           </Text>
                           {player.hasPaymentMethod ? (
-                            <Text style={[styles.cardTag, { color: status.successText }]}>✓ card</Text>
+                            <Text style={[styles.cardTag, { color: theme.statusText.success }]}>✓ card</Text>
                           ) : cardCaptureEnabled ? (
                             // Tap the warning to key the card in at the desk.
                             <Pressable accessibilityRole="button" accessibilityLabel={`Add card for ${name}`} onPress={() => setCardFor(player)}>
-                              <Text style={[styles.cardTag, styles.cardTagAction, { color: status.warningText }]}>
+                              <Text style={[styles.cardTag, styles.cardTagAction, { color: theme.statusText.warning }]}>
                                 ⚠ add card
                               </Text>
                             </Pressable>
                           ) : (
-                            <Text style={[styles.cardTag, { color: status.warningText }]}>⚠ no card</Text>
+                            <Text style={[styles.cardTag, { color: theme.statusText.warning }]}>⚠ no card</Text>
                           )}
                           {/* Cash/check taken at the desk — one golfer (D11).
                               Hidden on free events, same rule as the team row. */}
                           {hasEntryFee && (
                             player.entryFeePaidCents > 0 ? (
-                              <Text style={[styles.cardTag, { color: status.successText }]}>✓ paid</Text>
+                              <Text style={[styles.cardTag, { color: theme.statusText.success }]}>✓ paid</Text>
                             ) : (
                               <Pressable accessibilityRole="button" accessibilityLabel={`Take fee from ${name}`}
                                 onPress={() => confirmAction(
@@ -369,12 +369,12 @@ export default function RegistrationScreen() {
                               >
                                 {busy[player.id + '_fee']
                                   ? <ActivityIndicator size="small" color="#2980b9" />
-                                  : <Text style={[styles.golferBtnText, { color: status.infoText }]}>Take Fee</Text>}
+                                  : <Text style={[styles.golferBtnText, { color: theme.statusText.info }]}>Take Fee</Text>}
                               </Pressable>
                             )
                           )}
                           {golferIn ? (
-                            <Text style={[styles.golferDone, { color: status.successText }]}>Checked In</Text>
+                            <Text style={[styles.golferDone, { color: theme.statusText.success }]}>Checked In</Text>
                           ) : !checkInOpen ? (
                             <Text style={[styles.golferDone, { color: theme.mutedText }]}>Pending</Text>
                           ) : (
@@ -453,12 +453,12 @@ function GuestsSection({ guests, checkInOpen, busy, onCheckIn, theme }: GuestsSe
               </Text>
               <Text style={[
                 styles.cardTag,
-                { color: guest.hasPaymentMethod ? status.successText : status.warningText },
+                { color: guest.hasPaymentMethod ? theme.statusText.success : theme.statusText.warning },
               ]}>
                 {guest.hasPaymentMethod ? '✓ card' : '⚠ no card'}
               </Text>
               {guestIn ? (
-                <Text style={[styles.golferDone, { color: status.successText }]}>Checked In</Text>
+                <Text style={[styles.golferDone, { color: theme.statusText.success }]}>Checked In</Text>
               ) : !checkInOpen ? (
                 <Text style={[styles.golferDone, { color: theme.mutedText }]}>Pending</Text>
               ) : (
@@ -594,7 +594,7 @@ function WalkUpModal({ visible, eventId, onClose, onRegistered, onGuestRegistere
                 { borderColor: theme.colors.action },
                 isGuest && { backgroundColor: theme.colors.action },
               ]}>
-                {isGuest && <Text style={styles.guestCheckboxTick}>✓</Text>}
+                {isGuest && <Text style={[styles.guestCheckboxTick, { color: theme.ctaLabel }]}>✓</Text>}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.guestToggleLabel, { color: theme.colors.primary }]}>
@@ -644,7 +644,7 @@ function WalkUpModal({ visible, eventId, onClose, onRegistered, onGuestRegistere
             )}
           </ScrollView>
 
-          {err && <Text style={styles.modalErr}>{err}</Text>}
+          {err && <Text style={[styles.modalErr, { color: theme.statusText.danger }]}>{err}</Text>}
 
           <View style={c.formActions}>
             <Pressable accessibilityRole="button" onPress={handleClose} style={styles.modalCancel}>
@@ -676,10 +676,11 @@ function LabeledInput({ label, ...props }: { label: string } & React.ComponentPr
 }
 
 function StatChip({ label, value, color, style }: { label: string; value: number; color: string; style?: object }) {
+  const theme = useTheme();
   return (
     <View style={[styles.statChip, style]}>
       <Text style={[styles.statValue, { color }]}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={[styles.statLabel, { color: theme.mutedText }]}>{label}</Text>
     </View>
   );
 }
@@ -701,7 +702,7 @@ const styles = StyleSheet.create({
   inputRow:        { marginBottom: spacing[4] },
   inputLabel:      { fontSize: fontSize.xs, fontWeight: '700', color: '#555', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: spacing[1] },
   textInput:       { borderWidth: 1.5, borderColor: '#ddd', borderRadius: radius.md, paddingHorizontal: spacing[3], paddingVertical: spacing[2], fontSize: fontSize.lg, color: '#222', backgroundColor: '#fafafa' },
-  modalErr:        { color: status.dangerText, fontSize: fontSize.sm, marginTop: spacing[3], marginBottom: spacing[1] },
+  modalErr:        { fontSize: fontSize.sm, marginTop: spacing[3], marginBottom: spacing[1] },
   walkUpOffBox:     { backgroundColor: '#fff8e1', borderColor: status.warning, borderWidth: 1, borderRadius: radius.md, padding: spacing[3], marginBottom: spacing[3], gap: spacing[3] },
   walkUpOffText:    { color: '#6d4c00', fontSize: fontSize.sm, lineHeight: 18 },
   walkUpOffBtn:     { alignSelf: 'flex-start', paddingVertical: spacing[2], paddingHorizontal: spacing[4], borderRadius: radius.md, minWidth: 140, alignItems: 'center' },
@@ -716,7 +717,7 @@ const styles = StyleSheet.create({
   statChip:       { alignItems: 'center', flex: 1 },
   statHalf:       { flex: 0, width: '50%', paddingVertical: spacing[3], paddingHorizontal: spacing[2] },
   statValue: { fontSize: fontSize.title, fontWeight: '900' },
-  statLabel: { fontSize: fontSize.xxs, fontWeight: '600', color: neutral.mutedText, textTransform: 'uppercase', letterSpacing: 0.4 },
+  statLabel: { fontSize: fontSize.xxs, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
 
   filterRow: { flexDirection: 'row', paddingHorizontal: spacing[6], borderBottomWidth: 1 },
   filterBtn: { paddingVertical: spacing[3], paddingHorizontal: spacing[1], marginRight: spacing[6], borderBottomWidth: 3, borderBottomColor: 'transparent' },

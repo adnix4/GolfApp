@@ -199,12 +199,12 @@ export default function EventSettingsScreen() {
           >
             {extracting
               ? <ActivityIndicator color="#fff" />
-              : <Text style={styles.extractBtnText}>Fetch Brand</Text>}
+              : <Text style={[styles.extractBtnText, { color: theme.buttonLabel }]}>Fetch Brand</Text>}
           </Pressable>
         </View>
-        {extractErr && <Text style={[styles.uploadErr, { marginTop: spacing[2] }]}>{extractErr}</Text>}
+        {extractErr && <Text style={[styles.uploadErr, { color: theme.statusText.danger }, { marginTop: spacing[2] }]}>{extractErr}</Text>}
         {extractedFrom && !extractErr && (
-          <Text style={[styles.hint, { color: '#1e8449', marginTop: spacing[2] }]}>
+          <Text style={[styles.hint, { color: theme.mutedText }, { color: '#1e8449', marginTop: spacing[2] }]}>
             ✓ Suggested from {extractedFrom}. Review the logo and colors below, then Save.
           </Text>
         )}
@@ -230,7 +230,7 @@ export default function EventSettingsScreen() {
 
           {!!logoUrl && <LogoSizeHint uri={logoSrc} />}
 
-          {uploadErr && <Text style={styles.uploadErr}>{uploadErr}</Text>}
+          {uploadErr && <Text style={[styles.uploadErr, { color: theme.statusText.danger }]}>{uploadErr}</Text>}
 
           {Platform.OS === 'web' && (
             uploading ? (
@@ -318,7 +318,7 @@ export default function EventSettingsScreen() {
                 onPress={() => { setHasTheme(false); setColors({ ...ECO_GREEN_DEFAULT }); }}
                 style={[styles.resetBtn, { borderColor: status.danger }]}
               >
-                <Text style={[styles.resetBtnText, { color: status.dangerText }]}>Clear (use org)</Text>
+                <Text style={[styles.resetBtnText, { color: theme.statusText.danger }]}>Clear (use org)</Text>
               </Pressable>
             )}
             <Pressable accessibilityRole="button"
@@ -356,7 +356,7 @@ export default function EventSettingsScreen() {
       >
         {saving
           ? <ActivityIndicator color="#fff" />
-          : <Text style={styles.saveBtnText}>Save Event Branding</Text>}
+          : <Text style={[styles.saveBtnText, { color: theme.buttonLabel }]}>Save Event Branding</Text>}
       </Pressable>
       <SaveStatus saved={saved.message} error={saveError} />
 
@@ -482,7 +482,7 @@ const styles = StyleSheet.create({
 
   fieldWrap:    { marginBottom: spacing[1] },
   textArea:     { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing[4], paddingVertical: spacing[3], fontSize: fontSize.lg, backgroundColor: '#fafafa', minHeight: 100, textAlignVertical: 'top' },
-  hint:         { fontSize: fontSize.xs, marginTop: spacing[1], color: neutral.mutedText },
+  hint:         { fontSize: fontSize.xs, marginTop: spacing[1], },
 
   extractRow:    { flexDirection: 'row', alignItems: 'stretch', gap: spacing[2] },
   extractBtn:    { paddingHorizontal: spacing[5], borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', minWidth: 120 },
@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
 
   logoPreview:  { marginTop: spacing[2], marginBottom: spacing[2], height: 80, backgroundColor: '#f5f5f5', borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   logoImg:      { width: '100%', height: 80 },
-  uploadErr:    { color: status.dangerText, fontSize: fontSize.xs, marginBottom: spacing[1] },
+  uploadErr:    { fontSize: fontSize.xs, marginBottom: spacing[1] },
   uploadBtn:    { marginTop: spacing[2], borderWidth: 1.5, borderRadius: radius.md, paddingVertical: spacing[3], paddingHorizontal: spacing[4], alignItems: 'center', alignSelf: 'flex-start' },
   uploadBtnText:{ fontSize: fontSize.md, fontWeight: '700' },
 

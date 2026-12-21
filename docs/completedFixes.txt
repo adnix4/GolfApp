@@ -193,6 +193,31 @@ AX4b. LABELS ON STATUS AND GREY FILLS (2026-12-21, PR #242) — the contrast
      3:1 on a brand header (mobile scoring header, web scoreboard Live/Final;
      1.6:1 on the default green). Sponsor tier badges show their colours
      (case mismatch had made them all grey). Group 2 left as AX8.
+AX7. SCORER STATUS BAR ICONS (2026-12-21) — nothing rendered expo-status-bar,
+     so Android drew white icons on the cream page. The root layout now sets
+     them from the page colour, the (scoring) layout from whatever paints the
+     top inset (test-mode / pre-scoring / offline banner, else the page), and
+     the QR screen light (statusBarStyleOn in apps/mobile/src/lib/statusBar.ts).
+     Seen on the emulator: dark on the default and a grey surface, light under
+     the offline banner and dark again when it clears.
+AX8. STATUS AND MUTED TEXT ON THE BRAND SURFACE (2026-12-21) — colour group 2.
+     buildThemeContext derives theme.statusText.* and theme.mutedText from the
+     event surface (surfaceText() in brand.ts: readableOn at 4.5:1 when the
+     surface is light; a dark brandPriority surface keeps the white-referenced
+     shades, since the same text also sits on white cards and modals). About
+     150 text uses across mobile, admin and packages/ui moved to them; fills
+     stay fixed. Darkening only ever raises contrast on white and the pale
+     tinted boxes, so the swap is safe everywhere a light surface is. Pressed
+     buttons no longer flash the raw accent under a white label (2.7:1 on the
+     default Sage): theme.buttonPressed / ctaPressed pull it toward the fill
+     until the label reads. White labels on Primary / Action / Accent fills use
+     buttonLabel / ctaLabel (white on the grey disabled fill). A test shows
+     every palette the save gate accepts gives a white buttonLabel, so the
+     Primary swap only changes brandPriority palettes; Action is not gated,
+     so pale Action buttons were the live bug. Placeholders sit on
+     neutral.inputBg (#fafafa, 4.63:1), not on the surface, so they were left.
+     Correction: the default surface is #f4f7de, where successText is 4.62:1;
+     the 4.44 in the original write-up was measured on #f4f1de.
 AX5. MESSAGE TIMING — status messages stay at least 6 s (useTimedMessage),
      are announced through a live region, and sit under the button that
      caused them; lint rule.

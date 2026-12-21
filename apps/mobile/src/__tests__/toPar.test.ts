@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { getContrastRatio, status } from '@gfp/theme';
+import { ECO_GREEN_DEFAULT, buildThemeContext, getContrastRatio, status } from '@gfp/theme';
 import { chipSpeech, formatToPar, spokenToPar, toParColor } from '../lib/toPar';
 
-const MUTED = '#4b5563';
 
 describe('formatToPar', () => {
   it('writes even par as E, not 0', () => {
@@ -26,27 +25,37 @@ describe('formatToPar', () => {
 });
 
 describe('toParColor', () => {
+  const theme = buildThemeContext(ECO_GREEN_DEFAULT);
+
   it('greens an under-par score and reds an over-par one', () => {
-    expect(toParColor(-2, MUTED)).toBe(status.successText);
-    expect(toParColor(3, MUTED)).toBe(status.dangerText);
+    expect(toParColor(-2, theme)).toBe(theme.statusText.success);
+    expect(toParColor(3, theme)).toBe(theme.statusText.danger);
   });
 
   // The status FILLS (#27ae60, #e74c3c) were used here and are 2.87 / 3.82:1.
   it('is readable as text on white', () => {
-    expect(getContrastRatio(toParColor(-1, MUTED), '#ffffff')).toBeGreaterThanOrEqual(4.5);
-    expect(getContrastRatio(toParColor(1, MUTED), '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(toParColor(-1, theme), '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(toParColor(1, theme), '#ffffff')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // AX8: on a grey surface at the save gate's floor the fixed shades fail.
+  it('is readable on a dull surface', () => {
+    const grey = buildThemeContext({ ...ECO_GREEN_DEFAULT, surface: '#a8a8a8' });
+    expect(getContrastRatio(toParColor(-1, grey), '#a8a8a8')).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(toParColor(1, grey), '#a8a8a8')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('mutes even par and no score', () => {
-    expect(toParColor(0, MUTED)).toBe(MUTED);
-    expect(toParColor(null, MUTED)).toBe(MUTED);
+    expect(toParColor(0, theme)).toBe(theme.mutedText);
+    expect(toParColor(null, theme)).toBe(theme.mutedText);
   });
 
-  // The theming contract keeps these two fixed rather than deriving them from
-  // the brand palette — "under par" must never read as a warning.
-  it('does not take its colors from the passed theme value', () => {
-    expect(toParColor(-1, '#ff00ff')).toBe(status.successText);
-    expect(toParColor(1, '#ff00ff')).toBe(status.dangerText);
+  // The theming contract keeps these two away from the brand colours: a
+  // primary must never make "under par" read as a warning.
+  it('stays green and red whatever the brand', () => {
+    const red = buildThemeContext({ ...ECO_GREEN_DEFAULT, primary: '#8b0000', action: '#ff00ff' });
+    expect(toParColor(-1, red)).toBe(status.successText);
+    expect(toParColor(1, red)).toBe(status.dangerText);
   });
 });
 

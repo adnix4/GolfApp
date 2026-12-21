@@ -12,7 +12,7 @@ import { useSponsorList } from '@/lib/queries';
 import { UPLOAD_ABORTED } from '@/lib/upload';
 import { UploadProgress } from '@/components/UploadProgress';
 import { confirmAction } from '@/lib/confirmAction';
-import { fontSize, radius, spacing, status, neutral } from '@gfp/theme';
+import { fontSize, radius, spacing, neutral } from '@gfp/theme';
 
 const TIER_OPTIONS = ['title', 'gold', 'hole', 'silver', 'bronze'] as const;
 const TIER_COLOR: Record<string, string> = {
@@ -185,7 +185,7 @@ export default function SponsorsScreen() {
                     <Text style={[styles.url, { color: theme.actionText }]} numberOfLines={1}>{s.websiteUrl}</Text>
                   )}
                   {s.donationAmountCents != null && s.donationAmountCents > 0 && (
-                    <Text style={[styles.donationAmt, { color: status.successText }]}>
+                    <Text style={[styles.donationAmt, { color: theme.statusText.success }]}>
                       {formatCentsShort(s.donationAmountCents)} donation
                     </Text>
                   )}
@@ -214,7 +214,7 @@ export default function SponsorsScreen() {
                     style={styles.deleteBtn}
                     onPress={() => handleDelete(s)}
                   >
-                    <Text style={styles.deleteBtnText}>Delete</Text>
+                    <Text style={[styles.deleteBtnText, { color: theme.statusText.danger }]}>Delete</Text>
                   </Pressable>
                 </View>
               </View>
@@ -423,8 +423,8 @@ function SponsorFormModal({ visible, eventId, initialData, onClose, onSaved }: S
                 label="Uploading logo"
               />
             )}
-            <Text style={styles.formatHint}>PNG recommended — transparent background, at least 512px wide. SVG and ICO are converted automatically.</Text>
-            <Text style={styles.orText}>— or paste a URL —</Text>
+            <Text style={[styles.formatHint, { color: theme.mutedText }]}>PNG recommended — transparent background, at least 512px wide. SVG and ICO are converted automatically.</Text>
+            <Text style={[styles.orText, { color: theme.mutedText }]}>— or paste a URL —</Text>
             <TextInput
               accessibilityLabel="Logo URL"
               style={c.input}
@@ -438,7 +438,7 @@ function SponsorFormModal({ visible, eventId, initialData, onClose, onSaved }: S
                 catches URLs that end in the extension — the logo that prompted
                 all this was an SVG served with no extension at all. */}
             {/\.(svg|ico)(\?|#|$)/i.test(logoUrl.trim()) && (
-              <Text style={styles.formatWarn}>
+              <Text style={[styles.formatWarn, { color: theme.statusText.warning }]}>
                 This looks like an SVG/ICO. It will be converted to PNG when you save.
               </Text>
             )}
@@ -559,7 +559,7 @@ const styles = StyleSheet.create({
   editBtn: { borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: spacing[3], paddingVertical: spacing[1] },
   editBtnText: { fontSize: fontSize.xs, fontWeight: '600' },
   deleteBtn: { paddingHorizontal: spacing[3], paddingVertical: spacing[1] },
-  deleteBtnText: { fontSize: fontSize.xs, fontWeight: '600', color: status.dangerText },
+  deleteBtnText: { fontSize: fontSize.xs, fontWeight: '600', },
   modal:    { width: '100%', maxWidth: 480, backgroundColor: '#fff', borderRadius: radius.xl, padding: spacing[8], maxHeight: '90%' },
   modalScroll: { maxHeight: 500 },
   pillRow: { marginBottom: spacing[1] },
@@ -576,7 +576,7 @@ const styles = StyleSheet.create({
   uploadBtn: { borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: spacing[4], paddingVertical: spacing[2] },
   uploadBtnText: { fontSize: fontSize.sm, fontWeight: '700' },
   fileNameText: { flex: 1, fontSize: fontSize.xs, color: '#555' },
-  orText: { textAlign: 'center', color: neutral.mutedText, fontSize: fontSize.xs, marginVertical: spacing[2] },
-  formatHint: { color: neutral.mutedText, fontSize: fontSize.xs, lineHeight: 16, marginTop: spacing[2] },
-  formatWarn: { color: status.warningText, fontSize: fontSize.xs, lineHeight: 16, marginTop: spacing[1] },
+  orText: { textAlign: 'center', fontSize: fontSize.xs, marginVertical: spacing[2] },
+  formatHint: { fontSize: fontSize.xs, lineHeight: 16, marginTop: spacing[2] },
+  formatWarn: { fontSize: fontSize.xs, lineHeight: 16, marginTop: spacing[1] },
 });

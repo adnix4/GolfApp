@@ -29,7 +29,7 @@ import { describeBidError } from '@/lib/bidMessages';
 import {
   canQueueOffline, enqueueBid, isTransientFailure, newRequestId, useBidQueue, QUEUE_MAX_AGE_MS,
 } from '@/lib/bidQueue';
-import { fontSize, minTouchTarget, radius, spacing, status, neutral } from '@gfp/theme';
+import { fontSize, minTouchTarget, radius, spacing, status, neutral, type ThemeContextValue } from '@gfp/theme';
 
 type Tab = 'items' | 'history' | 'live';
 
@@ -41,14 +41,12 @@ const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5000';
 type AuctionSnapshot = { items: AuctionItemDto[]; session: AuctionSessionDto | null };
 
 /**
- * How the item's current price reads to THIS golfer: the status text shades,
- * which hold 4.5:1 on white (the old #27ae60 green was 2.87:1).
+ * How the item's current price reads to THIS golfer: the status text shades
+ * darkened for the org surface (the old #27ae60 green was 2.87:1 on white).
  */
-const TONE_COLOR: Record<BidTone, string> = {
-  winning: status.successText,
-  outbid:  status.dangerText,
-  none:    '#1a1a1a',
-};
+function toneColor(tone: BidTone, theme: ThemeContextValue): string {
+  return tone === 'winning' ? theme.statusText.success : tone === 'outbid' ? theme.statusText.danger : '#1a1a1a';
+}
 
 // Full-screen photo viewer. Window-based sizing (not % of parent) so the photo
 // always fits the view; the ScrollView catches any remaining overflow. Rendered
@@ -428,7 +426,7 @@ export default function AuctionScreen() {
 
   if (!eventId) return (
     <View style={styles.center}>
-      <Text style={{ color: neutral.mutedText }}>No active event session.</Text>
+      <Text style={{ color: theme.mutedText }}>No active event session.</Text>
     </View>
   );
 
@@ -443,14 +441,14 @@ export default function AuctionScreen() {
       {/* Load error banner */}
       {loadError && (
         <View style={styles.errorBanner}>
-          <Text style={styles.errorBannerText}>Could not load auction data. Pull down to retry.</Text>
+          <Text style={[styles.errorBannerText, { color: theme.statusText.danger }]}>Could not load auction data. Pull down to retry.</Text>
         </View>
       )}
 
       {/* Bids confirmed offline, not yet sent */}
       {queuedBids.length > 0 && (
         <View style={styles.paymentWarning}>
-          <Text style={styles.paymentWarningText}>
+          <Text style={[styles.paymentWarningText, { color: theme.statusText.warning }]}>
             ⏳ {queuedBids.length === 1 ? '1 bid is' : `${queuedBids.length} bids are`} waiting
             to send — {queuedBids.length === 1 ? 'it goes' : 'they go'} out when you're back online.
           </Text>
@@ -472,7 +470,7 @@ export default function AuctionScreen() {
             <Text style={styles.wonBannerText}>
               🎉 {wonLine}
             </Text>
-            <Text style={styles.wonBannerLink}>
+            <Text style={[styles.wonBannerLink, { color: theme.statusText.success }]}>
               {cart.outstandingCents > 0 ? 'Check Out →' : 'View →'}
             </Text>
           </View>
@@ -491,10 +489,10 @@ export default function AuctionScreen() {
           accessibilityHint="Or check in at the registration desk"
         >
           <View style={styles.paymentWarningRow}>
-            <Text style={styles.paymentWarningText}>
+            <Text style={[styles.paymentWarningText, { color: theme.statusText.warning }]}>
               Add a card to bid — or check in at the registration desk.
             </Text>
-            <Text style={styles.paymentWarningLink}>Set Up →</Text>
+            <Text style={[styles.paymentWarningLink, { color: theme.statusText.warning }]}>Set Up →</Text>
           </View>
         </Pressable>
       )}
@@ -502,7 +500,7 @@ export default function AuctionScreen() {
       {/* Checked in without a card — bidding is open, say so */}
       {bidsUnlockedByCheckIn && (
         <View style={styles.checkedInNotice}>
-          <Text style={styles.checkedInNoticeText}>
+          <Text style={[styles.checkedInNoticeText, { color: theme.statusText.success }]}>
             You're checked in — no card needed to bid.
           </Text>
         </View>
@@ -575,7 +573,7 @@ export default function AuctionScreen() {
                       <>
                         {/* Pledges stack rather than compete, so this stays the
                             green "money raised" line for everyone. */}
-                        <Text style={{ color: status.successText, fontWeight: '700', marginTop: spacing[1] }}>
+                        <Text style={{ color: theme.statusText.success, fontWeight: '700', marginTop: spacing[1] }}>
                           Raised: {fmt(item.totalRaisedCents)}
                           {item.goalCents ? ` / ${fmt(item.goalCents)}` : ''}
                         </Text>
@@ -593,7 +591,7 @@ export default function AuctionScreen() {
                             colour alone is invisible to a colour-blind golfer
                             and weak in sunlight on a phone. */}
                         <Text
-                          style={{ color: TONE_COLOR[tone], fontWeight: '700', marginTop: spacing[1] }}
+                          style={{ color: toneColor(tone, theme), fontWeight: '700', marginTop: spacing[1] }}
                           accessibilityLabel={
                             `Current bid ${fmt(item.currentHighBidCents)}`
                             + (tone === 'winning' ? ', you are winning'
@@ -611,7 +609,7 @@ export default function AuctionScreen() {
                             : {fmt(mine.amountCents)}
                           </Text>
                         )}
-                        <Text style={{ color: neutral.mutedText, fontSize: fontSize.xs, marginTop: spacing[0.5] }}>
+                        <Text style={{ color: theme.mutedText, fontSize: fontSize.xs, marginTop: spacing[0.5] }}>
                           min increment: {fmt(item.bidIncrementCents)}
                         </Text>
                       </>
@@ -622,7 +620,7 @@ export default function AuctionScreen() {
             );
           }}
           ListEmptyComponent={
-            <Text style={{ textAlign: 'center', color: neutral.mutedText, marginTop: spacing[10] }}>
+            <Text style={{ textAlign: 'center', color: theme.mutedText, marginTop: spacing[10] }}>
               No open auction items.
             </Text>
           }
@@ -640,7 +638,7 @@ export default function AuctionScreen() {
               <Text style={{ color: '#555', marginBottom: spacing[3] }}>{currentLiveItem.description}</Text>
               <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
                 <Text style={{ fontSize: fontSize.sm, color: theme.mutedText }}>Called Amount</Text>
-                <Text style={{ fontSize: 36, fontWeight: '900', color: status.successText }}>
+                <Text style={{ fontSize: 36, fontWeight: '900', color: theme.statusText.success }}>
                   {fmt(liveSession.currentCalledAmountCents)}
                 </Text>
               </View>
@@ -669,7 +667,7 @@ export default function AuctionScreen() {
               </Pressable>
               <LiveRegion message={handRaised.message}>
                 {handRaised.message && (
-                  <Text style={[styles.raiseHandNote, { color: status.successText }]}>{handRaised.message}</Text>
+                  <Text style={[styles.raiseHandNote, { color: theme.statusText.success }]}>{handRaised.message}</Text>
                 )}
               </LiveRegion>
 
@@ -698,16 +696,16 @@ export default function AuctionScreen() {
                   onPress={() => handleBid(currentLiveItem)}
                   disabled={bidding || cardRequired}
                 >
-                  {bidding ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.bidBtnText}>Bid</Text>}
+                  {bidding ? <ActivityIndicator color="#fff" size="small" /> : <Text style={[styles.bidBtnText, { color: cardRequired ? '#fff' : theme.buttonLabel }]}>Bid</Text>}
                 </Pressable>
               </View>
               <LiveRegion message={bidError}>
-                {bidError && <Text style={styles.bidError}>{bidError}</Text>}
+                {bidError && <Text style={[styles.bidError, { color: theme.statusText.danger }]}>{bidError}</Text>}
               </LiveRegion>
             </View>
           ) : (
             <View style={styles.center}>
-              <Text style={{ color: neutral.mutedText, fontSize: fontSize.lg }}>
+              <Text style={{ color: theme.mutedText, fontSize: fontSize.lg }}>
                 {liveSession?.isActive
                   ? 'Waiting for the host to call the next item…'
                   : 'No live auction is active right now.'}
@@ -723,7 +721,7 @@ export default function AuctionScreen() {
           data={history}
           ListHeaderComponent={historyError ? (
             <View style={[styles.errorBanner, { marginBottom: spacing[3] }]}>
-              <Text style={styles.errorBannerText}>
+              <Text style={[styles.errorBannerText, { color: theme.statusText.danger }]}>
                 Could not refresh your bids. Showing the last ones we loaded.
               </Text>
             </View>
@@ -738,13 +736,13 @@ export default function AuctionScreen() {
                     the golfer set, not what the item is going for. */}
                 {usesProxyBidding(item.auctionType) ? 'max ' : ''}{fmt(item.amountCents)} · {item.status}
               </Text>
-              <Text style={{ color: neutral.mutedText, fontSize: fontSize.xxs, marginTop: spacing[0.5] }}>
+              <Text style={{ color: theme.mutedText, fontSize: fontSize.xxs, marginTop: spacing[0.5] }}>
                 {formatDateTime(item.placedAt)}
               </Text>
             </View>
           )}
           ListEmptyComponent={
-            <Text style={{ textAlign: 'center', color: neutral.mutedText, marginTop: spacing[10] }}>
+            <Text style={{ textAlign: 'center', color: theme.mutedText, marginTop: spacing[10] }}>
               You haven't placed any bids yet.
             </Text>
           }
@@ -835,7 +833,7 @@ export default function AuctionScreen() {
                                 bidAmt === denomValue && { backgroundColor: theme.colors.primary },
                               ]}
                             >
-                              <Text style={{ color: bidAmt === denomValue ? '#fff' : theme.colors.primary, fontWeight: '700' }}>
+                              <Text style={{ color: bidAmt === denomValue ? theme.buttonLabel : theme.colors.primary, fontWeight: '700' }}>
                                 {fmt(d)}
                               </Text>
                             </Pressable>
@@ -858,7 +856,7 @@ export default function AuctionScreen() {
                         proxy item the number entered is a ceiling, and the item
                         will sit well below it until someone pushes. */}
                     {usesProxyBidding(liveSelectedItem.auctionType) && (
-                      <Text style={{ color: neutral.mutedText }}>
+                      <Text style={{ color: theme.mutedText }}>
                         {'\n'}Enter your maximum — we bid only enough to keep you
                         in front, in {fmt(liveSelectedItem.bidIncrementCents)} steps,
                         and never more than your maximum.
@@ -892,14 +890,14 @@ export default function AuctionScreen() {
                   >
                     {bidding
                       ? <ActivityIndicator color="#fff" size="small" />
-                      : <Text style={styles.bidBtnText}>
+                      : <Text style={[styles.bidBtnText, { color: cardRequired ? '#fff' : theme.buttonLabel }]}>
                           {isDonationItem(liveSelectedItem.auctionType) ? 'Pledge' : 'Bid'}
                         </Text>}
                   </Pressable>
                 </View>
 
                 <LiveRegion message={bidError}>
-                  {bidError && <Text style={styles.bidError}>{bidError}</Text>}
+                  {bidError && <Text style={[styles.bidError, { color: theme.statusText.danger }]}>{bidError}</Text>}
                 </LiveRegion>
 
                 {/* Buy it now (U6): offered until a bid reaches 75% of the
@@ -908,7 +906,7 @@ export default function AuctionScreen() {
                   <View style={styles.buyNowBox}>
                     <Text style={styles.bidLabel}>
                       Buy it now for {fmt(liveSelectedItem.buyNowPriceCents)} and the bidding ends.
-                      <Text style={{ color: neutral.mutedText }}>
+                      <Text style={{ color: theme.mutedText }}>
                         {'\n'}Offered until a bid reaches {fmt(buyNowThresholdCents(liveSelectedItem.buyNowPriceCents))}
                         {liveSelectedItem.auctionType === 'Live' ? ' or the live auction starts' : ''}.
                       </Text>
@@ -931,7 +929,7 @@ export default function AuctionScreen() {
                   style={[styles.cancelBtn]}
                   onPress={() => { setSelectedItem(null); setBidError(null); }}
                 >
-                  <Text style={{ color: neutral.mutedText }}>Cancel</Text>
+                  <Text style={{ color: theme.mutedText }}>Cancel</Text>
                 </Pressable>
 
                 {/* Nested instance — a modal-in-modal is the only reliable way
@@ -984,7 +982,7 @@ const styles = StyleSheet.create({
   bidBtn:      { paddingHorizontal: spacing[5], paddingVertical: spacing[3], borderRadius: radius.md, justifyContent: 'center' },
   bidBtnText:  { color: '#fff', fontWeight: '700', fontSize: fontSize.lg },
   bidLabel:    { color: '#555', fontSize: fontSize.md, marginBottom: spacing[2] },
-  bidError:    { color: status.dangerText, fontSize: fontSize.sm, fontWeight: '600', marginTop: spacing[3] },
+  bidError:    { fontSize: fontSize.sm, fontWeight: '600', marginTop: spacing[3] },
   denomRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginBottom: spacing[3] },
   denomBtn:    { paddingHorizontal: spacing[4], paddingVertical: spacing[3], borderRadius: radius.md, borderWidth: 1.5, borderColor: status.success },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
@@ -1011,15 +1009,15 @@ const styles = StyleSheet.create({
   raiseHandText: { color: '#fff', fontWeight: '800', fontSize: fontSize.xl },
   raiseHandNote: { fontSize: fontSize.sm, fontWeight: '600', textAlign: 'center', marginTop: spacing[2] },
   errorBanner: { backgroundColor: status.dangerBg, borderLeftWidth: 3, borderLeftColor: status.danger, padding: spacing[3] },
-  errorBannerText: { color: status.dangerText, fontSize: fontSize.sm },
+  errorBannerText: { fontSize: fontSize.sm },
   paymentWarning:    { backgroundColor: '#fff8e1', borderLeftWidth: 3, borderLeftColor: status.warning, padding: spacing[3] },
   paymentWarningRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[2] },
-  paymentWarningText: { color: status.warningText, fontSize: fontSize.sm, flex: 1 },
-  paymentWarningLink: { color: status.warningText, fontSize: fontSize.sm, fontWeight: '700' },
+  paymentWarningText: { fontSize: fontSize.sm, flex: 1 },
+  paymentWarningLink: { fontSize: fontSize.sm, fontWeight: '700' },
   // Green, not amber: winning is good news, and it must not read as another warning.
   wonBanner:     { backgroundColor: '#ecfdf5', borderLeftWidth: 3, borderLeftColor: '#10b981', padding: spacing[3] },
   wonBannerText: { color: '#065f46', fontSize: fontSize.sm, fontWeight: '600', flex: 1 },
-  wonBannerLink: { color: status.successText, fontSize: fontSize.sm, fontWeight: '700' },
+  wonBannerLink: { fontSize: fontSize.sm, fontWeight: '700' },
   checkedInNotice:     { backgroundColor: '#eafaf1', borderLeftWidth: 3, borderLeftColor: status.success, padding: spacing[3] },
-  checkedInNoticeText: { color: status.successText, fontSize: fontSize.sm },
+  checkedInNoticeText: { fontSize: fontSize.sm },
 });

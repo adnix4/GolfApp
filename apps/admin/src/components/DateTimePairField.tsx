@@ -9,7 +9,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useTheme } from '@gfp/ui';
 import { DateTimeField } from './DateTimeField';
 import type { PickerErrors } from '@/lib/dateTime';
-import { fontSize, spacing, neutral, status } from '@gfp/theme';
+import { fontSize, spacing } from '@gfp/theme';
 
 const ERROR_RED = '#e74c3c';
 
@@ -35,7 +35,7 @@ export function DateTimePairField({
     <View>
       <View style={styles.row}>
         <View style={styles.dateCol}>
-          <Text style={styles.subLabel}>Date</Text>
+          <Text style={[styles.subLabel, { color: theme.mutedText }]}>Date</Text>
           <DateTimeField
             mode="date"
             value={date}
@@ -46,10 +46,10 @@ export function DateTimePairField({
             borderColor={errors.date ? ERROR_RED : theme.colors.accent}
             accessibilityLabel={`${label} date`}
           />
-          {!!errors.date && <Text style={styles.error}>{errors.date}</Text>}
+          {!!errors.date && <Text style={[styles.error, { color: theme.statusText.danger }]}>{errors.date}</Text>}
         </View>
         <View style={styles.timeCol}>
-          <Text style={styles.subLabel}>Time</Text>
+          <Text style={[styles.subLabel, { color: theme.mutedText }]}>Time</Text>
           <DateTimeField
             mode="time"
             value={time}
@@ -59,7 +59,7 @@ export function DateTimePairField({
             borderColor={errors.time ? ERROR_RED : theme.colors.accent}
             accessibilityLabel={`${label} time`}
           />
-          {!!errors.time && <Text style={styles.error}>{errors.time}</Text>}
+          {!!errors.time && <Text style={[styles.error, { color: theme.statusText.danger }]}>{errors.time}</Text>}
         </View>
       </View>
       {clearable && !!(date || time) && !disabled && (
@@ -82,11 +82,10 @@ const styles = StyleSheet.create({
   subLabel: {
     fontSize: fontSize.xxs,
     fontWeight: '600',
-    color: neutral.mutedText,
     marginBottom: spacing[1],
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  error: { fontSize: fontSize.xs, color: status.dangerText, marginTop: spacing[1], marginLeft: spacing[0.5] },
+  error: { fontSize: fontSize.xs, marginTop: spacing[1], marginLeft: spacing[0.5] },
   clear: { fontSize: fontSize.xs, fontWeight: '600', marginTop: spacing[2], textDecorationLine: 'underline' },
 });

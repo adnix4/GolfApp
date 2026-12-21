@@ -322,7 +322,7 @@ export default function AuctionScreen() {
             </Pressable>
           )}
           <Pressable accessibilityRole="button" style={[styles.btn, { backgroundColor: theme.colors.primary }]} onPress={openCreate}>
-            <Text style={styles.btnText}>+ Add Item</Text>
+            <Text style={[styles.btnText, { color: theme.buttonLabel }]}>+ Add Item</Text>
           </Pressable>
         </View>
       </View>
@@ -377,7 +377,7 @@ export default function AuctionScreen() {
                     : `Starting: ${fmt(item.startingBidCents)} · High bid: ${fmt(item.currentHighBidCents)}`}
                 </Text>
                 {item.closesAt && (
-                  <Text style={{ color: neutral.mutedText, fontSize: fontSize.xs, marginTop: spacing[0.5] }}>
+                  <Text style={{ color: theme.mutedText, fontSize: fontSize.xs, marginTop: spacing[0.5] }}>
                     Closes: {formatDateTime(item.closesAt)}
                   </Text>
                 )}
@@ -387,14 +387,14 @@ export default function AuctionScreen() {
                   <Text style={{ color: theme.colors.primary, fontSize: fontSize.sm, fontWeight: '600' }}>Edit</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Cancel ${item.title}`} onPress={() => handleDelete(item)} style={[styles.smallBtn, { borderColor: status.danger, marginTop: spacing[2] }]}>
-                  <Text style={{ color: status.dangerText, fontSize: fontSize.sm, fontWeight: '600' }}>Cancel</Text>
+                  <Text style={{ color: theme.statusText.danger, fontSize: fontSize.sm, fontWeight: '600' }}>Cancel</Text>
                 </Pressable>
               </View>
             </View>
           </View>
         )}
         ListEmptyComponent={
-          <Text style={{ textAlign: 'center', color: neutral.mutedText, marginTop: spacing[10] }}>
+          <Text style={{ textAlign: 'center', color: theme.mutedText, marginTop: spacing[10] }}>
             No auction items yet. Tap "+ Add Item" to create one.
           </Text>
         }
@@ -423,7 +423,7 @@ export default function AuctionScreen() {
             placeholder="Signed golf bag, spa package, etc."
             placeholderTextColor={neutral.placeholder}
           />
-          {fieldErrors.title && <Text style={styles.fieldError}>{fieldErrors.title}</Text>}
+          {fieldErrors.title && <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{fieldErrors.title}</Text>}
 
           {/* Description */}
           <Text style={styles.label}>Description</Text>
@@ -464,7 +464,7 @@ export default function AuctionScreen() {
               placeholderTextColor={neutral.placeholder}
             />
           </View>
-          {fieldErrors.startingBid && <Text style={styles.fieldError}>{fieldErrors.startingBid}</Text>}
+          {fieldErrors.startingBid && <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{fieldErrors.startingBid}</Text>}
 
           {/* Bid Increment (silent/live only) */}
           {(form.auctionType === 'Silent' || form.auctionType === 'Live') && (
@@ -508,7 +508,7 @@ export default function AuctionScreen() {
                   placeholderTextColor={neutral.placeholder}
                 />
               </View>
-              {fieldErrors.buyNowPrice && <Text style={styles.fieldError}>{fieldErrors.buyNowPrice}</Text>}
+              {fieldErrors.buyNowPrice && <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{fieldErrors.buyNowPrice}</Text>}
               <Text style={styles.fieldHint}>
                 Golfers can buy it at this price until a bid reaches {BUY_NOW_WITHDRAW_PERCENT}% of it; then
                 buy-now is withdrawn for everyone. A bid never buys the item on its own.
@@ -580,11 +580,11 @@ export default function AuctionScreen() {
             placeholder="0 = first"
             placeholderTextColor={neutral.placeholder}
           />
-          {fieldErrors.displayOrder && <Text style={styles.fieldError}>{fieldErrors.displayOrder}</Text>}
+          {fieldErrors.displayOrder && <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{fieldErrors.displayOrder}</Text>}
 
           {/* Photos */}
           <Text style={styles.label}>Photos</Text>
-          <Text style={styles.formatHint}>
+          <Text style={[styles.formatHint, { color: theme.mutedText }]}>
             PNG or JPEG recommended. Uploads are converted to PNG so they render
             on the scorer as well as the web.
           </Text>
@@ -641,7 +641,7 @@ export default function AuctionScreen() {
               disabled={saving}
               style={[styles.btn, { backgroundColor: theme.colors.primary, flex: 1 }, saving && { opacity: 0.6 }]}
             >
-              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Save</Text>}
+              {saving ? <ActivityIndicator color="#fff" /> : <Text style={[styles.btnText, { color: theme.buttonLabel }]}>Save</Text>}
             </Pressable>
           </View>
         </ScrollView>
@@ -683,7 +683,7 @@ const styles = StyleSheet.create({
   label:   { fontSize: fontSize.sm, fontWeight: '600', marginTop: spacing[4], marginBottom: spacing[1], color: '#333' },
   input:   { borderColor: '#ddd' },   // over c.input: a neutral border, not the accent
   inputError: { borderColor: status.danger, backgroundColor: status.dangerBg },
-  fieldError: { color: status.dangerText, fontSize: fontSize.xs, marginTop: spacing[1] },
+  fieldError: { fontSize: fontSize.xs, marginTop: spacing[1] },
   fieldHint:  { color: '#6b7280', fontSize: fontSize.xs, marginTop: spacing[1] },
   // Amber, not red: nothing here blocks the save.
   fieldWarning: {
@@ -699,7 +699,7 @@ const styles = StyleSheet.create({
   modalContent: { padding: spacing[6], paddingBottom: 60 },
   modalBtnRow:  { flexDirection: 'row', marginTop: spacing[8] },
   photoGrid:     { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginTop: spacing[1] },
-  formatHint: { color: neutral.mutedText, fontSize: fontSize.xs, lineHeight: 16, marginBottom: spacing[2] },
+  formatHint: { fontSize: fontSize.xs, lineHeight: 16, marginBottom: spacing[2] },
   photoThumbWrap: { width: 72, height: 72, borderRadius: radius.md, overflow: 'hidden', position: 'relative' },
   photoThumb:    { width: 72, height: 72 },
   photoPending:  { backgroundColor: '#f0f0f0', justifyContent: 'center', alignItems: 'center', padding: spacing[1] },

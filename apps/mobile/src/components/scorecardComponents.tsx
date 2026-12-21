@@ -48,7 +48,7 @@ export function HoleInfoChip({ label, value, toPar }: {
       <View style={infoChipStyles.valueRow}>
         <Text style={[infoChipStyles.value, { color: theme.colors.primary }]}>{value}</Text>
         {showToPar && (
-          <Text style={[infoChipStyles.rel, { color: toParColor(toPar ?? null, theme.mutedText) }]}>
+          <Text style={[infoChipStyles.rel, { color: toParColor(toPar ?? null, theme) }]}>
             {formatToPar(toPar ?? null)}
           </Text>
         )}
@@ -71,7 +71,7 @@ export function ScoreChip({ grossScore, par }: { grossScore: number | null; par:
   const theme = useTheme();
   const rel      = grossScore !== null ? grossScore - par : null;
   const relLabel = formatToPar(rel);
-  const relColor = toParColor(rel, theme.mutedText);
+  const relColor = toParColor(rel, theme);
 
   return (
     <View style={[scoreChipStyles.chip, { backgroundColor: theme.colors.primary + '12', borderColor: theme.colors.primary + '40' }]}
@@ -418,7 +418,7 @@ export function ShotColumn({
         style={({ pressed }) => [
           shotColStyles.btn,
           btnStyle,
-          { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+          { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
           disabled && shotColStyles.btnDisabled,
         ]}
         accessibilityLabel={`Increase ${name}`}
@@ -442,7 +442,7 @@ export function ShotColumn({
         style={({ pressed }) => [
           shotColStyles.btn,
           btnStyle,
-          { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+          { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
           (disabled || value <= 0) && shotColStyles.btnDisabled,
         ]}
         accessibilityLabel={`Decrease ${name}`}

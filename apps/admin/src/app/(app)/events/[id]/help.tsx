@@ -356,7 +356,7 @@ export default function EventHelpScreen() {
         <View style={{ gap: spacing[2] }}>
           {TESTING_TIPS.map((tip, i) => (
             <View key={i} style={styles.tipRow}>
-              <Text style={[styles.tipIcon, { color: status.warningText }]}>→</Text>
+              <Text style={[styles.tipIcon, { color: theme.statusText.warning }]}>→</Text>
               <Text style={[styles.tipText, { color: theme.mutedText }]}>{tip}</Text>
             </View>
           ))}

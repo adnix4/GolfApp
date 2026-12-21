@@ -321,7 +321,7 @@ export default function EventOverviewScreen() {
                     >
                       {updating || checkingScores
                         ? <ActivityIndicator color="#fff" size="small" />
-                        : <Text style={styles.advanceBtnText}>{t.label}</Text>}
+                        : <Text style={[styles.advanceBtnText, { color: gated ? '#fff' : theme.buttonLabel }]}>{t.label}</Text>}
                     </Pressable>
                   );
                 })}
@@ -330,7 +330,7 @@ export default function EventOverviewScreen() {
                   onPress={() => handleStatusChange('Cancelled')}
                   disabled={updating || checkingScores}
                 >
-                  <Text style={styles.cancelBtnText}>Cancel Event</Text>
+                  <Text style={[styles.cancelBtnText, { color: theme.statusText.danger }]}>Cancel Event</Text>
                 </Pressable>
               </View>
             )}
@@ -490,8 +490,8 @@ function DraftSetupSection({ event, updating, seeding, onOpenEdit, onOpenCourse,
           ? <ActivityIndicator color="#fff" />
           : (
             <>
-              <Text style={styles.openRegBtnText}>Open Registration</Text>
-              <Text style={styles.openRegBtnSub}>
+              <Text style={[styles.openRegBtnText, { color: canOpen ? theme.buttonLabel : '#fff' }]}>Open Registration</Text>
+              <Text style={[styles.openRegBtnSub, { color: canOpen ? theme.buttonLabel : '#fff' }]}>
                 {canOpen
                   ? 'Golfers will see this tournament in the mobile app'
                   : 'Complete required steps above first'}
@@ -505,7 +505,7 @@ function DraftSetupSection({ event, updating, seeding, onOpenEdit, onOpenCourse,
         onPress={() => onAdvance('Cancelled')}
         disabled={updating}
       >
-        <Text style={styles.dangerLinkText}>Cancel this event</Text>
+        <Text style={[styles.dangerLinkText, { color: theme.statusText.danger }]}>Cancel this event</Text>
       </Pressable>
     </View>
   );
@@ -534,7 +534,7 @@ function ChecklistItem({ done, required, label, doneDetail, missingDetail, actio
           <Text style={[styles.checkLabel, { color: theme.colors.primary }]}>{label}</Text>
           {required && !done && (
             <View style={styles.requiredPill}>
-              <Text style={styles.requiredPillText}>Required</Text>
+              <Text style={[styles.requiredPillText, { color: theme.statusText.danger }]}>Required</Text>
             </View>
           )}
         </View>
@@ -670,7 +670,7 @@ function EditEventModal({ visible, event, onClose, onSaved }: EditEventModalProp
               editable={!loading}
               maxLength={200}
             />
-            {fieldErrors.name && <Text style={styles.fieldError}>{fieldErrors.name}</Text>}
+            {fieldErrors.name && <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{fieldErrors.name}</Text>}
 
             <Text style={c.fieldLabel}>Format</Text>
             <View accessibilityRole="radiogroup" style={styles.pillRow}>
@@ -720,7 +720,7 @@ function EditEventModal({ visible, event, onClose, onSaved }: EditEventModalProp
               editable={!loading}
             />
             {fieldErrors.entryFee
-              ? <Text style={styles.fieldError}>{fieldErrors.entryFee}</Text>
+              ? <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{fieldErrors.entryFee}</Text>
               : <Text style={[styles.fieldHint, { color: theme.mutedText }]}>Shown on the public event page and email ads; each golfer pays at registration.</Text>}
 
             <Text style={c.fieldLabel}>Start Date & Time</Text>
@@ -882,7 +882,7 @@ const styles = StyleSheet.create({
   },
   checkActionText: { fontSize: fontSize.xs, fontWeight: '700' },
   requiredPill:    { backgroundColor: '#fde8e8', borderRadius: radius.xs, paddingHorizontal: spacing[2], paddingVertical: spacing[0.5] },
-  requiredPillText: { fontSize: fontSize.xxs, fontWeight: '700', color: status.dangerText },
+  requiredPillText: { fontSize: fontSize.xxs, fontWeight: '700', },
   setupDivider:    { height: 1, backgroundColor: '#c8dff5', marginVertical: spacing[4] },
   blockingNote: {
     borderWidth: 1, borderRadius: radius.md, padding: spacing[3], marginBottom: spacing[3],
@@ -894,7 +894,7 @@ const styles = StyleSheet.create({
   openRegBtnText:  { fontSize: fontSize.xl, fontWeight: '800', color: '#fff' },
   openRegBtnSub:   { fontSize: fontSize.xxs, color: '#fff', marginTop: spacing[1] },
   dangerLink:      { alignItems: 'center', paddingTop: spacing[4] },
-  dangerLinkText:  { fontSize: fontSize.sm, color: status.dangerText, fontWeight: '500' },
+  dangerLinkText:  { fontSize: fontSize.sm, fontWeight: '500' },
   testDataSection: { borderWidth: 1, borderRadius: radius.md, padding: spacing[3], marginTop: spacing[1], gap: spacing[2] },
   testDataTitle:   { fontSize: fontSize.sm, fontWeight: '700' },
   testDataDesc:    { fontSize: fontSize.xs, lineHeight: 16 },
@@ -927,9 +927,9 @@ const styles = StyleSheet.create({
   overrideLink:     { marginTop: spacing[3], alignSelf: 'flex-start', paddingVertical: spacing[1] },
   overrideLinkText: { fontSize: fontSize.sm, fontWeight: '600', textDecorationLine: 'underline' },
   cancelBtn:      { paddingVertical: spacing[3], paddingHorizontal: spacing[4], borderRadius: radius.md, borderWidth: 1.5, borderColor: status.danger, alignItems: 'center' },
-  cancelBtnText:  { fontSize: fontSize.md, fontWeight: '600', color: status.dangerText },
+  cancelBtnText:  { fontSize: fontSize.md, fontWeight: '600', },
 
-  fieldError:     { color: status.dangerText, fontSize: fontSize.xs, marginTop: spacing[1], marginBottom: spacing[1] },
+  fieldError:     { fontSize: fontSize.xs, marginTop: spacing[1], marginBottom: spacing[1] },
   fieldHint:      { fontSize: fontSize.xxs, lineHeight: 15, marginTop: spacing[1] },
   modalScroll:    { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: spacing[5] },
   modal:          { width: '100%', maxWidth: 480, backgroundColor: '#fff', borderRadius: radius.xl, padding: spacing[8] },

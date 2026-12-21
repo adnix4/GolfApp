@@ -89,7 +89,7 @@ const EventRow = memo(function EventRow({
             {isOpeningReg
               ? <ActivityIndicator color="#fff" size="small" />
               : (
-                <Text style={styles.openRegBtnText}>
+                <Text style={[styles.openRegBtnText, { color: item.startAt ? theme.buttonLabel : '#fff' }]}>
                   {item.startAt ? 'Open Registration' : 'Set Start Date to Open Registration'}
                 </Text>
               )}
@@ -314,23 +314,23 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
       submitLabel="Create Event"
       loading={loading}
     >
-      <Text style={styles.requiredNote}>
-        <Text style={styles.requiredStar}>*</Text> Required fields
+      <Text style={[styles.requiredNote, { color: theme.mutedText }]}>
+        <Text style={[styles.requiredStar, { color: theme.statusText.danger }]}>*</Text> Required fields
       </Text>
 
       {submitError && (
               <View style={styles.submitErrorBox}>
-                <Text style={styles.submitErrorIcon}>⚠</Text>
-                <Text style={styles.submitErrorText}>{submitError}</Text>
+                <Text style={[styles.submitErrorIcon, { color: theme.statusText.danger }]}>⚠</Text>
+                <Text style={[styles.submitErrorText, { color: theme.statusText.danger }]}>{submitError}</Text>
               </View>
             )}
 
             {/* ── Event Name ── */}
             <View style={styles.fieldRow}>
               <Text style={[styles.fieldLabel, { color: theme.colors.primary }]}>
-                Event Name <Text style={styles.requiredStar}>*</Text>
+                Event Name <Text style={[styles.requiredStar, { color: theme.statusText.danger }]}>*</Text>
               </Text>
-              <Text style={[styles.charCount, nameCharCount > 180 && styles.charCountWarn]}>
+              <Text style={[styles.charCount, { color: theme.mutedText }, nameCharCount > 180 && styles.charCountWarn]}>
                 {nameCharCount}/200
               </Text>
             </View>
@@ -352,12 +352,12 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
               accessibilityLabel="Event name"
             />
             {showNameError && (
-              <Text style={styles.fieldError}>{fieldErrors.name}</Text>
+              <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{fieldErrors.name}</Text>
             )}
 
             {/* ── Format ── */}
             <Text style={[styles.fieldLabel, { color: theme.colors.primary }]}>
-              Format <Text style={styles.requiredStar}>*</Text>
+              Format <Text style={[styles.requiredStar, { color: theme.statusText.danger }]}>*</Text>
             </Text>
             <View style={styles.optionGrid}>
               {FORMAT_OPTIONS.map(f => {
@@ -377,7 +377,7 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
                     <Text accessibilityRole="text" style={[styles.optionCardTitle, active && { color: '#fff' }]}>
                       {FORMAT_LABELS[f]}
                     </Text>
-                    <Text style={[styles.optionCardHint, active && { color: 'rgba(255,255,255,0.85)' }]}>
+                    <Text style={[styles.optionCardHint, { color: theme.mutedText }, active && { color: 'rgba(255,255,255,0.85)' }]}>
                       {FORMAT_HINTS[f]}
                     </Text>
                   </Pressable>
@@ -387,7 +387,7 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
 
             {/* ── Start Type ── */}
             <Text style={[styles.fieldLabel, { color: theme.colors.primary }]}>
-              Start Type <Text style={styles.requiredStar}>*</Text>
+              Start Type <Text style={[styles.requiredStar, { color: theme.statusText.danger }]}>*</Text>
             </Text>
             <View style={styles.optionRow}>
               {START_OPTIONS.map(s => {
@@ -408,7 +408,7 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
                     <Text accessibilityRole="text" style={[styles.optionCardTitle, active && { color: '#fff' }]}>
                       {START_LABELS[s]}
                     </Text>
-                    <Text style={[styles.optionCardHint, active && { color: 'rgba(255,255,255,0.85)' }]}>
+                    <Text style={[styles.optionCardHint, { color: theme.mutedText }, active && { color: 'rgba(255,255,255,0.85)' }]}>
                       {START_HINTS[s]}
                     </Text>
                   </Pressable>
@@ -418,7 +418,7 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
 
             {/* ── Holes ── */}
             <Text style={[styles.fieldLabel, { color: theme.colors.primary }]}>
-              Holes <Text style={styles.requiredStar}>*</Text>
+              Holes <Text style={[styles.requiredStar, { color: theme.statusText.danger }]}>*</Text>
             </Text>
             <View style={styles.pillRow}>
               {HOLES_OPTIONS.map(h => (
@@ -439,7 +439,7 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
             {/* ── Entry Fee ── */}
             <Text style={[styles.fieldLabel, { color: theme.colors.primary }]}>
               Entry Fee per Golfer ($){' '}
-              <Text style={styles.optionalTag}>(optional)</Text>
+              <Text style={[styles.optionalTag, { color: theme.mutedText }]}>(optional)</Text>
             </Text>
             <Text style={c.fieldHint}>
               Shown on the public event page and email ads; each golfer pays at registration.
@@ -461,13 +461,13 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
               accessibilityLabel="Entry fee per golfer in dollars"
             />
             {showFeeError && (
-              <Text style={styles.fieldError}>{fieldErrors.entryFee}</Text>
+              <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{fieldErrors.entryFee}</Text>
             )}
 
             {/* ── Start Date & Time ── */}
             <Text style={[styles.fieldLabel, { color: theme.colors.primary }]}>
               Start Date & Time{' '}
-              <Text style={styles.optionalTag}>(optional)</Text>
+              <Text style={[styles.optionalTag, { color: theme.mutedText }]}>(optional)</Text>
             </Text>
             <Text style={c.fieldHint}>
               Can be set now or updated later from event settings.
@@ -564,11 +564,9 @@ const styles = StyleSheet.create({
   },
   requiredNote: {
     fontSize: fontSize.xs,
-    color: neutral.mutedText,
     marginBottom: spacing[4],
   },
   requiredStar: {
-    color: status.dangerText,
     fontWeight: '700',
   },
   submitErrorBox: {
@@ -584,11 +582,9 @@ const styles = StyleSheet.create({
   },
   submitErrorIcon: {
     fontSize: fontSize.md,
-    color: status.dangerText,
     marginTop: 1,
   },
   submitErrorText: {
-    color: status.dangerText,
     fontSize: fontSize.md,
     flex: 1,
     lineHeight: 20,
@@ -608,14 +604,12 @@ const styles = StyleSheet.create({
   },
   charCount: {
     fontSize: fontSize.xxs,
-    color: neutral.mutedText,
   },
   charCountWarn: {
     color: status.warningText,
   },
   fieldError: {
     fontSize: fontSize.xs,
-    color: status.dangerText,
     marginTop: spacing[1],
     marginLeft: spacing[0.5],
   },
@@ -650,7 +644,6 @@ const styles = StyleSheet.create({
   },
   optionCardHint: {
     fontSize: fontSize.xxs,
-    color: neutral.mutedText,
     lineHeight: 15,
   },
   pillRow: {
@@ -674,6 +667,5 @@ const styles = StyleSheet.create({
   optionalTag: {
     fontSize: fontSize.xs,
     fontWeight: '400',
-    color: neutral.mutedText,
   },
 });

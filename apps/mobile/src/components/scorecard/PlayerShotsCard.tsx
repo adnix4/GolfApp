@@ -154,7 +154,7 @@ export function PlayerShotsCard({
                   hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                   style={({ pressed }) => [
                     styles.adminEditBtn,
-                    { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+                    { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Edit ${player.firstName}'s shots on this hole`}

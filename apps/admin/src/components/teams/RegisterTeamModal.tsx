@@ -8,7 +8,7 @@ import {
 } from '@gfp/shared-types';
 import { teamsApi, type Team, type RegisterTeamPayload } from '@/lib/api';
 import { formStyles } from './formStyles';
-import { fontSize, radius, spacing, neutral, status } from '@gfp/theme';
+import { fontSize, radius, spacing, neutral } from '@gfp/theme';
 
 // ── Register Team Modal ───────────────────────────────────────────────────────
 
@@ -116,7 +116,7 @@ export function RegisterTeamModal({ visible, eventId, onClose, onRegistered }: R
                   </Heading>
                   {players.length > 1 && (
                     <Pressable accessibilityRole="button" accessibilityLabel={`Remove player ${idx + 1}`} onPress={() => removePlayer(idx)}>
-                      <Text style={{ color: status.dangerText, fontSize: fontSize.sm }}>Remove</Text>
+                      <Text style={{ color: theme.statusText.danger, fontSize: fontSize.sm }}>Remove</Text>
                     </Pressable>
                   )}
                 </View>

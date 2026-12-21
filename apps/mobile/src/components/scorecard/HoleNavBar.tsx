@@ -30,7 +30,7 @@ export function HoleNavBar({
           style={({ pressed }) => [
             styles.navBtn,
             {
-              backgroundColor: pressed ? theme.colors.accent : theme.colors.primary,
+              backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary,
               opacity: isFirstHole ? 0.3 : 1,
             },
           ]}
@@ -55,11 +55,11 @@ export function HoleNavBar({
               accessibilityRole="button"
               aria-busy={false}
             >
-              <Text style={styles.completedBtnText}>✎ Edit Score</Text>
+              <Text style={[styles.completedBtnText, { color: theme.statusText.success }]}>✎ Edit Score</Text>
             </Pressable>
           ) : (
             <View style={styles.completedBtn} accessible accessibilityLabel={`Hole ${currentHoleNumber} done`}>
-              <Text style={styles.completedBtnText}>✓ Done</Text>
+              <Text style={[styles.completedBtnText, { color: theme.statusText.success }]}>✓ Done</Text>
             </View>
           )
         ) : (
@@ -129,5 +129,5 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', backgroundColor: '#27ae60' + '22',
     borderWidth: 1, borderColor: '#27ae60',
   },
-  completedBtnText: { fontSize: fontSize.md, fontWeight: '700', color: status.successText },
+  completedBtnText: { fontSize: fontSize.md, fontWeight: '700', },
 });

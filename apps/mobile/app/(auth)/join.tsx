@@ -261,7 +261,7 @@ export default function JoinScreen() {
             <Pressable
               style={({ pressed }) => [
                 styles.joinBtn,
-                { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+                { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
                 joining && { opacity: 0.6 },
               ]}
               onPress={handleCheckAgain}
@@ -271,7 +271,7 @@ export default function JoinScreen() {
             >
               {joining
                 ? <ActivityIndicator color="#fff" />
-                : <Text style={styles.joinBtnText}>Check Again</Text>}
+                : <Text style={[styles.joinBtnText, { color: theme.buttonLabel }]}>Check Again</Text>}
             </Pressable>
 
             <Pressable
@@ -351,7 +351,7 @@ export default function JoinScreen() {
             <Pressable
               style={({ pressed }) => [
                 styles.joinBtn,
-                { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+                { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
                 joining && { opacity: 0.6 },
               ]}
               onPress={handleVerify}
@@ -361,7 +361,7 @@ export default function JoinScreen() {
             >
               {joining
                 ? <ActivityIndicator color="#fff" />
-                : <Text style={styles.joinBtnText}>Verify & Join</Text>}
+                : <Text style={[styles.joinBtnText, { color: theme.buttonLabel }]}>Verify & Join</Text>}
             </Pressable>
 
             <Pressable
@@ -479,7 +479,7 @@ export default function JoinScreen() {
             <Pressable
               style={({ pressed }) => [
                 styles.joinBtn,
-                { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+                { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
                 joining && { opacity: 0.6 },
               ]}
               onPress={handleJoin}
@@ -489,7 +489,7 @@ export default function JoinScreen() {
             >
               {joining
                 ? <ActivityIndicator color="#fff" />
-                : <Text style={styles.joinBtnText}>Join Event</Text>}
+                : <Text style={[styles.joinBtnText, { color: theme.buttonLabel }]}>Join Event</Text>}
             </Pressable>
           </View>
 
@@ -653,12 +653,12 @@ export default function JoinScreen() {
             <Pressable
               style={({ pressed }) => [
                 styles.joinBtn,
-                { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+                { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
               ]}
               onPress={continueWithCode}
               accessibilityRole="button"
             >
-              <Text style={styles.joinBtnText}>Continue</Text>
+              <Text style={[styles.joinBtnText, { color: theme.buttonLabel }]}>Continue</Text>
             </Pressable>
           </View>
         )}

@@ -10,7 +10,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { auctionApi, type AuctionItem, type AuctionSession } from '@/lib/api';
 import { eventKeys, useAuctionItemList, useAuctionSession } from '@/lib/queries';
 import { confirmAction } from '@/lib/confirmAction';
-import { fontSize, radius, spacing, status, neutral } from '@gfp/theme';
+import { fontSize, radius, readableTextOn, spacing, status, neutral } from '@gfp/theme';
 
 export default function LiveAuctionScreen() {
   const { id: eventId } = useLocalSearchParams<{ id: string }>();
@@ -149,7 +149,7 @@ export default function LiveAuctionScreen() {
         <View style={[c.errorBox, styles.errorBox]}>
           <Text style={[c.errorText, styles.errorText]}>{error}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Dismiss error" onPress={() => setError(null)} style={{ marginTop: spacing[2] }}>
-            <Text style={{ color: status.dangerText, fontSize: fontSize.xs }}>Dismiss</Text>
+            <Text style={{ color: theme.statusText.danger, fontSize: fontSize.xs }}>Dismiss</Text>
           </Pressable>
         </View>
       )}
@@ -184,7 +184,7 @@ export default function LiveAuctionScreen() {
           >
             {working
               ? <ActivityIndicator color="#fff" />
-              : <Text style={styles.bigBtnText}>▶  Start Live Auction</Text>}
+              : <Text style={[styles.bigBtnText, { color: items.length === 0 ? '#fff' : theme.buttonLabel }]}>▶  Start Live Auction</Text>}
           </Pressable>
         </View>
       ) : (
@@ -216,7 +216,7 @@ export default function LiveAuctionScreen() {
               {currentItem.description ? (
                 <Text style={styles.itemDesc}>{currentItem.description}</Text>
               ) : null}
-              <Text style={styles.itemMeta}>
+              <Text style={[styles.itemMeta, { color: theme.mutedText }]}>
                 Starting bid: {fmt(currentItem.startingBidCents)}
                 {currentItem.currentHighBidCents > 0
                   ? `  ·  Current high bid: ${fmt(currentItem.currentHighBidCents)}`
@@ -238,7 +238,7 @@ export default function LiveAuctionScreen() {
                   onPress={updateCalledAmount}
                   disabled={working}
                 >
-                  <Text style={styles.btnText}>Update</Text>
+                  <Text style={[styles.btnText, { color: theme.buttonLabel }]}>Update</Text>
                 </Pressable>
               </View>
 
@@ -265,7 +265,7 @@ export default function LiveAuctionScreen() {
           >
             {working
               ? <ActivityIndicator color="#fff" />
-              : <Text style={styles.bigBtnText}>Next Item →</Text>}
+              : <Text style={[styles.bigBtnText, { color: readableTextOn(theme.colors.accent) }]}>Next Item →</Text>}
           </Pressable>
 
           {/* Ends the auction independently of the event's own status — the
@@ -321,6 +321,7 @@ function AwardWinnerInput({
   disabled: boolean;
   theme:    ReturnType<typeof import('@gfp/ui').useTheme>;
 }) {
+  const theme = useTheme();
   const [winnerId, setWinnerId] = useState('');
   const [idError,  setIdError]  = useState<string | null>(null);
 
@@ -361,7 +362,7 @@ function AwardWinnerInput({
           <Text style={styles.btnText}>Award</Text>
         </Pressable>
       </View>
-      {idError && <Text style={{ color: status.dangerText, fontSize: fontSize.xs, marginTop: spacing[1] }}>{idError}</Text>}
+      {idError && <Text style={{ color: theme.statusText.danger, fontSize: fontSize.xs, marginTop: spacing[1] }}>{idError}</Text>}
     </View>
   );
 }
@@ -376,7 +377,7 @@ const styles = StyleSheet.create({
   infoText:    { fontSize: fontSize.md, color: '#555', marginBottom: spacing[3] },
   itemTitle:   { fontSize: fontSize.xl, fontWeight: '800', marginBottom: spacing[2] },
   itemDesc:    { color: '#555', fontSize: fontSize.md, marginBottom: spacing[2] },
-  itemMeta:    { color: neutral.mutedText, fontSize: fontSize.sm },
+  itemMeta:    { fontSize: fontSize.sm },
   label:       { fontSize: fontSize.sm, fontWeight: '600', marginBottom: spacing[2], color: '#333' },
   amountRow:   { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   amtInput:    { borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: spacing[3], paddingVertical: spacing[3], fontSize: fontSize.xl, fontWeight: '700', minWidth: 100, backgroundColor: '#fafafa' },

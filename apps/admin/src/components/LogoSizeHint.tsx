@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Text, StyleSheet } from 'react-native';
-import { fontSize, spacing, status } from '@gfp/theme';
+import { fontSize, spacing } from '@gfp/theme';
+import { useTheme } from '@gfp/ui';
 import { logoSizeAdvice, logoSizeMessage } from '@/lib/logoSize';
 
 /**
@@ -9,6 +10,7 @@ import { logoSizeAdvice, logoSizeMessage } from '@/lib/logoSize';
  * loads, if it fails to load, or when it is big enough.
  */
 export function LogoSizeHint({ uri }: { uri: string }) {
+  const theme = useTheme();
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,9 +30,9 @@ export function LogoSizeHint({ uri }: { uri: string }) {
   }, [uri]);
 
   if (!message) return null;
-  return <Text style={styles.warning} accessibilityLiveRegion="polite">{message}</Text>;
+  return <Text style={[styles.warning, { color: theme.statusText.warning }]} accessibilityLiveRegion="polite">{message}</Text>;
 }
 
 const styles = StyleSheet.create({
-  warning: { color: status.warningText, fontSize: fontSize.xs, fontWeight: '600', marginBottom: spacing[1] },
+  warning: { fontSize: fontSize.xs, fontWeight: '600', marginBottom: spacing[1] },
 });

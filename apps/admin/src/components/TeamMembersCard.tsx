@@ -104,13 +104,13 @@ export function TeamMembersCard() {
   return (
     <View style={styles.card}>
       <Heading level={2} style={[styles.title, { color: theme.colors.primary }]}>Team members</Heading>
-      <Text style={styles.hint}>
+      <Text style={[styles.hint, { color: theme.mutedText }]}>
         Invite desk volunteers as event staff so they don't need your login. Each person signs in with
         their own email and password.
       </Text>
 
       {loading ? <ActivityIndicator style={{ marginTop: spacing[4] }} color={theme.colors.primary} /> : loadErr ? (
-        <Text style={styles.error}>{loadErr}</Text>
+        <Text style={[styles.error, { color: theme.statusText.danger }]}>{loadErr}</Text>
       ) : (
         <>
           {members.map(m => (
@@ -124,7 +124,7 @@ export function TeamMembersCard() {
               {!m.isYou && (
                 <Pressable onPress={() => removeMember(m)} accessibilityRole="button"
                   accessibilityLabel={`Remove ${m.displayName || m.email}`} style={styles.textBtn}>
-                  <Text style={styles.danger}>Remove</Text>
+                  <Text style={[styles.danger, { color: theme.statusText.danger }]}>Remove</Text>
                 </Pressable>
               )}
             </View>
@@ -143,7 +143,7 @@ export function TeamMembersCard() {
               </View>
               <Pressable onPress={() => revokeInvite(i)} accessibilityRole="button"
                 accessibilityLabel={`Cancel invite for ${i.email}`} style={styles.textBtn}>
-                <Text style={styles.danger}>Cancel</Text>
+                <Text style={[styles.danger, { color: theme.statusText.danger }]}>Cancel</Text>
               </Pressable>
             </View>
           ))}
@@ -151,7 +151,7 @@ export function TeamMembersCard() {
       )}
 
       <Heading level={3} style={[styles.subTitle, { color: theme.colors.primary }]}>Invite someone</Heading>
-      {formErr && <Text style={styles.error}>{formErr}</Text>}
+      {formErr && <Text style={[styles.error, { color: theme.statusText.danger }]}>{formErr}</Text>}
       <TextInput
         style={[c.input, styles.input, { color: theme.colors.primary }]}
         value={email}
@@ -178,7 +178,7 @@ export function TeamMembersCard() {
           );
         })}
       </View>
-      <Text style={styles.hint}>{ROLE_HELP[role]}</Text>
+      <Text style={[styles.hint, { color: theme.mutedText }]}>{ROLE_HELP[role]}</Text>
       <Pressable onPress={handleInvite} disabled={sending} accessibilityRole="button" accessibilityLabel="Send invite"
         style={[styles.primaryBtn, { backgroundColor: theme.colors.primary }, sending && { opacity: 0.6 }]}>
         {sending ? <ActivityIndicator color={theme.buttonLabel} />
@@ -199,7 +199,7 @@ export function TeamMembersCard() {
               <Text style={[styles.copy, { color: theme.colors.primary }]}>{copied ? 'Copied' : 'Copy link'}</Text>
             </Pressable>
           )}
-          <Text style={styles.hint}>The link works once and expires in 7 days.</Text>
+          <Text style={[styles.hint, { color: theme.mutedText }]}>The link works once and expires in 7 days.</Text>
         </View>
       )}
     </View>
@@ -210,13 +210,13 @@ const styles = StyleSheet.create({
   card:        { backgroundColor: '#fff', borderRadius: radius.xl, padding: spacing[6], boxShadow: '0px 3px 12px rgba(0, 0, 0, 0.06)', elevation: 3 },
   title:       { fontSize: fontSize.xl, fontWeight: '800', marginBottom: spacing[1] },
   subTitle:    { fontSize: fontSize.md, fontWeight: '800', marginTop: spacing[5], marginBottom: spacing[1] },
-  hint:        { fontSize: fontSize.xs, marginTop: spacing[1], color: neutral.mutedText },
-  error:       { color: status.dangerText, fontSize: fontSize.md, marginTop: spacing[3] },
+  hint:        { fontSize: fontSize.xs, marginTop: spacing[1], },
+  error:       { fontSize: fontSize.md, marginTop: spacing[3] },
   row:         { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing[3], borderBottomWidth: 1, borderBottomColor: '#eee' },
   name:        { fontSize: fontSize.lg, fontWeight: '700' },
   sub:         { fontSize: fontSize.sm, color: '#666', marginTop: spacing[0.5] },
   textBtn:     { paddingHorizontal: spacing[2], paddingVertical: spacing[2] },
-  danger:      { color: status.dangerText, fontSize: fontSize.md, fontWeight: '700' },
+  danger:      { fontSize: fontSize.md, fontWeight: '700' },
   input:       { marginTop: spacing[2] },   // below its label
   roleRow:     { flexDirection: 'row', gap: spacing[2], marginTop: spacing[3] },
   roleChip:    { borderWidth: 1.5, borderRadius: radius.full, paddingHorizontal: spacing[4], paddingVertical: spacing[2] },

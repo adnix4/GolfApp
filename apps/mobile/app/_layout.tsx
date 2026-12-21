@@ -2,10 +2,12 @@ import { useEffect, type ReactNode } from 'react';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Observe, ObserveRoot } from 'expo-observe';
-import { ErrorFallback, ThemeProvider } from '@gfp/ui';
+import { StatusBar } from 'expo-status-bar';
+import { ErrorFallback, ThemeProvider, useTheme } from '@gfp/ui';
 import { ECO_GREEN_DEFAULT, type GFPTheme } from '@gfp/theme';
 import { SessionProvider, useSession } from '@/lib/session';
 import { DialogHost } from '@/components/DialogHost';
+import { statusBarStyleOn } from '@/lib/statusBar';
 import { defineBackgroundSyncTask, registerBackgroundSync } from '@/lib/backgroundSync';
 
 // Must run synchronously at module initialisation — before any component renders
@@ -40,6 +42,12 @@ function SessionThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeProvider theme={theme}>{children}</ThemeProvider>;
 }
 
+/** Icons for the page colour; screens that paint the top differently mount their own (AX7). */
+function PageStatusBar() {
+  const theme = useTheme();
+  return <StatusBar style={statusBarStyleOn(theme.pageBackground)} />;
+}
+
 function RootLayout() {
   useEffect(() => {
     registerBackgroundSync();
@@ -49,6 +57,7 @@ function RootLayout() {
     <SafeAreaProvider>
       <SessionProvider>
         <SessionThemeProvider>
+          <PageStatusBar />
           <Stack screenOptions={{ headerShown: false }} />
           {/* Inside the event theme so every notify() dialog wears its colors. */}
           <DialogHost />

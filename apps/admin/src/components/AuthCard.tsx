@@ -52,7 +52,7 @@ export function AuthButton({ label, onPress, busy }: { label: string; onPress: (
     <Pressable
       style={({ pressed }) => [
         authStyles.button,
-        { backgroundColor: pressed ? theme.colors.accent : theme.colors.primary },
+        { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
         busy && authStyles.buttonDisabled,
       ]}
       onPress={onPress}

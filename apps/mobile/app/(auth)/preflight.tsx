@@ -54,8 +54,8 @@ function CheckItem({
       <View style={itemStyles.text}>
         <Text style={[itemStyles.label, { color: theme.colors.primary }]}>{label}</Text>
         <Text style={[itemStyles.detail, {
-          color: state.status === 'fail' ? '#c0392b' :
-                 state.status === 'warn' ? status.warningText : theme.mutedText,
+          color: state.status === 'fail' ? theme.statusText.danger :
+                 state.status === 'warn' ? theme.statusText.warning : theme.mutedText,
         }]}>
           {state.detail}
         </Text>
@@ -206,7 +206,7 @@ export default function PreflightScreen() {
 
         {offlineMode && (
           <View style={[styles.offlineBadge, { backgroundColor: '#fffbf0', borderColor: status.warning }]}>
-            <Text style={styles.offlineBadgeText}>Offline mode — scores will sync automatically when connected</Text>
+            <Text style={[styles.offlineBadgeText, { color: theme.statusText.warning }]}>Offline mode — scores will sync automatically when connected</Text>
           </View>
         )}
 
@@ -232,14 +232,14 @@ export default function PreflightScreen() {
             styles.startBtn,
             {
               backgroundColor: requiredOk
-                ? (pressed ? theme.colors.accent : theme.colors.action)
+                ? (pressed ? theme.ctaPressed : theme.colors.action)
                 : neutral.greyFill,
             },
           ]}
           accessibilityRole="button"
           accessibilityLabel="Start round"
         >
-          <Text style={styles.startBtnText}>
+          <Text style={[styles.startBtnText, { color: requiredOk ? theme.ctaLabel : '#fff' }]}>
             {offlineMode ? 'Start Round (Offline)' : 'Start Round'}
           </Text>
         </Pressable>
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   offlineBadge: {
     borderWidth: 1, borderRadius: radius.lg, padding: spacing[3], marginBottom: spacing[3],
   },
-  offlineBadgeText: { fontSize: fontSize.sm, color: status.warningText, textAlign: 'center' },
+  offlineBadgeText: { fontSize: fontSize.sm, textAlign: 'center' },
 
   retryRow: { flexDirection: 'row', gap: spacing[3], marginBottom: spacing[5] },
   retryBtn: { paddingVertical: spacing[2], paddingHorizontal: spacing[4], borderRadius: radius.md, backgroundColor: '#f0f0f0' },
