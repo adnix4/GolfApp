@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { buildCells } from '../tickerCells';
+import {
+  buildCells, tickerDurationS, TICKER_MAX_SECONDS_PER_CELL, TICKER_MIN_DURATION_S,
+  TICKER_MIN_SECONDS_PER_CELL, TICKER_TARGET_CYCLE_S,
+} from '../tickerCells';
 import type { PublicAuctionItem, PublicEventData } from '@/lib/api';
 
 type Sponsor = PublicEventData['sponsors'][number];
@@ -58,9 +61,54 @@ describe('buildCells (scoreboard marquee)', () => {
     expect(none).toMatchObject({ photoUrl: null });
   });
 
+  it('prefers the small copy of the first photo, falling back to the photo (U7f)', () => {
+    const [, thumb] = buildCells([], [lot('1', {
+      photoUrls: ['a.png', 'b.png'], photoThumbnailUrls: ['a-thumb.webp', 'b-thumb.webp'] })]);
+    expect(thumb).toMatchObject({ photoUrl: 'a-thumb.webp' });
+    // An older upload or a pasted URL has no thumbnail.
+    const [, old] = buildCells([], [lot('2', { photoUrls: ['a.png'], photoThumbnailUrls: [null] })]);
+    expect(old).toMatchObject({ photoUrl: 'a.png' });
+    // An API that predates thumbnails sends no list at all.
+    const [, legacy] = buildCells([], [lot('3', { photoUrls: ['a.png'] })]);
+    expect(legacy).toMatchObject({ photoUrl: 'a.png' });
+  });
+
   it('gives every cell a unique key, even for same-named sponsors', () => {
     const cells = buildCells([sponsor('Acme'), sponsor('Acme')], [lot('1'), lot('2')]);
     const keys = cells.map(c => c.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe('tickerDurationS (loop length, U7e)', () => {
+  const sponsors = (n: number) => Array.from({ length: n }, (_, i) => sponsor(`S${i}`));
+  const lots     = (n: number) => Array.from({ length: n }, (_, i) => lot(String(i)));
+
+  it('keeps a typical event near a minute — it was ~96 s at a flat 6 s a cell', () => {
+    // St. Mark Classic: 4 sponsors + 8 lots + 2 headings (+ 2 gaps, not counted).
+    expect(tickerDurationS(buildCells(sponsors(4), lots(8)))).toBe(TICKER_TARGET_CYCLE_S);
+  });
+
+  it('never runs slower than the old flat rate on a short strip', () => {
+    // heading + 2 sponsors = 3 cells → 18 s at 6 s, floored to the minimum.
+    expect(tickerDurationS(buildCells(sponsors(2), []))).toBe(TICKER_MIN_DURATION_S);
+    // 2 headings + 3 + 3 = 8 cells → 48 s, still the old 6 s a cell.
+    expect(tickerDurationS(buildCells(sponsors(3), lots(3)))).toBe(8 * TICKER_MAX_SECONDS_PER_CELL);
+  });
+
+  it('stops speeding up on a long list and lets the loop grow instead', () => {
+    // 2 headings + 10 + 20 = 32 cells at the 3.5 s floor.
+    expect(tickerDurationS(buildCells(sponsors(10), lots(20))))
+      .toBe(Math.round(32 * TICKER_MIN_SECONDS_PER_CELL));
+  });
+
+  it('does not count the section gaps as content', () => {
+    const cells = buildCells(sponsors(3), lots(3));
+    const noGaps = cells.filter(c => c.kind !== 'gap');
+    expect(tickerDurationS(cells)).toBe(tickerDurationS(noGaps));
+  });
+
+  it('falls back to the minimum for an empty strip', () => {
+    expect(tickerDurationS([])).toBe(TICKER_MIN_DURATION_S);
   });
 });

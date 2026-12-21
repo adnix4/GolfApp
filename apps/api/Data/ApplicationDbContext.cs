@@ -449,6 +449,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             item.Property(i => i.AuctionType).HasConversion<string>();
             item.Property(i => i.Status).HasConversion<string>();
             item.Property(i => i.PhotoUrlsJson).HasColumnType("jsonb");
+            item.Property(i => i.PhotoThumbnailsJson).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
             item.Property(i => i.DonationDenominationsJson).HasColumnType("jsonb");
 
             item.HasIndex(i => i.EventId)

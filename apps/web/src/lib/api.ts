@@ -296,6 +296,12 @@ export interface PublicAuctionItem {
   closesAt:             string | null;
   /** Lot photos in organizer order; the first is what the ticker shows. */
   photoUrls:            string[];
+  /**
+   * A small WebP copy of each photo, index for index; null where a photo has
+   * none (older uploads, pasted URLs). The ticker prefers it (U7f). Optional
+   * so a response from an API that predates it still type-checks.
+   */
+  photoThumbnailUrls?:  (string | null)[];
 }
 
 /**
@@ -332,6 +338,7 @@ export async function fetchPublicAuctionItems(
     return items.map(i => ({
       ...i,
       photoUrls: (i.photoUrls ?? []).map(u => resolveUploadUrl(u)),
+      photoThumbnailUrls: (i.photoThumbnailUrls ?? []).map(u => (u ? resolveUploadUrl(u) : null)),
     }));
   } catch {
     return [];
@@ -361,11 +368,17 @@ export type { PublicAwards, PublicAwardWinner, PublicChallengeWinner } from '@gf
  * Award and challenge winners — announced once the event is Completed, so
  * callers only ask then. An error or a 404 is "nothing to show" (null).
  */
-export async function fetchPublicAwards(eventCode: string): Promise<PublicAwards | null> {
+export async function fetchPublicAwards(
+  eventCode: string,
+  opts: { fresh?: boolean } = {},
+): Promise<PublicAwards | null> {
   try {
-    const res = await fetch(`${BASE}/api/v1/pub/events/${eventCode}/awards`, {
-      next: { revalidate: 60 },
-    });
+    // fresh: the scoreboard asks from the browser the moment it sees the event
+    // complete, so a cached "not final yet" body would hide the winners.
+    const res = await fetch(`${BASE}/api/v1/pub/events/${eventCode}/awards`,
+      opts.fresh
+        ? { cache: 'no-store', headers: deviceHeaders() }
+        : { next: { revalidate: 60 } });
     if (!res.ok) return null;
     return normalizePublicAwards(await res.json());
   } catch {

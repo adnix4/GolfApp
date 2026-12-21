@@ -12,6 +12,7 @@ import { useResponsive } from '@/lib/responsive';
 import { eventsApi, eventBrandingApi } from '@/lib/api';
 import { UPLOAD_ABORTED } from '@/lib/upload';
 import { UploadProgress } from '@/components/UploadProgress';
+import { LogoSizeHint } from '@/components/LogoSizeHint';
 import { BrandColorEditor, BLOCKED_SAVE_MESSAGE, allColorsValid, parseTheme } from '@/components/BrandColorEditor';
 import { SaveStatus } from '@/components/SaveStatus';
 import { useTimedMessage } from '@gfp/shared-types';
@@ -152,6 +153,11 @@ export default function EventSettingsScreen() {
     input.click();
   }
 
+  // Root-relative uploads are served by the API.
+  const logoSrc = logoUrl.startsWith('/')
+    ? `${process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5000'}${logoUrl}`
+    : logoUrl;
+
   return (
     <ScrollView
       style={c.screen}
@@ -215,12 +221,14 @@ export default function EventSettingsScreen() {
           {!!logoUrl && (
             <View style={styles.logoPreview}>
               <Image accessibilityLabel="Event logo preview"
-                source={{ uri: logoUrl.startsWith('/') ? `${process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5000'}${logoUrl}` : logoUrl }}
+                source={{ uri: logoSrc }}
                 style={styles.logoImg}
                 resizeMode="contain"
               />
             </View>
           )}
+
+          {!!logoUrl && <LogoSizeHint uri={logoSrc} />}
 
           {uploadErr && <Text style={styles.uploadErr}>{uploadErr}</Text>}
 

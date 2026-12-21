@@ -1,6 +1,7 @@
 using GolfFundraiserPro.Api.Common.Middleware;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using SkiaSharp;
@@ -38,6 +39,19 @@ public static class ImageNormalizer
     /// for 3x displays and future layouts while bounding what we keep on disk.
     /// </summary>
     public const int MaxDimension = 2048;
+
+    /// <summary>Content type of the small display copy (<see cref="ToThumbnailAsync"/>).</summary>
+    public const string ThumbnailContentType = "image/webp";
+
+    /// <summary>File extension matching <see cref="ThumbnailContentType"/>.</summary>
+    public const string ThumbnailExtension = ".webp";
+
+    /// <summary>
+    /// Longest edge of a thumbnail. The scoreboard ticker shows a lot photo in
+    /// a 64x44 box (TV) with object-fit: cover; 320 covers that box at 2x on
+    /// any photo from square to about 3:1 without upscaling it on screen.
+    /// </summary>
+    public const int ThumbnailMaxDimension = 320;
 
     /// <summary>Width an SVG is rasterised at before the shared PNG path.</summary>
     private const int SvgRasterWidth = 1024;
@@ -156,6 +170,38 @@ public static class ImageNormalizer
         using var image = Image.LoadPixelData<Rgba32>(bitmap.Bytes, bitmap.Width, bitmap.Height);
         Downscale(image);
         return EncodePng(image);
+    }
+
+    /// <summary>
+    /// A small WebP copy of an image <see cref="ToPngAsync"/> already produced,
+    /// for places that show it tiny (U7f: the scoreboard ticker showed a lot
+    /// photo at 64x44 from a PNG up to 2048px — a photo PNG that size runs to
+    /// megabytes, and a TV browser decodes every one of them at full size).
+    ///
+    /// WebP because it is a fraction of PNG's size for photographs and still
+    /// keeps alpha, which a lot "photo" that is really a logo on transparency
+    /// needs. Never upscales. The caller owns the returned stream.
+    /// </summary>
+    public static async Task<MemoryStream> ToThumbnailAsync(Stream png, CancellationToken ct = default)
+    {
+        using var image = await Image.LoadAsync<Rgba32>(png, ct);
+        var longest = Math.Max(image.Width, image.Height);
+        if (longest > ThumbnailMaxDimension)
+        {
+            var ratio = (double)ThumbnailMaxDimension / longest;
+            image.Mutate(x => x.Resize(
+                Math.Max(1, (int)Math.Round(image.Width  * ratio)),
+                Math.Max(1, (int)Math.Round(image.Height * ratio))));
+        }
+
+        var output = new MemoryStream();
+        await image.SaveAsync(output, new WebpEncoder
+        {
+            FileFormat = WebpFileFormatType.Lossy,
+            Quality    = 80,
+        }, ct);
+        output.Position = 0;
+        return output;
     }
 
     private static Image<Rgba32>? TryDecodeWithSkia(Stream input)

@@ -170,6 +170,13 @@ namespace GolfFundraiserPro.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("original_closes_at");
 
+                    b.Property<string>("PhotoThumbnailsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("photo_thumbnails")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
                     b.Property<string>("PhotoUrlsJson")
                         .IsRequired()
                         .HasColumnType("jsonb")

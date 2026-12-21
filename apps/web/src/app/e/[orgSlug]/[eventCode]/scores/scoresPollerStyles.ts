@@ -42,6 +42,28 @@ const TV_BASE = {
 const TV_INK_MIN_RATIO   = 7;
 /** Column labels and section headings — large or semi-large text, AA is enough. */
 const TV_BRAND_MIN_RATIO = 4.5;
+/** Status colours (to-par, prices, the dimmed columns) — AA, like the labels. */
+const TV_STATUS_MIN_RATIO = 4.5;
+/** A badge against the header it sits on — a UI component, so WCAG 1.4.11's 3:1. */
+const TV_BADGE_MIN_RATIO  = 3;
+
+/**
+ * The board's fixed status colours (U7g). These are what an unthemed board
+ * shows, and the starting point a themed board derives from — so they are the
+ * var() fallbacks below, and buildTvThemeCss re-derives each one against the
+ * actual tinted surfaces rather than trusting it to survive the tint.
+ *
+ * Measured on #161b22, the lighter of the untinted surfaces: good 6.81:1,
+ * bad 5.16:1, dim 5.62:1. The badge fills carry white text at 4.6:1 whatever
+ * the brand, since the fill itself never changes.
+ */
+export const TV_STATUS = {
+  good:  '#3fb950',
+  bad:   '#f85149',
+  dim:   '#8b949e',
+  live:  '#da3633',
+  final: '#238636',
+} as const;
 
 /**
  * Tints a neutral dark surface toward the brand, backing the tint off until
@@ -100,6 +122,20 @@ export function buildTvThemeCss(themeJson: string | null | undefined): string {
     // brand fill — a pale primary flips these to near-black automatically.
     const headerFg = readableTextOn(primary);
 
+    // Status colours, each nudged off the lightest surface the same way the
+    // brand ink is. Usually a no-op: the tint already backs off for body text
+    // at 7:1, which leaves these room. Derived anyway, so a brand that pushes
+    // one of them under is caught by construction rather than by eye (U7g).
+    const statusInk = (c: string) => readableOn(c, lightestSurface, TV_STATUS_MIN_RATIO);
+
+    // The LIVE and Final badges keep their fixed fills (white text on them is
+    // 4.6:1 regardless of brand). What a brand CAN do is match them: a red
+    // header swallows the red LIVE pill. When the fill doesn't clear 3:1
+    // against the header, the badge gets a ring in the header's own text
+    // colour, which contrasts with the header by construction.
+    const ring = (fill: string) =>
+      getContrastRatio(fill, primary) < TV_BADGE_MIN_RATIO ? `0 0 0 2px ${headerFg}` : 'none';
+
     return [
       `--tv-board:${board}`,
       `--tv-panel:${panel}`,
@@ -113,6 +149,11 @@ export function buildTvThemeCss(themeJson: string | null | undefined): string {
       // legible whichever way readableTextOn went.
       `--tv-header-fg-dim:${mixHex(headerFg, primary, 0.7)}`,
       `--tv-header-border:${mixHex(headerFg, primary, 0.4)}`,
+      `--tv-good:${statusInk(TV_STATUS.good)}`,
+      `--tv-bad:${statusInk(TV_STATUS.bad)}`,
+      `--tv-ink-dim:${statusInk(TV_STATUS.dim)}`,
+      `--tv-live-ring:${ring(TV_STATUS.live)}`,
+      `--tv-final-ring:${ring(TV_STATUS.final)}`,
     ].join(';');
   } catch { return ''; }
 }
@@ -138,6 +179,12 @@ export const cssKeyframes = `
   @keyframes gfp-hio-glow {
     0%, 100% { box-shadow: 0 4px 32px rgba(245,158,11,0.45), 0 0 0 0 rgba(245,158,11,0.3); }
     50%       { box-shadow: 0 4px 48px rgba(245,158,11,0.8), 0 0 0 8px rgba(245,158,11,0);  }
+  }
+  /* TV slide change (AW1): the incoming panel fades in. Under reduced motion
+     it simply appears — the rule below stops it. */
+  @keyframes gfp-fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
   }
   /* The track renders its cells twice, so travelling exactly -50% lands the
      second copy where the first started — the loop has no visible seam. */
@@ -260,11 +307,20 @@ export const nm = {
 
 // ── TV MODE ───────────────────────────────────────────────────────────────────
 
-// The board is dark (#0d1117, panels #161b22), so the contrast rule's
-// white-or-brand-fill check doesn't apply here. Measured on #161b22, the
-// lighter of the two: #8b949e 5.62:1, #3fb950 6.81:1, #f85149 5.16:1. (#484f58
-// was 2.2:1 here — fine on white, which is why the rule never saw it.)
-/* eslint-disable gfp-a11y/no-low-contrast-text */
+// The board is dark (#0d1117, panels #161b22), so the contrast lint's
+// white-or-brand-fill check doesn't apply here. Its status colours are instead
+// derived against the actual board (buildTvThemeCss, U7g) and held to AA by
+// __tests__/tvTheme.test.ts on both the fixed fallbacks and a spread of brands.
+//
+// The derived status colours, falling back to the fixed values on an unthemed
+// board. Strings, not objects, so the style consts below stay module-level
+// constants.
+export const TV_GOOD = `var(--tv-good, ${TV_STATUS.good})`;
+export const TV_BAD  = `var(--tv-bad, ${TV_STATUS.bad})`;
+const GOOD = TV_GOOD;
+const BAD  = TV_BAD;
+const DIM  = `var(--tv-ink-dim, ${TV_STATUS.dim})`;
+
 export const tv = {
   // Exactly one screen tall, never taller. With minHeight the document grew to
   // fit the whole field and the browser page scrolled instead, so the table
@@ -290,9 +346,9 @@ export const tv = {
   orgName:     { fontSize: '0.85rem', fontWeight: 600, color: 'var(--tv-header-fg-dim, rgba(255,255,255,0.45))', textTransform: 'uppercase' as const, letterSpacing: 2 },
   eventName:   { fontSize: '2.2rem', fontWeight: 900, color: 'var(--tv-header-fg, #e6edf3)' },
   badges:      { display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 },
-  liveBadge:   { display: 'flex', alignItems: 'center', gap: 8, backgroundColor: '#da3633', color: '#fff', padding: '6px 16px', borderRadius: 16, fontSize: '0.95rem', fontWeight: 800, letterSpacing: 1 },
+  liveBadge:   { display: 'flex', alignItems: 'center', gap: 8, backgroundColor: TV_STATUS.live, color: '#fff', padding: '6px 16px', borderRadius: 16, fontSize: '0.95rem', fontWeight: 800, letterSpacing: 1, boxShadow: 'var(--tv-live-ring, none)' },
   liveDot:     { width: 10, height: 10, borderRadius: '50%', backgroundColor: '#fff', animation: PULSE, display: 'inline-block' },
-  finalBadge:  { backgroundColor: '#238636', color: '#fff', padding: '6px 16px', borderRadius: 16, fontSize: '0.95rem', fontWeight: 800 },
+  finalBadge:  { backgroundColor: TV_STATUS.final, color: '#fff', padding: '6px 16px', borderRadius: 16, fontSize: '0.95rem', fontWeight: 800, boxShadow: 'var(--tv-final-ring, none)' },
 
   // minHeight 0 on main and tableWrap: a flex child won't shrink below its
   // content otherwise, and the table has to be clipped for the auto-scroll.
@@ -300,11 +356,13 @@ export const tv = {
 
   empty:     { textAlign: 'center' as const, padding: '6rem 1rem' },
   emptyIcon: { fontSize: '4rem', marginBottom: '1rem' },
-  emptyText: { fontSize: '1.5rem', color: '#8b949e', fontStyle: 'italic' as const },
+  emptyText: { fontSize: '1.5rem', color: DIM, fontStyle: 'italic' as const },
 
   // The auto-scroll (tvAutoScroll.ts) drives scrollTop; overflow stays hidden
   // so no scrollbar shows on the TV.
-  tableWrap: { backgroundColor: 'transparent', borderRadius: 12, overflow: 'hidden', flex: 1, minHeight: 0 },
+  // Fades in when the rotation hands back from the winners (AW1), and once on
+  // first paint.
+  tableWrap: { backgroundColor: 'transparent', borderRadius: 12, overflow: 'hidden', flex: 1, minHeight: 0, animation: 'gfp-fade-in 0.5s ease-out' },
   table:     { width: '100%', borderCollapse: 'collapse' as const, fontSize: '1.1rem' },
   // Column labels carry the brand color; the scores themselves stay near-white,
   // because a number a room is reading at a glance should be maximum contrast.
@@ -315,8 +373,8 @@ export const tv = {
   td:        { padding: '1rem 1.25rem', color: '#e6edf3', fontWeight: 600 },
 
   statusBar:   { padding: '0.625rem 2.5rem', backgroundColor: 'var(--tv-panel, #161b22)', borderTop: '1px solid var(--tv-border, #30363d)' },
-  statusMeta:  { fontSize: '0.85rem', color: '#8b949e' },
-  statusError: { fontSize: '0.85rem', color: '#f85149', fontWeight: 600 },
+  statusMeta:  { fontSize: '0.85rem', color: DIM },
+  statusError: { fontSize: '0.85rem', color: BAD, fontWeight: 600 },
 
   // Ticker — runs across the TOP, directly under the header, so the divider
   // sits on its bottom edge. flexShrink:0 keeps it off the table's height
@@ -328,14 +386,14 @@ export const tv = {
   // Deliberately the loudest thing in the strip — bigger than a sponsor name or
   // a lot title — so a room glancing up gets the instruction before the list.
   tickerHeading:  { fontSize: '1.6rem', fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase' as const, color: 'var(--tv-brand-ink, #f5f7fa)', whiteSpace: 'nowrap' as const },
-  tickerChip:     { fontSize: '0.65rem', fontWeight: 800, color: '#8b949e', textTransform: 'uppercase' as const, letterSpacing: 2 },
+  tickerChip:     { fontSize: '0.65rem', fontWeight: 800, color: DIM, textTransform: 'uppercase' as const, letterSpacing: 2 },
   tickerLogo:     { height: 28, width: 'auto', objectFit: 'contain' as const, borderRadius: 4, backgroundColor: '#fff', padding: '2px 6px' },
   // Bigger than the sponsor logo here on purpose: a lot photo is the thing a
   // guest across the room decides to bid on, and it has to read at that range.
   tickerThumb:    { height: 44, width: 64, objectFit: 'cover' as const, borderRadius: 6, backgroundColor: 'var(--tv-row-odd, #21262d)' },
   tickerName:     { fontSize: '1rem', fontWeight: 700, color: '#e6edf3' },
-  tickerTagline:  { fontSize: '0.85rem', color: '#8b949e' },
-  tickerPrice:    { fontSize: '1rem', fontWeight: 800, color: '#3fb950' },
+  tickerTagline:  { fontSize: '0.85rem', color: DIM },
+  tickerPrice:    { fontSize: '1rem', fontWeight: 800, color: GOOD },
   tickerSep:      { color: 'var(--tv-border, #30363d)' },
 } as const;
 
@@ -357,12 +415,32 @@ export const nmRowStyles = {
 // the team's score) — and that one merges into toParBase.
 
 export const tvCellStyles = {
-  rank:        { ...tv.td, textAlign: 'center' as const, color: '#8b949e' },
+  rank:        { ...tv.td, textAlign: 'center' as const, color: DIM },
   team:        { ...tv.td, fontWeight: 700 as const },
   toParBase:   { ...tv.td, textAlign: 'right' as const, fontWeight: 900 as const, fontSize: '1.3rem' },
-  rightMuted:  { ...tv.td, textAlign: 'right' as const, color: '#8b949e' },
+  rightMuted:  { ...tv.td, textAlign: 'right' as const, color: DIM },
 } as const;
-/* eslint-enable gfp-a11y/no-low-contrast-text */
+
+// ── TV WINNERS SLIDE (AW1) ────────────────────────────────────────────────────
+
+/**
+ * The winners panel the board rotates in once the event is Completed. Same
+ * palette as the standings: winner names in the board's near-white ink (7:1 by
+ * the tint's construction), labels in the derived brand ink, details dimmed.
+ * The panel clips and the shared auto-scroll moves it when it runs long.
+ */
+export const tvWin = {
+  wrap:     { flex: 1, minHeight: 0, overflow: 'hidden', animation: 'gfp-fade-in 0.5s ease-out' },
+  title:    { fontSize: '1.8rem', fontWeight: 900, color: 'var(--tv-brand-ink, #f5f7fa)', margin: '0 0 1rem', letterSpacing: 0.5 },
+  group:    { fontSize: '0.95rem', fontWeight: 800, color: DIM, textTransform: 'uppercase' as const, letterSpacing: 2, margin: '1.25rem 0 0.75rem' },
+  grid:     { listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '1rem' },
+  card:     { backgroundColor: 'var(--tv-panel, #161b22)', borderLeft: '4px solid var(--tv-brand-ink, #8b949e)', borderRadius: 10, padding: '1rem 1.25rem' },
+  name:     { margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--tv-brand-ink, #f5f7fa)', textTransform: 'uppercase' as const, letterSpacing: 1 },
+  meta:     { fontWeight: 600, color: DIM },
+  winner:   { margin: '0.35rem 0 0', fontSize: '1.6rem', fontWeight: 900, color: TV_BASE.ink, lineHeight: 1.2 },
+  team:     { margin: '0.1rem 0 0', fontSize: '1.1rem', fontWeight: 700, color: TV_BASE.ink },
+  detail:   { margin: '0.35rem 0 0', fontSize: '1rem', color: DIM, lineHeight: 1.4 },
+} as const;
 
 export const nmCellStyles = {
   rank:           { ...nm.td, textAlign: 'center' as const, fontWeight: 700 as const, color: '#555' },

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DWELL_BOTTOM_MS, DWELL_TOP_MS, FADE_MS, PAGE_DWELL_MS, SCROLL_PX_PER_S,
+  DWELL_BOTTOM_MS, DWELL_TOP_MS, FADE_MS, FIT_CYCLE_MS, PAGE_DWELL_MS, SCROLL_PX_PER_S,
   initialAutoScroll, nextAutoScroll,
   type AutoScrollFrame, type AutoScrollOutput, type AutoScrollState,
 } from '../scores/tvAutoScroll';
@@ -104,6 +104,37 @@ describe('TV auto-scroll', () => {
       expect(r.out.state.phase).toBe('fadeOut');
       r = run(r, FRAME_MS, { max: 200, reduced: true });
       expect(r.out).toMatchObject({ scrollTop: 200, opacity: 1 });
+    });
+  });
+
+  // AW1: the board rotates standings and winners, switching at the end of a
+  // pass so neither panel is cut off mid-scroll.
+  describe('end of a pass', () => {
+    const ends = (trace: AutoScrollOutput[]) => trace.filter(o => o.cycleEnded);
+
+    it('ends once, at the fully faded-out frame, on a board that scrolls', () => {
+      const max = 200;
+      const pass = DWELL_TOP_MS + (max / SCROLL_PX_PER_S) * 1000 + DWELL_BOTTOM_MS + FADE_MS;
+      const r = run(start(), pass + 200, { max });
+      expect(ends(r.trace)).toHaveLength(1);
+      expect(ends(r.trace)[0]).toMatchObject({ opacity: 0, scrollTop: 0 });
+    });
+
+    it('ends on the flip back to the first page under reduced motion', () => {
+      const r = run(start(), PAGE_DWELL_MS * 3 + 100, { max: 500, page: 300, reduced: true });
+      expect(ends(r.trace)).toHaveLength(1);
+      expect(ends(r.trace)[0]).toMatchObject({ scrollTop: 0, opacity: 1 });
+    });
+
+    it('ends every FIT_CYCLE_MS on a panel that fits, and never moves it', () => {
+      const r = run(start(), FIT_CYCLE_MS * 2 + 100, { max: 0 });
+      expect(ends(r.trace)).toHaveLength(2);
+      expect(r.trace.every(o => o.scrollTop === 0 && o.opacity === 1)).toBe(true);
+    });
+
+    it('does not end mid-glide', () => {
+      const r = run(start(), DWELL_TOP_MS + 3_000, { max: 400 });
+      expect(ends(r.trace)).toHaveLength(0);
     });
   });
 });

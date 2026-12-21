@@ -12,6 +12,7 @@ import { BrandColorEditor, BLOCKED_SAVE_MESSAGE, allColorsValid, parseTheme } fr
 import { useAuth } from '@/lib/auth';
 import { SaveStatus } from '@/components/SaveStatus';
 import { useTimedMessage } from '@gfp/shared-types';
+import { LogoSizeHint } from '@/components/LogoSizeHint';
 
 // ── Main Screen ───────────────────────────────────────────────────────────────
 
@@ -132,6 +133,11 @@ function OrgSettings() {
     return <View style={c.center}><ActivityIndicator size="large" color={theme.colors.primary} /></View>;
   }
 
+  // Root-relative uploads are served by the API.
+  const logoSrc = logoUrl.startsWith('/')
+    ? `${process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5000'}${logoUrl}`
+    : logoUrl;
+
   return (
     <ScrollView
       style={c.screen}
@@ -188,12 +194,14 @@ function OrgSettings() {
           {!!logoUrl && (
             <View style={styles.logoPreview}>
               <Image accessibilityLabel="Organization logo preview"
-                source={{ uri: logoUrl.startsWith('/') ? `${process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5000'}${logoUrl}` : logoUrl }}
+                source={{ uri: logoSrc }}
                 style={styles.logoImg}
                 resizeMode="contain"
               />
             </View>
           )}
+
+          {!!logoUrl && <LogoSizeHint uri={logoSrc} />}
 
           {uploadErr && <Text style={styles.uploadErr}>{uploadErr}</Text>}
 

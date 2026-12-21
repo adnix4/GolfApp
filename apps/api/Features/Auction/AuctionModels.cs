@@ -12,6 +12,13 @@ public record AuctionItemResponse
     public string    Title                 { get; init; } = string.Empty;
     public string    Description           { get; init; } = string.Empty;
     public List<string> PhotoUrls          { get; init; } = new();
+    /// <summary>
+    /// A small WebP copy of each photo, index for index with
+    /// <see cref="PhotoUrls"/>; null where a photo has none (one uploaded before
+    /// thumbnails existed, or a pasted external URL). For places that show a
+    /// photo tiny, such as the scoreboard ticker (U7f).
+    /// </summary>
+    public List<string?> PhotoThumbnailUrls { get; init; } = new();
     public string    AuctionType           { get; init; } = string.Empty;
     public string    Status                { get; init; } = string.Empty;
     public int       StartingBidCents      { get; init; }
