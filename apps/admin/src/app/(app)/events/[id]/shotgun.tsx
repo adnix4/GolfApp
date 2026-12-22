@@ -210,9 +210,9 @@ export default function ShotgunScreen() {
                   <TextInput
                     style={[
                       styles.holeInput,
-                      { borderColor: isErr || isDup ? '#e74c3c' : val ? '#27ae60' : '#ddd' },
+                      { borderColor: isErr || isDup ? status.danger : val ? status.success : '#ddd' },
                       (isErr || isDup) && { backgroundColor: status.dangerBg },
-                      val && !isErr && !isDup && { backgroundColor: '#f0faf4' },
+                      val && !isErr && !isDup && { backgroundColor: status.successBg },
                     ]}
                     value={val}
                     onChangeText={v => setHole(team.id, v.replace(/[^0-9]/g, ''))}
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
 
   errorBox:   { marginHorizontal: spacing[6], gap: spacing[1] },   // inset to the page header
   errorText:  { fontSize: fontSize.sm },          // over c.errorText
-  successBox: { marginHorizontal: spacing[6], marginBottom: spacing[2], backgroundColor: '#f0faf4', borderRadius: radius.md, padding: spacing[3], borderLeftWidth: 3, borderLeftColor: status.success },
+  successBox: { marginHorizontal: spacing[6], marginBottom: spacing[2], backgroundColor: status.successBg, borderRadius: radius.md, padding: spacing[3], borderLeftWidth: 3, borderLeftColor: status.success },
   successText:{ color: '#1a6b3c', fontSize: fontSize.sm, fontWeight: '600' },
 
   legend:     { marginHorizontal: spacing[6], marginBottom: spacing[2], borderRadius: radius.md, padding: spacing[3] },

@@ -105,8 +105,8 @@ function ColorRow({ meta, value, onChange, disabled }: {
 
 const TONE = {
   blocking: { bg: status.dangerBg, border: status.danger,  fg: status.dangerText,  icon: '✕' },
-  accepted: { bg: '#fff7e6',       border: status.warning, fg: status.warningText, icon: '⚠' },
-  paired:   { bg: '#f0fdf4',       border: status.success, fg: status.successText, icon: '✓' },
+  accepted: { bg: status.warningBg,       border: status.warning, fg: status.warningText, icon: '⚠' },
+  paired:   { bg: status.successBg,       border: status.success, fg: status.successText, icon: '✓' },
 } as const;
 
 const ratio = (r: number) => `${(Math.floor(r * 10) / 10).toFixed(1)}:1`;

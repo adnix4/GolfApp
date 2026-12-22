@@ -126,6 +126,9 @@ export interface PublicEventData {
   missionStatement:  string | null;
   is501c3:           boolean;
   sponsorsVersion:   number;
+  /** Scoring options (U8). Optional: an older API leaves them out. */
+  maxHoleScore?:     string;
+  bestBallRule?:     string;
 }
 
 export interface PublicLeaderboardEntry {

@@ -734,7 +734,7 @@ const styles = StyleSheet.create({
   joinBtnText: { fontSize: fontSize.xl, fontWeight: '700', color: '#fff' },
 
   noticeBox: {
-    backgroundColor: '#fff8e1', borderColor: status.warning, borderWidth: 1, borderRadius: radius.lg,
+    backgroundColor: status.warningBg, borderColor: status.warning, borderWidth: 1, borderRadius: radius.lg,
     padding: spacing[3], marginBottom: spacing[4], flexDirection: 'row', alignItems: 'center', gap: spacing[3],
   },
   noticeText:    { flex: 1, color: '#6d4c00', fontSize: fontSize.md },

@@ -8,7 +8,7 @@ import {
   isCheckedIn as statusIsCheckedIn, checkInLabel, checkInColor,
   checkInConfirmCopy, cardlessHint, canCheckInWholeTeam, golfersWithoutCard,
 } from '@/lib/checkIn';
-import { fontSize, radius, spacing } from '@gfp/theme';
+import { fontSize, radius, spacing, status } from '@gfp/theme';
 
 // ── Team row (memoized) ───────────────────────────────────────────────────────
 // Hoisted out of the FlatList renderItem so the closure doesn't recreate the
@@ -66,7 +66,7 @@ export const TeamRow = memo(function TeamRow({
             </Pressable>
             {team.players.length === 0 && (
               <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${team.name}`}
-                style={[styles.editBtn, { borderColor: '#e74c3c' }]}
+                style={[styles.editBtn, { borderColor: status.danger }]}
                 onPress={() => onRemoveTeam(team)}
               >
                 <Text style={[styles.editBtnText, { color: theme.statusText.danger }]}>Remove</Text>
@@ -145,7 +145,7 @@ export const TeamRow = memo(function TeamRow({
                   <Text style={[styles.smallBtnText, { color: theme.mutedText }]}>Edit</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${p.firstName} ${p.lastName}`}
-                  style={[styles.smallBtn, { borderColor: '#e74c3c' }]}
+                  style={[styles.smallBtn, { borderColor: status.danger }]}
                   onPress={() => confirmAction(
                     'Remove Player',
                     `Remove ${p.firstName} ${p.lastName} from this team?`,
@@ -166,7 +166,7 @@ export const TeamRow = memo(function TeamRow({
       <View style={styles.cardFooter}>
         <Text style={[styles.feePill, {
           color: team.entryFeePaid ? theme.statusText.success : theme.statusText.danger,
-          borderColor: team.entryFeePaid ? '#27ae60' : '#e74c3c',
+          borderColor: team.entryFeePaid ? status.success : status.danger,
         }]}>
           {team.entryFeePaid ? 'Fee Paid' : 'Fee Unpaid'}
         </Text>

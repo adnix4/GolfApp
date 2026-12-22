@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { fetchPublicAwards, fetchPublicChallenges, fetchPublicEvent, fetchPublicLeaderboard } from '@/lib/api';
 import { formatDate } from '@gfp/shared-types';
+import { formatLine } from './formatLine';
 import EventRegistrationSection from './EventActions';
 import EventHeader from './EventHeader';
 import EventInfoCard from './EventInfoCard';
@@ -28,7 +29,7 @@ export async function generateMetadata(
     : '';
   const description = [
     `${event.orgName} golf fundraiser`,
-    event.format,
+    formatLine(event),
     dateStr,
     event.course ? `at ${event.course.name}` : '',
   ].filter(Boolean).join(' · ');

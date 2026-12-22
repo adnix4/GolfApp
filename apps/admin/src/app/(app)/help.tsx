@@ -70,7 +70,7 @@ const LIFECYCLE = [
 
 const TAB_GROUPS = [
   {
-    id: 'overview', label: 'Overview', color: '#3498db',
+    id: 'overview', label: 'Overview', color: status.info,
     desc: 'Event summary, status progression, and core configuration.',
     tabs: [
       {

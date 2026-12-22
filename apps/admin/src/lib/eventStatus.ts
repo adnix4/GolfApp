@@ -15,14 +15,15 @@
  * palettes on purpose (different audiences see different labels/colors) so
  * they intentionally do not import from this file.
  */
+import { status } from '@gfp/theme';
 
 export const EVENT_STATUS_COLOR: Record<string, string> = {
   Draft:        '#95a5a6',
-  Registration: '#3498db',
-  Active:       '#2ecc71',
-  Scoring:      '#f39c12',
-  Completed:    '#27ae60',
-  Cancelled:    '#e74c3c',
+  Registration: status.info,
+  Active:       status.active,
+  Scoring:      status.warning,
+  Completed:    status.success,
+  Cancelled:    status.danger,
 };
 
 export const EVENT_STATUS_LABEL: Record<string, string> = {

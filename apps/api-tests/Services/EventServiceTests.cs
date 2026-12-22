@@ -328,6 +328,28 @@ public class EventServiceTests
     }
 
     [Fact]
+    public async Task GetPublicEvent_names_the_scoring_options()
+    {
+        // U8: the web page shows "Best Ball · 2 best balls count · pick up at
+        // double par", so the projection carries the options; unset means defaults.
+        var c = Build();
+        var evt = c.Db.Events.Single(e => e.Id == c.EventId);
+        evt.Format     = EventFormat.BestBall;
+        evt.ConfigJson = """{"maxHoleScore":"DoublePar","bestBallRule":"Two"}""";
+        c.Db.SaveChanges();
+
+        var resp = await c.Svc.GetPublicEventAsync("GALA0001");
+        Assert.Equal("DoublePar", resp.MaxHoleScore);
+        Assert.Equal("Two", resp.BestBallRule);
+
+        evt.ConfigJson = "{}";
+        c.Db.SaveChanges();
+        resp = await c.Svc.GetPublicEventAsync("GALA0001");
+        Assert.Equal("None", resp.MaxHoleScore);
+        Assert.Equal("One", resp.BestBallRule);
+    }
+
+    [Fact]
     public async Task GetPublicEvent_sums_to_zero_with_no_donations()
     {
         var c = Build();

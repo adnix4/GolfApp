@@ -298,8 +298,8 @@ export default function EventOverviewScreen() {
             <StatusDescription status={event.status} event={event} />
 
             {blocked && (
-              <View style={[styles.blockingNote, { backgroundColor: '#fff8e1', borderColor: status.warning }]}>
-                <Text style={[styles.blockingNoteText, { color: '#856404' }]}>
+              <View style={[styles.blockingNote, { backgroundColor: status.warningBg, borderColor: status.warning }]}>
+                <Text style={[styles.blockingNoteText, { color: status.warningText }]}>
                   {scoringGateHint(gate)}
                 </Text>
               </View>
@@ -451,9 +451,9 @@ function DraftSetupSection({ event, updating, seeding, onOpenEdit, onOpenCourse,
       <View style={styles.setupDivider} />
 
       {/* Test data seeding — only visible in Draft */}
-      <View style={[styles.testDataSection, { backgroundColor: '#fff8e1', borderColor: status.warning }]}>
-        <Heading level={2} style={[styles.testDataTitle, { color: '#856404' }]}>Testing Mode</Heading>
-        <Text style={[styles.testDataDesc, { color: '#856404' }]}>
+      <View style={[styles.testDataSection, { backgroundColor: status.warningBg, borderColor: status.warning }]}>
+        <Heading level={2} style={[styles.testDataTitle, { color: status.warningText }]}>Testing Mode</Heading>
+        <Text style={[styles.testDataDesc, { color: status.warningText }]}>
           Populate realistic test teams, scores, and donations to preview the event flow.
           {event.testDataSummary?.totalCount > 0
             ? ` ${event.testDataSummary.totalCount} test records active.`
@@ -471,8 +471,8 @@ function DraftSetupSection({ event, updating, seeding, onOpenEdit, onOpenCourse,
       </View>
 
       {!canOpen && (
-        <View style={[styles.blockingNote, { backgroundColor: '#fff8e1', borderColor: status.warning }]}>
-          <Text style={[styles.blockingNoteText, { color: '#856404' }]}>
+        <View style={[styles.blockingNote, { backgroundColor: status.warningBg, borderColor: status.warning }]}>
+          <Text style={[styles.blockingNoteText, { color: status.warningText }]}>
             Set a start date & time before opening registration.
           </Text>
         </View>

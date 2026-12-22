@@ -1080,6 +1080,88 @@ async function phaseWeb(ctx) {
   pass('scores page renders the standings');
 }
 
+// ── live scores page: push, and the poll when the socket is gone (T9) ────────
+// phaseSignalR proves the hub pushes; this proves the browser page does
+// something with it, and that a page whose socket never connects (a venue
+// proxy that strips WebSockets) still gets the new score from its 15 s poll.
+// Two tabs on one event: one live, one with every /hubs/ request aborted.
+// A drop mid-session flips the same `connected` state that starts the poll,
+// but nothing drives that path end to end yet (problemList T9).
+async function liveScoresFallback(ctx, browser) {
+  phaseStart = Date.now();
+  const e = await setupScoringEvent(ctx, 'Scramble', ['Una Socket', 'Vic Socket']);
+  const first = await syncAs(e, [{ holeNumber: 1, grossScore: 4 }]);
+  if (first.accepted !== 1) fail('live scores setup sync', JSON.stringify(first));
+  const url = `${WEB}/e/${ctx.orgSlug}/${e.code}/scores`;
+
+  // The team's row as its cell texts, or null while it isn't on the board.
+  const rowOf = page => page.evaluate(name => {
+    const tr = [...document.querySelectorAll('tr')].find(r => r.textContent.includes(name));
+    return tr ? [...tr.querySelectorAll('td')].map(td => td.textContent.trim()) : null;
+  }, 'Team Scramble');
+  // The header badge reads "Live" on the hub and "Live ↻" while polling. Its own
+  // text (textContent: the CSS upper-cases what innerText returns).
+  const badge = page => page.evaluate(() =>
+    [...document.querySelectorAll('span')].map(e => e.textContent.trim()).find(t => t === 'Live' || t === 'Live ↻') ?? '');
+
+  const live    = await watchedPage(browser);
+  const blocked = await watchedPage(browser);
+  let hubTries = 0;
+  await blocked.page.setRequestInterception(true);
+  blocked.page.on('request', r => {
+    if (r.url().includes('/hubs/')) { hubTries++; void r.abort(); } else void r.continue();
+  });
+  try {
+    // Live tab last and in front: a background tab in headless Edge is throttled.
+    for (const [tab, name] of [[blocked, 'no-socket'], [live, 'live']]) {
+      await tab.page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+      try {
+        // Gross 4 after hole 1 (the row is there, scored).
+        await tab.page.waitForFunction(n => [...document.querySelectorAll('tr')]
+          .some(r => r.textContent.includes(n) && [...r.querySelectorAll('td')].some(td => td.textContent.trim() === '4')),
+          { timeout: 90_000 }, 'Team Scramble');
+      } catch {
+        fail(`live scores (${name} tab) renders hole 1`, `${await rowOf(tab.page)}\n${tab.trace()}\n${tab.errors.join('\n')}`);
+      }
+    }
+    // The live tab says Live once the hub is up; the blocked one never gets there.
+    await live.page.bringToFront();
+    await live.page.waitForFunction(() => [...document.querySelectorAll('span')].some(e => e.textContent.trim() === 'Live'),
+      { timeout: 30_000 })
+      .catch(async () => fail('live tab connects', `badge "${await badge(live.page)}"\n${live.trace()}`));
+    if (await badge(blocked.page) !== 'Live ↻') fail('no-socket tab shows it is polling', `badge "${await badge(blocked.page)}"`);
+    if (!hubTries) fail('no-socket tab', 'the page never tried the hub, so nothing was blocked');
+    pass('live scores: one tab on the hub, one with it blocked', c.dim(`${hubTries} hub request(s) aborted`));
+
+    // Hole 2 at 5 (par 5): gross 9, E, thru 2 — only the gross cell can say 9.
+    // Push lands in ~1 s; the poll within 15 s.
+    phaseStart = Date.now();
+    const t0 = Date.now();
+    const sync = await syncAs(e, [{ holeNumber: 2, grossScore: 5 }]);
+    if (sync.accepted !== 1) fail('live scores sync', JSON.stringify(sync));
+    const showsThru2 = page => page.waitForFunction(n => {
+      const tr = [...document.querySelectorAll('tr')].find(r => r.textContent.includes(n));
+      const cells = tr ? [...tr.querySelectorAll('td')].map(td => td.textContent.trim()) : [];
+      return cells.includes('9');
+    }, { timeout: 25_000, polling: 250 }, 'Team Scramble');
+    const timed = async (tab, name) => {
+      try { await showsThru2(tab.page); return Date.now() - t0; }
+      catch { fail(`live scores (${name} tab) shows hole 2`, `row ${JSON.stringify(await rowOf(tab.page))} after ${Date.now() - t0} ms\n${tab.trace()}\n${tab.errors.join('\n')}`); }
+    };
+    const [pushMs, pollMs] = await Promise.all([timed(live, 'live'), timed(blocked, 'no-socket')]);
+    if (pushMs > 8_000) fail('live tab updates from the push', `${pushMs} ms (the poll is 15 s, so this was not the push)`);
+    pass('live tab updates from the push', c.dim(`${pushMs} ms`));
+    pass('no-socket tab updates from the poll', c.dim(`${pollMs} ms (poll every 15 s)`));
+    // The blocked tab's SignalR logs its failed start; anything else is a bug.
+    const expected = /hubs\/tournament|negotiat|Failed to start the connection|Failed to complete negotiation|ERR_FAILED|Failed to load resource/i;
+    if (live.errors.length) fail('live scores (live tab)', live.errors.join('\n'));
+    const stray = blocked.errors.filter(m => !expected.test(m));
+    if (stray.length) fail('live scores (no-socket tab)', stray.join('\n'));
+  } finally {
+    await Promise.allSettled([live.page.close(), blocked.page.close()]);
+  }
+}
+
 // ── team invite link ──────────────────────────────────────────────────────────
 // A captain registers part of a team on mobile/web and sends teammates a link.
 // That link was a relative path with the org GUID, and the web /join page threw
@@ -1385,6 +1467,8 @@ async function phaseUi(ctx) {
       pass('team invite link opens "Join <team>" with the team shown', c.dim(new URL(page.url()).pathname));
       await page.close();
     }
+
+    await liveScoresFallback(ctx, browser);
   } finally {
     // A NetLog is only complete if the browser exits on its own; teardown's
     // kill would truncate it. Otherwise just detach and let teardown kill it.

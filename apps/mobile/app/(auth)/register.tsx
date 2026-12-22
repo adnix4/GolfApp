@@ -295,7 +295,7 @@ export default function RegisterScreen() {
                   />
                 </StripeProvider>
               ) : (
-                <View style={[styles.feeNotice, { backgroundColor: '#fffbf0', borderColor: status.warning }]}>
+                <View style={[styles.feeNotice, { backgroundColor: status.warningBg, borderColor: status.warning }]}>
                   <Heading level={2} style={styles.feeNoticeTitle}>Entry Fee Due</Heading>
                   <Text style={styles.feeNoticeText}>
                     This event has a {formatCentsShort(entryFeeCents)} entry fee.
@@ -480,7 +480,7 @@ export default function RegisterScreen() {
                   {preview.playerNames.map((name, i) => (
                     <Text key={i} style={[styles.rosterRow, { color: theme.mutedText }]}>  {name}</Text>
                   ))}
-                  <Text style={[styles.fieldHint, { color: preview.isFull ? '#c0392b' : theme.mutedText }]}>
+                  <Text style={[styles.fieldHint, { color: preview.isFull ? status.dangerText : theme.mutedText }]}>
                     {preview.isFull
                       ? 'This team is full.'
                       : `${preview.spotsRemaining} spot${preview.spotsRemaining === 1 ? '' : 's'} left`}
@@ -767,7 +767,7 @@ function EntryFeePayCard({ clientSecret, amountCents, golferCount, onPaid }: Ent
   }
 
   return (
-    <View style={[styles.feeNotice, { backgroundColor: '#fffbf0', borderColor: status.warning }]}>
+    <View style={[styles.feeNotice, { backgroundColor: status.warningBg, borderColor: status.warning }]}>
       <Heading level={2} style={styles.feeNoticeTitle}>Entry Fee Due</Heading>
       <Text style={styles.feeNoticeText}>
         {formatCentsShort(amountCents)}

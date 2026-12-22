@@ -25,7 +25,7 @@ import { validatePickerDateTime } from '@/lib/dateTime';
 import { useLeagueName } from '../../_layout';
 import { useQueryClient } from '@tanstack/react-query';
 import { leagueKeys, useSeasonDashboard } from '@/lib/queries';
-import { fontSize, radius, spacing } from '@gfp/theme';
+import { fontSize, radius, spacing, status } from '@gfp/theme';
 
 type Tab = 'overview' | 'roster' | 'rounds' | 'handicaps' | 'standings' | 'skins';
 
@@ -851,7 +851,7 @@ export default function SeasonDashboardScreen() {
 
 function roundStatusColor(s: string) {
   if (s === 'Closed')  return '#16a34a';
-  if (s === 'Scoring') return '#f59e0b';
+  if (s === 'Scoring') return status.warning;
   if (s === 'Open')    return '#3b82f6';
   return '#9ca3af';
 }

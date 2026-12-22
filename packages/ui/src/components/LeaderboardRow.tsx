@@ -14,7 +14,7 @@
 
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { readableTextOn, spacing, fontSize, radius } from '@gfp/theme';
+import { fontSize, radius, readableTextOn, spacing, status } from '@gfp/theme';
 import type { LeaderboardEntryDTO } from '@gfp/shared-types';
 import { useTheme } from './ThemeProvider';
 
@@ -50,9 +50,9 @@ export function LeaderboardRow({ entry, isCurrentTeam = false }: LeaderboardRowP
    */
   const toParColor =
     entry.toPar < 0
-      ? '#27ae60'
+      ? status.success
       : entry.toPar > 0
-        ? '#e74c3c'
+        ? status.danger
         : theme.colors.primary;
 
   /**

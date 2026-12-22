@@ -12,7 +12,7 @@ const TABS = [
   {
     name: 'Scorecard',
     icon: '⛳',
-    color: '#2ecc71',
+    color: status.active,
     desc: 'Score one hole at a time. For each golfer, tap + and − to count their Drive, Approach and Putt strokes, then tap Complete Hole. Use Prev and Next to move between holes. Scores are saved on your device instantly.',
     tips: [
       'The chips at the top show the hole\'s par, your score, handicap, yardages, and your round so far.',
@@ -36,7 +36,7 @@ const TABS = [
   {
     name: 'Team',
     icon: '👥',
-    color: '#3498db',
+    color: status.info,
     desc: 'Your team for this event: the format, your starting hole or tee time, the course, and the roster.',
     tips: [
       'Tap the edit button on your own row to update your name or phone.',
@@ -70,7 +70,7 @@ const END_OF_ROUND = [
   {
     step: 'Round Summary',
     icon: '☁️',
-    color: '#2ecc71',
+    color: status.active,
     desc: 'After your last hole, the Round Summary shows your totals and every hole. Tap "Sync scores to server" to make sure the organizer has your latest results.',
     tips: [
       'Scores also sync automatically in the background whenever you\'re online.',
@@ -82,7 +82,7 @@ const END_OF_ROUND = [
   {
     step: 'Scorecard QR',
     icon: '📱',
-    color: '#3498db',
+    color: status.info,
     desc: 'On the Round Summary, tap "Generate Scorecard QR" to show your whole scorecard as a QR code. Event staff can scan it to import your scores.',
     tips: [
       'Maximize screen brightness for the easiest scan.',

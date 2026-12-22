@@ -1,6 +1,6 @@
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useTheme } from '@gfp/ui';
-import { fontSize, radius, spacing } from '@gfp/theme';
+import { fontSize, radius, spacing, status } from '@gfp/theme';
 
 /**
  * Determinate upload progress bar with a Cancel action, driven by the
@@ -48,7 +48,7 @@ const styles = StyleSheet.create({
   wrap:      { marginVertical: spacing[2], gap: spacing[2] },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label:     { fontSize: fontSize.sm, fontWeight: '600' },
-  cancel:    { fontSize: fontSize.sm, fontWeight: '700', color: '#c0392b' },
+  cancel:    { fontSize: fontSize.sm, fontWeight: '700', color: status.dangerText },
   track:     { height: 8, borderRadius: radius.full, backgroundColor: 'rgba(0,0,0,0.08)', overflow: 'hidden' },
   fill:      { height: '100%', borderRadius: radius.full },
 });

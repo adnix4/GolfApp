@@ -26,7 +26,7 @@ import { useTheme } from './ThemeProvider';
 import { Heading } from './Heading';
 import { GlyphText } from './GlyphText';
 import { hasGlyph, plainSpeech } from './plainSpeech';
-import { fontSize, minTouchTarget, radius, spacing } from '@gfp/theme';
+import { fontSize, minTouchTarget, radius, spacing, status } from '@gfp/theme';
 
 export type DialogKind = 'confirm' | 'warning' | 'error' | 'info';
 
@@ -59,7 +59,7 @@ export interface DialogFrameProps {
   busy?:        boolean;
 }
 
-const DESTRUCTIVE = '#c0392b';
+const DESTRUCTIVE = status.dangerText;
 const KIND_ICON: Partial<Record<DialogKind, { glyph: string; color: string; spoken: string }>> = {
   warning: { glyph: '⚠', color: '#b9770e', spoken: 'Warning: ' },
   error:   { glyph: '✕', color: DESTRUCTIVE, spoken: 'Error: ' },

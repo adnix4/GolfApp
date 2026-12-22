@@ -53,7 +53,7 @@ const TESTING_TIPS = [
 const TAB_REFERENCE = [
   {
     group: 'Overview',
-    groupColor: '#3498db',
+    groupColor: status.info,
     tabs: [
       {
         name: 'Overview',

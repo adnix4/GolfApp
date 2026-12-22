@@ -1,4 +1,5 @@
 import { s } from './eventPageStyles';
+import { formatLine } from './formatLine';
 import type { PublicEventData } from '@/lib/api';
 import type { ReactNode } from 'react';
 import LocalDate from './LocalDate';
@@ -19,7 +20,7 @@ export default function EventInfoCard({ event }: { event: PublicEventData }) {
             value={<LocalDate iso={event.startAt} options={{ weekday: 'long', month: 'long' }} />}
           />
         )}
-        <InfoItem icon="⛳" label="Format" value={titleCase(event.format)} />
+        <InfoItem icon="⛳" label="Format" value={formatLine(event)} />
         {event.course && (
           <InfoItem
             icon="📍"
@@ -54,10 +55,6 @@ function InfoItem({ icon, label, value }: { icon: string; label: string; value: 
       </div>
     </div>
   );
-}
-
-function titleCase(snake: string): string {
-  return snake.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
 function formatDollars(cents: number): string {

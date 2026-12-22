@@ -25,7 +25,7 @@ export function SaveStatus({ saved, error }: { saved: string | null; error: stri
 const s = StyleSheet.create({
   box:         { marginTop: spacing[3], marginBottom: 0 },
   successBox:  {
-    backgroundColor: '#f0fdf4', borderRadius: radius.md, padding: spacing[3],
+    backgroundColor: status.successBg, borderRadius: radius.md, padding: spacing[3],
     borderLeftWidth: 3, borderLeftColor: status.success,
   },
   successText: { fontSize: fontSize.md, fontWeight: '600' },

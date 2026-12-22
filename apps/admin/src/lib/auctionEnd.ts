@@ -13,6 +13,7 @@
  */
 
 import type { AuctionEndSummary, ParkedLiveLot } from './api';
+import { status } from '@gfp/theme';
 
 // ── Item status palette ───────────────────────────────────────────────────────
 //
@@ -20,12 +21,12 @@ import type { AuctionEndSummary, ParkedLiveLot } from './api';
 // $400 looked the same as one nobody bid on.
 
 export const AUCTION_STATUS_COLOR: Record<string, string> = {
-  Open:      '#2ecc71',
-  Extended:  '#f39c12',
-  Closed:    '#27ae60',
+  Open:      status.active,
+  Extended:  status.warning,
+  Closed:    status.success,
   Awarded:   '#8e44ad',
   Unsold:    '#95a5a6',
-  Cancelled: '#e74c3c',
+  Cancelled: status.danger,
 };
 
 export const AUCTION_STATUS_LABEL: Record<string, string> = {

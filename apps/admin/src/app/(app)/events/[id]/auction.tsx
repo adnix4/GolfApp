@@ -672,11 +672,11 @@ const styles = StyleSheet.create({
   // Amber, not red: ending the auction is the intended end of the night, not a
   // destructive accident — but it is irreversible, so it should not look like
   // the primary "add another item" action either.
-  endBtn:  { backgroundColor: '#b45309' },
+  endBtn:  { backgroundColor: status.warningText },
   noticeBox: {
-    backgroundColor: '#ecfdf5', borderRadius: radius.md, padding: spacing[3],
+    backgroundColor: status.successBg, borderRadius: radius.md, padding: spacing[3],
     marginHorizontal: spacing[4], marginBottom: spacing[3],
-    borderLeftWidth: 3, borderLeftColor: '#10b981',
+    borderLeftWidth: 3, borderLeftColor: status.success,
   },
   noticeText: { color: '#065f46', fontSize: fontSize.md },
   smallBtn: { paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: radius.sm, borderWidth: 1 },
@@ -688,7 +688,7 @@ const styles = StyleSheet.create({
   // Amber, not red: nothing here blocks the save.
   fieldWarning: {
     color: '#92400e', backgroundColor: '#fffbeb',
-    borderLeftWidth: 3, borderLeftColor: '#f59e0b',
+    borderLeftWidth: 3, borderLeftColor: status.warning,
     fontSize: fontSize.xs, lineHeight: 17, marginTop: spacing[2],
     paddingVertical: spacing[2], paddingHorizontal: spacing[2], borderRadius: radius.xs,
   },

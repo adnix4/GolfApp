@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
   testBanner:       { backgroundColor: '#6a0dad', paddingVertical: spacing[2], paddingHorizontal: spacing[3], flexDirection: 'row', alignItems: 'center' },
   testBannerLeave:  { marginLeft: spacing[3], paddingHorizontal: spacing[3], paddingVertical: spacing[1], borderRadius: radius.lg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' },
   testBannerLeaveText: { color: '#fff', fontSize: fontSize.xxs, fontWeight: '700' },
-  preScoringBanner: { backgroundColor: '#b45309', paddingVertical: spacing[2], paddingHorizontal: spacing[3], flexDirection: 'row' },
+  preScoringBanner: { backgroundColor: status.warningText, paddingVertical: spacing[2], paddingHorizontal: spacing[3], flexDirection: 'row' },
   offlineBanner:    { backgroundColor: status.dangerText, paddingVertical: spacing[2], paddingHorizontal: spacing[3], flexDirection: 'row' },
 
   // Waiting screen

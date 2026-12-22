@@ -126,8 +126,8 @@ const styles = StyleSheet.create({
   completeBtnText:     { fontSize: fontSize.md, fontWeight: '700', color: '#fff' },
   completedBtn: {
     flex: 1, paddingVertical: spacing[3], minHeight: minTouchTarget, borderRadius: radius.lg,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: '#27ae60' + '22',
-    borderWidth: 1, borderColor: '#27ae60',
+    alignItems: 'center', justifyContent: 'center', backgroundColor: status.success + '22',
+    borderWidth: 1, borderColor: status.success,
   },
   completedBtnText: { fontSize: fontSize.md, fontWeight: '700', },
 });

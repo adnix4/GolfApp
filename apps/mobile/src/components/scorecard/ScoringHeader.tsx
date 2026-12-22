@@ -59,7 +59,7 @@ export function ScoringHeader({
 const SYNCED_FILL = status.successText;
 // Amber reads as "in flight", not "broken": an unsynced hole is normal on a
 // course with patchy signal and resolves itself. Dark label, 5.72:1.
-const PENDING_FILL = '#f0a500';
+const PENDING_FILL = status.warning;
 
 const styles = StyleSheet.create({
   headerTeam:  { fontSize: fontSize.xl, fontWeight: '800' },
