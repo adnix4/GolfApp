@@ -1112,8 +1112,12 @@ async function liveScoresFallback(ctx, browser) {
     if (r.url().includes('/hubs/')) { hubTries++; void r.abort(); } else void r.continue();
   });
   try {
-    // Live tab last and in front: a background tab in headless Edge is throttled.
+    // Each tab loads in front, the live one last. A page that starts hidden
+    // under `next dev` can lose its HMR socket mid-handshake and then never
+    // run its effects (no hub, no poll): the live tab, created first, loaded
+    // behind the other and stuck on "Live ↻" about 1 run in 4.
     for (const [tab, name] of [[blocked, 'no-socket'], [live, 'live']]) {
+      await tab.page.bringToFront();
       await tab.page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120_000 });
       try {
         // Gross 4 after hole 1 (the row is there, scored).
@@ -1128,7 +1132,7 @@ async function liveScoresFallback(ctx, browser) {
     await live.page.bringToFront();
     await live.page.waitForFunction(() => [...document.querySelectorAll('span')].some(e => e.textContent.trim() === 'Live'),
       { timeout: 30_000 })
-      .catch(async () => fail('live tab connects', `badge "${await badge(live.page)}"\n${live.trace()}`));
+      .catch(async () => fail('live tab connects', `badge "${await badge(live.page)}"\n${live.trace()}\n${live.errors.join('\n')}`));
     if (await badge(blocked.page) !== 'Live ↻') fail('no-socket tab shows it is polling', `badge "${await badge(blocked.page)}"`);
     if (!hubTries) fail('no-socket tab', 'the page never tried the hub, so nothing was blocked');
     pass('live scores: one tab on the hub, one with it blocked', c.dim(`${hubTries} hub request(s) aborted`));
