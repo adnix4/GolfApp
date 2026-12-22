@@ -37,6 +37,8 @@ interface SessionContextValue {
   /** The desk scanned the scorecard QR: reload the card from the server (see the definition). */
   confirmQrHandover:  () => Promise<void>;
   updateEventStatus:  (status?: string, themeJson?: string | null) => void;
+  /** The format's options from the status poll (U8); no-op when unchanged. */
+  updateEventRules:   (maxHoleScore?: string, bestBallRule?: string) => void;
   updateSponsors:     (sponsors: SponsorCacheDto[]) => Promise<void>;
   /**
    * Goes up each time the poll applies a SponsorsVersion change (never on the
@@ -177,12 +179,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!force && !statusFetchDue(hubConnectedRef.current, lastStatusFetchMs.current, Date.now())) return;
       lastStatusFetchMs.current = Date.now();
       try {
-        const { status, themeJson, sponsorsVersion, player } = await fetchEventStatus(
+        const { status, themeJson, sponsorsVersion, player, maxHoleScore, bestBallRule } = await fetchEventStatus(
           session.event.eventCode,
           { playerId: session.player.id, sessionToken: session.sessionToken },
         );
         if (cancelled) return;
         updateEventStatus(status, themeJson);
+        // Set after this phone joined? The organizer can still change them
+        // until the first score (U8), and the preview should match the server.
+        updateEventRules(maxHoleScore, bestBallRule);
         // Check-in happens at the desk after the golfer already joined, so this
         // is the only thing that unlocks cardless auction bidding on-device.
         if (player) await updatePlayer(player);
@@ -378,6 +383,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const updateEventRules = useCallback((maxHoleScore?: string, bestBallRule?: string) => {
+    setSessionState(prev => {
+      if (!prev) return null;
+      const capChanged   = maxHoleScore !== undefined && maxHoleScore !== prev.event.maxHoleScore;
+      const ballsChanged = bestBallRule !== undefined && bestBallRule !== prev.event.bestBallRule;
+      if (!capChanged && !ballsChanged) return prev;
+      return {
+        ...prev,
+        event: {
+          ...prev.event,
+          maxHoleScore: capChanged   ? maxHoleScore : prev.event.maxHoleScore,
+          bestBallRule: ballsChanged ? bestBallRule : prev.event.bestBallRule,
+        },
+      };
+    });
+  }, []);
+
   // PF1: the event hub (src/lib/eventHub.ts). Off for offline-mode events and
   // with no network, like the leaderboard's socket.
   const liveConnected = useEventHub(
@@ -512,12 +534,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // (the foreground poll fires every 10–30s) re-runs every useSession() caller.
   const value = useMemo<SessionContextValue>(() => ({
     session, deviceId, loading, pendingScores, completedHoles, syncedHoles, syncStatus, networkTier,
-    setSession, clearSession: clear, upsertScore, completeHole, reopenHole, syncScores, refreshFromServer, confirmQrHandover, updateEventStatus, updateSponsors, sponsorsRevision, updatePlayer,
+    setSession, clearSession: clear, upsertScore, completeHole, reopenHole, syncScores, refreshFromServer, confirmQrHandover, updateEventStatus, updateEventRules, updateSponsors, sponsorsRevision, updatePlayer,
     liveConnected, onEventStatus,
     endedNotice, dismissEndedNotice,
   }), [
     session, deviceId, loading, pendingScores, completedHoles, syncedHoles, syncStatus, networkTier,
-    setSession, clear, upsertScore, completeHole, reopenHole, syncScores, refreshFromServer, confirmQrHandover, updateEventStatus, updateSponsors, sponsorsRevision, updatePlayer,
+    setSession, clear, upsertScore, completeHole, reopenHole, syncScores, refreshFromServer, confirmQrHandover, updateEventStatus, updateEventRules, updateSponsors, sponsorsRevision, updatePlayer,
     liveConnected, onEventStatus,
     endedNotice, dismissEndedNotice,
   ]);

@@ -73,6 +73,8 @@ export interface TeamCacheDto {
 export interface EventCacheDto {
   id: string; name: string; eventCode: string;
   format: string; startType: string; holes: number;
+  /** The format's options (U8). Absent in a session cached by an older build: read as the defaults. */
+  maxHoleScore?: string; bestBallRule?: string;
   status: string; startAt: string | null;
   logoUrl: string | null; themeJson: string | null;
   missionStatement: string | null; is501c3: boolean;
@@ -286,6 +288,9 @@ export interface EventStatusResult {
   themeJson: string | null;
   /** Monotonic sponsor-set version — bumps when sponsors change. */
   sponsorsVersion: number;
+  /** The format's options (U8). Undefined from an API that predates them. */
+  maxHoleScore?: string;
+  bestBallRule?: string;
   /**
    * The caller's own player state — present only when session auth was passed
    * and accepted. Null for anonymous callers and stale/invalid tokens.
@@ -334,6 +339,9 @@ export async function fetchEventStatus(
     status:    data.status as string,
     themeJson: (data.resolvedThemeJson ?? null) as string | null,
     sponsorsVersion: (data.sponsorsVersion ?? 0) as number,
+    // The format's options (U8); absent from an older API, which never had any.
+    maxHoleScore: typeof data.maxHoleScore === 'string' ? data.maxHoleScore : undefined,
+    bestBallRule: typeof data.bestBallRule === 'string' ? data.bestBallRule : undefined,
     player: data.player
       ? {
           isCheckedIn:      !!data.player.isCheckedIn,

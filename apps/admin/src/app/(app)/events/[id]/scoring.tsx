@@ -13,7 +13,9 @@ import {
   resolveGrossScore, needsAceConfirmation, aceGolferIds, parseStoredShots, buildShotsJson,
   applySplitTap, storedSplit, holeFullySplit, SHOT_PARTS, type ShotPart, type StoredShotEntry,
 } from '@/lib/scoring';
-import { countingPlayerId, isOwnBallFormat, stablefordPoints, FORMAT_LABELS, MAX_GOLFER_HOLE_STROKES } from '@gfp/shared-types';
+import {
+  countingPlayerIds, isOwnBallFormat, stablefordPoints, FORMAT_LABELS, maxGolferStrokes, scoringRules, scoringRulesSummary,
+} from '@gfp/shared-types';
 import { TestDataWarningModal } from '@/components/TestDataWarningModal';
 import { fontSize, neutral, radius, spacing, status } from '@gfp/theme';
 
@@ -124,7 +126,8 @@ export default function ScoringScreen() {
   async function handlePlayerShotChange(holeNumber: number, playerId: string, delta: number) {
     if (!selectedTeam) return;
     const current = playerShotsByHole[holeNumber]?.[playerId] ?? 0;
-    const next    = Math.min(MAX_GOLFER_HOLE_STROKES, Math.max(0, current + delta));
+    // Stops at the event's per-hole limit on an own ball (U8).
+    const next    = Math.min(maxGolferStrokes(rules, parOf(holeNumber)), Math.max(0, current + delta));
     if (next === current) return;
     const newHoleShots = { ...(playerShotsByHole[holeNumber] ?? {}), [playerId]: next };
     if (next === 0) delete newHoleShots[playerId];
@@ -133,7 +136,7 @@ export default function ScoringScreen() {
     // The golfers' strokes drive the team score (U1), the way the event's
     // format counts them (U8) — see lib/scoring.ts.
     const existingGross = scorecard?.holes.find(h => h.holeNumber === holeNumber)?.grossScore;
-    const grossScore    = resolveGrossScore(format, newHoleShots, existingGross);
+    const grossScore    = resolveGrossScore(rules, newHoleShots, existingGross, holeNumber, parOf(holeNumber));
     if (grossScore == null) return;
 
     setSaving(holeNumber);
@@ -161,13 +164,14 @@ export default function ScoringScreen() {
   async function handleSplitChange(holeNumber: number, playerId: string, part: ShotPart, delta: 1 | -1) {
     if (!selectedTeam) return;
     const next = applySplitTap(
-      playerShotsByHole[holeNumber] ?? {}, storedShotsByHole[holeNumber] ?? {}, playerId, part, delta);
+      playerShotsByHole[holeNumber] ?? {}, storedShotsByHole[holeNumber] ?? {}, playerId, part, delta,
+      maxGolferStrokes(rules, parOf(holeNumber)));
     if (!next) return;
     setPlayerShotsByHole(prev => ({ ...prev, [holeNumber]: next.totals }));
     setStoredShotsByHole(prev => ({ ...prev, [holeNumber]: next.entries }));
 
     const existingGross = scorecard?.holes.find(h => h.holeNumber === holeNumber)?.grossScore;
-    const grossScore    = resolveGrossScore(format, next.totals, existingGross);
+    const grossScore    = resolveGrossScore(rules, next.totals, existingGross, holeNumber, parOf(holeNumber));
     if (grossScore == null) return;
 
     setSaving(holeNumber);
@@ -261,6 +265,10 @@ export default function ScoringScreen() {
 
   const selectedTeamPlayers = teams.find(t => t.id === selectedTeam)?.players ?? [];
   const format    = event?.format ?? 'Scramble';
+  // The organizer's options for the format (U8): balls counted, per-hole cap.
+  const rules     = scoringRules(format, event?.config?.maxHoleScore as string | undefined,
+    event?.config?.bestBallRule as string | undefined);
+  const rulesNote = scoringRulesSummary(rules);
   // U8: outside a scramble each golfer plays their own ball, so the team's
   // number is derived from the golfers (lowest, or the aggregate) and can't be
   // typed on the card directly — a typed total says nothing about whose
@@ -274,6 +282,7 @@ export default function ScoringScreen() {
     .filter(p => p != null)
     .map(p => `${p.firstName} ${p.lastName}`.trim());
   const holes = event?.course?.holes ?? [];
+  const parOf = (holeNumber: number) => holes.find(h => h.holeNumber === holeNumber)?.par ?? 4;
   const holesCount = event?.holes ?? 18;
   const holeNumbers = holes.length > 0
     ? holes.map(h => h.holeNumber)
@@ -406,7 +415,7 @@ export default function ScoringScreen() {
       {scorecard && (
         <View style={[styles.summaryBar, { backgroundColor: theme.colors.highlight }]}>
           <Text style={[styles.summaryText, { color: theme.highlightLabel }]}>
-            {scorecard.teamName} · {FORMAT_LABELS[format] ?? format} · {format === 'Stableford' ? `Points: ${scorecard.stablefordPoints} · ` : ''}Gross: {scorecard.grossTotal} · To Par: {scorecard.toPar >= 0 ? `+${scorecard.toPar}` : scorecard.toPar} · {scorecard.holesComplete}/{holesCount} holes
+            {scorecard.teamName} · {FORMAT_LABELS[format] ?? format}{rulesNote ? ` (${rulesNote})` : ''} · {format === 'Stableford' ? `Points: ${scorecard.stablefordPoints} · ` : ''}Gross: {scorecard.grossTotal} · To Par: {scorecard.toPar >= 0 ? `+${scorecard.toPar}` : scorecard.toPar} · {scorecard.holesComplete}/{holesCount} holes
           </Text>
           {scorecard.hasConflicts && (
             <Text style={[styles.conflictWarning, { color: theme.statusText.warning }]}>⚠ Has conflicts</Text>
@@ -550,7 +559,7 @@ export default function ScoringScreen() {
                       const shots = playerShotsByHole[holeNum]?.[player.id] ?? 0;
                       // Best Ball: mark whose ball counts. Stableford: each
                       // golfer's own points (they're summed for the team).
-                      const counts = countingPlayerId(format, playerShotsByHole[holeNum]) === player.id;
+                      const counts = countingPlayerIds(rules, playerShotsByHole[holeNum], holeNum).includes(player.id);
                       const note = format === 'Stableford' && shots > 0
                         ? `${stablefordPoints(par, shots)}p`
                         : counts ? '★' : '';

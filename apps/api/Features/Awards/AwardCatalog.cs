@@ -126,7 +126,7 @@ public static class AwardCatalog
 
         // ── Best Ball ───────────────────────────────────────────────────────
         new(Anchor, "Anchor",
-            "Most holes where this golfer's score was the one the team counted. A tie for the team's best counts for everyone tied.",
+            "Most holes where this golfer's score was one the team counted. A tie for a counting place counts for everyone tied.",
             true, Needs.Totals, BestBallOnly),
         new(CarriedTheTeam, "Carried the Team",
             "Most holes where this golfer alone had the team's best score.",

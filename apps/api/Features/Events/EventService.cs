@@ -279,6 +279,18 @@ public class EventService
         {
             // Read existing config, merge new values, write back
             var existing = DeserializeConfig(evt.ConfigJson);
+
+            // The scoring options are part of the format (U8, ScoringRules):
+            // stored team rows were computed under them, so they lock together.
+            var rulesChange =
+                (request.Config.MaxHoleScore is { } cap
+                    && cap != (existing.MaxHoleScore ?? Features.Scores.MaxHoleScore.None)) ||
+                (request.Config.BestBallRule is { } balls
+                    && balls != (existing.BestBallRule ?? Features.Scores.BestBallRule.One));
+            if (rulesChange && await _db.Scores.AnyAsync(s => s.EventId == eventId, ct))
+                throw new ValidationException(
+                    "The scoring options can't be changed once scores have been entered.");
+
             MergeConfig(existing, request.Config);
             evt.ConfigJson = JsonSerializer.Serialize(existing);
         }
@@ -971,15 +983,20 @@ public class EventService
                 e.ThemeJson,
                 OrgThemeJson = e.Organization.ThemeJson,
                 e.SponsorsVersion,
+                e.Format,
+                e.ConfigJson,
             })
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException($"No event found with code '{eventCode}'.");
 
+        var rules = Features.Scores.ScoringRules.For(row.Format, row.ConfigJson);
         return new PublicEventStatusResponse
         {
             Status            = row.Status.ToString(),
             ResolvedThemeJson = row.ThemeJson ?? row.OrgThemeJson,
             SponsorsVersion   = row.SponsorsVersion,
+            MaxHoleScore      = rules.MaxHoleScore.ToString(),
+            BestBallRule      = rules.BestBall.ToString(),
             Player            = await GetPollingPlayerStatusAsync(row.Id, playerId, sessionToken, ct),
         };
     }
@@ -1424,6 +1441,8 @@ public class EventService
         if (update.EntryFeeCents.HasValue)     existing.EntryFeeCents     = update.EntryFeeCents;
         if (update.ThemeOverride is not null)  existing.ThemeOverride     = update.ThemeOverride;
         if (update.OfflineMode.HasValue)       existing.OfflineMode       = update.OfflineMode;
+        if (update.MaxHoleScore.HasValue)      existing.MaxHoleScore      = update.MaxHoleScore;
+        if (update.BestBallRule.HasValue)      existing.BestBallRule      = update.BestBallRule;
     }
 
     /// <summary>

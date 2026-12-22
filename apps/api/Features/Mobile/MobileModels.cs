@@ -168,6 +168,10 @@ public record EventCacheDto
     public string    Name      { get; init; } = string.Empty;
     public string    EventCode { get; init; } = string.Empty;
     public string    Format    { get; init; } = string.Empty;
+    /// <summary>Per-hole cap on one ball (U8, ScoringRules): None, DoubleBogey, TripleBogey or DoublePar.</summary>
+    public string    MaxHoleScore { get; init; } = nameof(Scores.MaxHoleScore.None);
+    /// <summary>Balls a Best Ball hole counts (U8): One, Two, Three or OneTwoThree.</summary>
+    public string    BestBallRule { get; init; } = nameof(Scores.BestBallRule.One);
     public string    StartType { get; init; } = string.Empty;
     public short     Holes     { get; init; }
     public string    Status    { get; init; } = string.Empty;

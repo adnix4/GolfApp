@@ -3,6 +3,7 @@ import {
   sumPlayerShots, resolveGrossScore, needsAceConfirmation, aceGolferIds, parseStoredShots, buildShotsJson, storedShotTotal,
   storedSplit, applySplitTap, holeFullySplit,
 } from '../lib/scoring';
+import { scoringRules } from '@gfp/shared-types';
 
 describe('sumPlayerShots', () => {
   it('adds every golfer on the hole', () => {
@@ -61,6 +62,15 @@ describe('resolveGrossScore — own-ball formats', () => {
 
   it('keeps a directly-entered score when no strokes are recorded', () => {
     expect(resolveGrossScore('BestBall', {}, 5)).toBe(5);
+  });
+
+  it("follows the organizer's options: balls counted on the hole, the per-hole cap", () => {
+    const twoBalls = scoringRules('BestBall', 'None', 'Two');
+    expect(resolveGrossScore(twoBalls, foursome, null, 1, 4)).toBe(9);
+    const oneTwoThree = scoringRules('BestBall', 'None', 'OneTwoThree');
+    expect(resolveGrossScore(oneTwoThree, foursome, null, 3, 4)).toBe(14);
+    const capped = scoringRules('Stroke', 'DoubleBogey');
+    expect(resolveGrossScore(capped, { a: 4, b: 9 }, null, 1, 4)).toBe(10);
   });
 });
 
@@ -179,6 +189,12 @@ describe('drive / approach / putt split typed at the desk (AW2)', () => {
   it('changes nothing below zero or above the stroke cap', () => {
     expect(applySplitTap({}, {}, 'ann', 'putt', -1)).toBeNull();
     expect(applySplitTap({ ann: 20 }, { ann: { drive: 0, approach: 18, putt: 2 } }, 'ann', 'putt', 1)).toBeNull();
+  });
+
+  it("stops at the event's per-hole limit when there is one (U8)", () => {
+    const atCap = { ann: { drive: 1, approach: 4, putt: 1 } };
+    expect(applySplitTap({ ann: 6 }, atCap, 'ann', 'putt', 1, 6)).toBeNull();
+    expect(applySplitTap({ ann: 6 }, atCap, 'ann', 'putt', -1, 6)?.totals).toEqual({ ann: 5 });
   });
 
   it('saves the new split and keeps it on the golfer that was tapped', () => {

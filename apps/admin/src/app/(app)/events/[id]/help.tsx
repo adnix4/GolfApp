@@ -60,6 +60,8 @@ const TAB_REFERENCE = [
         when: 'Anytime',
         desc: 'Shows the event setup checklist while in Draft — complete items here to unlock registration. After Draft, shows the current status and the button to advance. Edit the event name, format, start date, holes and entry fee with the Edit button.',
         tips: [
+          'Two scoring options sit under the format in Edit: Max Score per Hole (no limit, double bogey, triple bogey or double par, so a golfer picks up and records the limit) and, for Best Ball, Balls Counted per Hole (the best ball, 2 or 3 best balls added up, or 1-2-3: one ball on holes 1, 4, 7…, two on 2, 5, 8…, three on 3, 6, 9…). The phones and the scoring desk stop at the limit.',
+          'The format and its options lock once any score is entered, because scores already counted under them would no longer match.',
           'The "Open Registration" button is disabled until a Start Date is set.',
           'Clicking "Go Active" without a Course attached shows a warning — add the course from there, then go Active.',
           '"Open Scoring" stays disabled until every team is checked in. "Open Scoring anyway →" lists who is missing and lets you start; they can still check in late.',

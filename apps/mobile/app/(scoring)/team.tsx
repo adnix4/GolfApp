@@ -7,7 +7,8 @@ import { useSession } from '@/lib/session';
 import { LeaveEventButton } from '@/components/LeaveEventButton';
 import { InviteTeammateButton } from '@/components/InviteTeammateButton';
 import type { PlayerCacheDto } from '@/lib/api';
-import { formatTime } from '@gfp/shared-types';
+import { formatTime, FORMAT_LABELS, scoringRulesSummary } from '@gfp/shared-types';
+import { eventRules } from '@/lib/holeUtils';
 import { fontSize, minTouchTarget, radius, spacing } from '@gfp/theme';
 import { useLineClamp } from '@/lib/a11y';
 
@@ -93,10 +94,9 @@ export default function TeamScreen() {
         ? `Tee Time: ${formatTime(team.teeTime)}`
         : 'Start assignment pending';
 
-  const formatLabel = event.format
-    .split('_')
-    .map((w: string) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ');
+  // "Best Ball · 2 best balls count · pick up at double par" (U8).
+  const rulesNote   = scoringRulesSummary(eventRules(event));
+  const formatLabel = (FORMAT_LABELS[event.format] ?? event.format) + (rulesNote ? ` · ${rulesNote}` : '');
 
   return (
     <SafeAreaView edges={['left', 'right']} style={c.screen}>

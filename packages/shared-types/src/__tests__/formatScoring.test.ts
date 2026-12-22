@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   teamHoleGross, stablefordPoints, teamStablefordPoints,
-  countingPlayerId, isOwnBallFormat, teamHolePar, aceGolferIds,
+  countingPlayerIds, isOwnBallFormat, teamHolePar, aceGolferIds,
 } from '../formatScoring';
 
 // Same case table as apps/api-tests/Scores/FormatScoringTests.cs — the two
@@ -58,20 +58,20 @@ describe('teamStablefordPoints', () => {
   });
 });
 
-describe('countingPlayerId', () => {
+describe('countingPlayerIds', () => {
   it('names the lowest golfer on a Best Ball hole', () => {
-    expect(countingPlayerId('BestBall', FOURSOME)).toBe('a');
+    expect(countingPlayerIds('BestBall', FOURSOME)).toEqual(['a']);
   });
 
-  it('is null for formats where no single ball counts', () => {
-    expect(countingPlayerId('Scramble', FOURSOME)).toBeNull();
-    expect(countingPlayerId('Stroke', FOURSOME)).toBeNull();
-    expect(countingPlayerId('Stableford', FOURSOME)).toBeNull();
+  it('is empty for formats where no single ball counts', () => {
+    expect(countingPlayerIds('Scramble', FOURSOME)).toEqual([]);
+    expect(countingPlayerIds('Stroke', FOURSOME)).toEqual([]);
+    expect(countingPlayerIds('Stableford', FOURSOME)).toEqual([]);
   });
 
   it('skips golfers at 0', () => {
-    expect(countingPlayerId('BestBall', { a: 0, b: 6, c: 5 })).toBe('c');
-    expect(countingPlayerId('BestBall', { a: 0 })).toBeNull();
+    expect(countingPlayerIds('BestBall', { a: 0, b: 6, c: 5 })).toEqual(['c']);
+    expect(countingPlayerIds('BestBall', { a: 0 })).toEqual([]);
   });
 });
 

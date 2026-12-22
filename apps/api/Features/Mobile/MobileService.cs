@@ -294,6 +294,8 @@ public class MobileService
                         Name             = evt.Name,
                         EventCode        = evt.EventCode,
                         Format           = evt.Format.ToString(),
+                        MaxHoleScore     = ScoringRules.For(evt.Format, evt.ConfigJson).MaxHoleScore.ToString(),
+                        BestBallRule     = ScoringRules.For(evt.Format, evt.ConfigJson).BestBall.ToString(),
                         StartType        = evt.StartType.ToString(),
                         Holes            = evt.Holes,
                         Status           = evt.Status.ToString(),
@@ -400,6 +402,8 @@ public class MobileService
                 Name             = evt.Name,
                 EventCode        = evt.EventCode,
                 Format           = evt.Format.ToString(),
+                MaxHoleScore     = ScoringRules.For(evt.Format, evt.ConfigJson).MaxHoleScore.ToString(),
+                BestBallRule     = ScoringRules.For(evt.Format, evt.ConfigJson).BestBall.ToString(),
                 StartType        = evt.StartType.ToString(),
                 Holes            = evt.Holes,
                 Status           = evt.Status.ToString(),
@@ -512,6 +516,10 @@ public class MobileService
             throw new NotFoundException("Team", request.TeamId);
         }
 
+        // The event's options (U8) and the pars its per-hole cap is measured from.
+        var rules = ScoringRules.For(evt.Format, evt.ConfigJson);
+        var pars  = await HolePars.LoadAsync(_db, evt.CourseId, ct);
+
         // Load all existing scores for this team in one query
         var existing = await _db.Scores
             .Where(s => s.EventId == request.EventId && s.TeamId == request.TeamId)
@@ -531,13 +539,15 @@ public class MobileService
             // golfer regardless of format, and some are still in the field.
             // Each golfer's value is a { drive, approach, putt } split or a
             // plain total; stored in canonical form, never as the raw client JSON.
+            var par       = HolePars.Of(pars, pending.HoleNumber);
             var shotsJson = FormatScoring.NormalizeShotsJson(
                 pending.PlayerShotsJson
                 ?? (pending.PlayerShots is { Count: > 0 } byPlayer
                     ? JsonSerializer.Serialize(byPlayer)
-                    : null));
+                    : null),
+                rules, par);
             var gross = FormatScoring.TeamHoleGross(
-                evt.Format, FormatScoring.ParseShots(shotsJson), pending.GrossScore);
+                rules, pending.HoleNumber, par, FormatScoring.ParseShots(shotsJson), pending.GrossScore);
 
             if (existing.TryGetValue(pending.HoleNumber, out var current))
             {

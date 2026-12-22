@@ -24,7 +24,8 @@ public static class LeaderboardLoader
         short Holes,
         Guid? CourseId,
         string? LogoUrl,
-        string? ThemeJson);
+        string? ThemeJson,
+        string? ConfigJson = null);
 
     /// <summary>
     /// Loads event metadata used for response envelopes. Null when not found
@@ -38,7 +39,7 @@ public static class LeaderboardLoader
             .Select(e => new EventMeta(
                 e.Id, e.OrgId, e.Name, e.EventCode,
                 e.Format, e.Status, e.Holes, e.CourseId,
-                e.LogoUrl, e.ThemeJson))
+                e.LogoUrl, e.ThemeJson, e.ConfigJson))
             .FirstOrDefaultAsync(ct);
 
     public static Task<EventMeta?> LoadEventByCodeAsync(
@@ -49,7 +50,7 @@ public static class LeaderboardLoader
             .Select(e => new EventMeta(
                 e.Id, e.OrgId, e.Name, e.EventCode,
                 e.Format, e.Status, e.Holes, e.CourseId,
-                e.LogoUrl, e.ThemeJson))
+                e.LogoUrl, e.ThemeJson, e.ConfigJson))
             .FirstOrDefaultAsync(ct);
 
     /// <summary>
@@ -118,7 +119,8 @@ public static class LeaderboardLoader
                 FormatScoring.ParseShots(s.PlayerShotsJson)))
             .ToList();
 
-        var standings = LeaderboardCalculator.Compute(teams, scores, pars, meta.Holes, meta.Format);
+        var standings = LeaderboardCalculator.Compute(
+            teams, scores, pars, meta.Holes, meta.Format, ScoringRules.For(meta.Format, meta.ConfigJson));
         if (meta.Format != EventFormat.Stroke)
             return new Leaderboard(standings, null);
 

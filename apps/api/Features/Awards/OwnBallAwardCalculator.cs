@@ -27,8 +27,10 @@ public static class OwnBallAwardCalculator
         IReadOnlyList<PlayerRow> players,
         IReadOnlyList<HoleRow>   holes,
         IReadOnlyDictionary<int, int> pars,
-        int eventHoles)
+        int eventHoles,
+        ScoringRules? rules = null)
     {
+        rules ??= new ScoringRules(format);
         var teamNames = teams.ToDictionary(t => t.Id, t => t.Name);
         var roster    = players.Where(p => teamNames.ContainsKey(p.TeamId)).ToList();
         var teamOf    = roster.ToDictionary(p => p.Id, p => p.TeamId);
@@ -62,7 +64,13 @@ public static class OwnBallAwardCalculator
             if (shots.Count < 2) continue;
             var best    = shots.Min(kv => kv.Value.Total);
             var leaders = shots.Where(kv => kv.Value.Total == best).Select(kv => kv.Key).ToList();
-            foreach (var id in leaders) anchor[id]++;
+            // Anchor: the balls the hole counted (2 best balls, 1-2-3: U8). When
+            // every golfer's ball counted there was no one to beat.
+            var counted = rules.BallsCounted(hole.HoleNumber);
+            if (shots.Count > counted)
+                foreach (var id in FormatScoring.CountingPlayers(
+                             shots.ToDictionary(kv => kv.Key, kv => kv.Value.Total), counted))
+                    anchor[id]++;
             if (leaders.Count == 1) carried[leaders[0]]++;
             if (pars.TryGetValue(hole.HoleNumber, out var par) && leaders.Count == 1 && best <= par
                 && shots.All(kv => kv.Key == leaders[0] || kv.Value.Total > par))

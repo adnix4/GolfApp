@@ -60,9 +60,12 @@ public class ScoreService
         // server recomputes rather than trusting the client's arithmetic.
         // Golfers may carry a phone's { drive, approach, putt } split or an
         // organizer-typed total; stored canonically, never as the raw string.
-        var shotsJson = FormatScoring.NormalizeShotsJson(request.PlayerShotsJson);
+        // The event's options (U8): a per-hole cap and Best Ball's balls counted.
+        var rules     = ScoringRules.For(evt.Format, evt.ConfigJson);
+        var par       = HolePars.Of(await HolePars.LoadAsync(_db, evt.CourseId, ct), request.HoleNumber);
+        var shotsJson = FormatScoring.NormalizeShotsJson(request.PlayerShotsJson, rules, par);
         var gross = FormatScoring.TeamHoleGross(
-            evt.Format, FormatScoring.ParseShots(shotsJson), request.GrossScore);
+            rules, request.HoleNumber, par, FormatScoring.ParseShots(shotsJson), request.GrossScore);
 
         var existing = await _db.Scores
             .FirstOrDefaultAsync(s =>
@@ -218,8 +221,9 @@ public class ScoreService
         // Stableford row carries one par per golfer, and Stableford is points
         // per golfer — same rules as the leaderboard (LeaderboardCalculator).
         var grossTotal = teamScores.Sum(s => (int)s.GrossScore);
+        var rules      = ScoringRules.For(evt.Format, evt.ConfigJson);
         var parTotal   = teamScores.Sum(s => FormatScoring.TeamHolePar(
-            evt.Format, FormatScoring.ParseShots(s.PlayerShotsJson),
+            rules, s.HoleNumber, FormatScoring.ParseShots(s.PlayerShotsJson),
             parByHole.GetValueOrDefault(s.HoleNumber, 4)));
         var stableford = evt.Format == EventFormat.Stableford
             ? teamScores.Sum(s => FormatScoring.TeamStablefordPoints(
@@ -346,19 +350,23 @@ public class ScoreService
 
         var evt = await _db.Events
             .Where(e => e.Id == eventId && e.OrgId == orgId)
-            .Select(e => new { e.Format })
+            .Select(e => new { e.Format, e.ConfigJson, e.CourseId })
             .FirstOrDefaultAsync(ct);
 
         if (evt is null)
             throw new ForbiddenException();
 
+        var rules = ScoringRules.For(evt.Format, evt.ConfigJson);
+        var par   = HolePars.Of(await HolePars.LoadAsync(_db, evt.CourseId, ct), score.HoleNumber);
+
         if (request.GrossScore.HasValue)       score.GrossScore      = request.GrossScore.Value;
         if (request.Putts.HasValue)            score.Putts           = request.Putts;
-        if (request.PlayerShotsJson is not null) score.PlayerShotsJson = FormatScoring.NormalizeShotsJson(request.PlayerShotsJson);
+        if (request.PlayerShotsJson is not null)
+            score.PlayerShotsJson = FormatScoring.NormalizeShotsJson(request.PlayerShotsJson, rules, par);
 
         // Same rule as SubmitAsync: a recorded breakdown decides the gross (U8).
         score.GrossScore = FormatScoring.TeamHoleGross(
-            evt.Format, FormatScoring.ParseShots(score.PlayerShotsJson), score.GrossScore);
+            rules, score.HoleNumber, par, FormatScoring.ParseShots(score.PlayerShotsJson), score.GrossScore);
 
         // Admin correction is authoritative — clears any conflict and proposed value
         score.IsConflicted  = false;

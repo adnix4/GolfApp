@@ -11,6 +11,9 @@ import {
   START_OPTIONS, START_LABELS,
   HOLES_OPTIONS, centsToMoneyValue,
   formatDateTime,
+  scoringRules, scoringRulesSummary,
+  MAX_HOLE_SCORE_OPTIONS, MAX_HOLE_SCORE_LABELS, BEST_BALL_RULE_OPTIONS, BEST_BALL_RULE_LABELS,
+  type MaxHoleScore, type BestBallRule,
 } from '@gfp/shared-types';
 import { eventsApi, testDataApi, teamsApi, auctionApi, scoresApi, type Course, type EventDetail } from '@/lib/api';
 import { isAuctionStatusFinal } from '@/lib/auctionEnd';
@@ -246,7 +249,7 @@ export default function EventOverviewScreen() {
           </Pressable>
         </View>
         <DetailRow label="Name"       value={event.name} />
-        <DetailRow label="Format"     value={FORMAT_LABELS[event.format] ?? event.format} />
+        <DetailRow label="Format"     value={formatWithRules(event)} />
         <DetailRow label="Start Type" value={START_LABELS[event.startType] ?? event.startType} />
         <DetailRow label="Holes"      value={`${event.holes} holes`} />
         <DetailRow label="Entry Fee"  value={entryFeeLabel(readEntryFeeCents(event.config))} />
@@ -589,6 +592,10 @@ function EditEventModal({ visible, event, onClose, onSaved }: EditEventModalProp
   // Scores are counted under the format they were entered in (U8); the API
   // rejects a switch once any exist, so don't offer one.
   const formatLocked = event.counts.holesScored > 0;
+  // The format's options (U8) lock with it.
+  const initialRules = rulesOf(event);
+  const [maxHoleScore, setMaxHoleScore] = useState<MaxHoleScore>(initialRules.maxHoleScore);
+  const [bestBallRule, setBestBallRule] = useState<BestBallRule>(initialRules.bestBallRule);
   const [startType, setStartType] = useState(event.startType);
   const [holes,     setHoles]     = useState(event.holes);
   const [startDate, setStartDate] = useState(parsed.date);
@@ -602,6 +609,8 @@ function EditEventModal({ visible, event, onClose, onSaved }: EditEventModalProp
     if (!visible) return;
     const p = isoToPickerValues(event.startAt);
     setName(event.name); setFormat(event.format); setStartType(event.startType); setHoles(event.holes);
+    const rules = rulesOf(event);
+    setMaxHoleScore(rules.maxHoleScore); setBestBallRule(rules.bestBallRule);
     setStartDate(p.date); setStartTime(p.time);
     setEntryFee(centsToMoneyValue(readEntryFeeCents(event.config)));
     setError(null); setFieldErrors({});
@@ -643,7 +652,7 @@ function EditEventModal({ visible, event, onClose, onSaved }: EditEventModalProp
       const updated = await eventsApi.update(event.id, {
         name: name.trim(), format, startType, holes,
         ...(startChanged && startDate ? { startAt: pickerValuesToIso(startDate, startTime) } : {}),
-        config: { entryFeeCents: parseEntryFeeCents() ?? 0 },
+        config: { entryFeeCents: parseEntryFeeCents() ?? 0, maxHoleScore, bestBallRule },
       });
       onSaved(updated);
     } catch (e: any) { setError(e.message ?? 'Failed to save event details.'); }
@@ -686,9 +695,49 @@ function EditEventModal({ visible, event, onClose, onSaved }: EditEventModalProp
                 </Pressable>
               ))}
             </View>
+            {format === 'BestBall' && (
+              <>
+                <Text style={c.fieldLabel}>Balls Counted per Hole</Text>
+                <View accessibilityRole="radiogroup" style={styles.pillRow}>
+                  {BEST_BALL_RULE_OPTIONS.map(o => (
+                    <Pressable accessibilityRole="radio"
+                      key={o}
+                      style={[styles.pill, bestBallRule === o && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }, formatLocked && bestBallRule !== o && { opacity: 0.4 }]}
+                      onPress={() => setBestBallRule(o)}
+                      disabled={formatLocked}
+                      aria-disabled={formatLocked} aria-checked={bestBallRule === o}
+                    >
+                      <Text style={[styles.pillText, bestBallRule === o && { color: '#fff' }]}>{BEST_BALL_RULE_LABELS[o]}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={[styles.fieldHint, { color: theme.mutedText }]}>
+                  The team's score on a hole is its lowest ball, or its lowest two or three added up. 1-2-3 counts one ball on holes 1, 4, 7…, two on 2, 5, 8…, and three on 3, 6, 9….
+                </Text>
+              </>
+            )}
+
+            <Text style={c.fieldLabel}>Max Score per Hole</Text>
+            <View accessibilityRole="radiogroup" style={styles.pillRow}>
+              {MAX_HOLE_SCORE_OPTIONS.map(o => (
+                <Pressable accessibilityRole="radio"
+                  key={o}
+                  style={[styles.pill, maxHoleScore === o && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }, formatLocked && maxHoleScore !== o && { opacity: 0.4 }]}
+                  onPress={() => setMaxHoleScore(o)}
+                  disabled={formatLocked}
+                  aria-disabled={formatLocked} aria-checked={maxHoleScore === o}
+                >
+                  <Text style={[styles.pillText, maxHoleScore === o && { color: '#fff' }]}>{MAX_HOLE_SCORE_LABELS[o]}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={[styles.fieldHint, { color: theme.mutedText }]}>
+              A golfer who reaches the limit picks up and records it, which keeps the round moving. In a scramble it limits the team's score.
+            </Text>
+
             {formatLocked && (
               <Text style={[styles.fieldHint, { color: theme.mutedText }]}>
-                Scores have been entered, and they were counted under this format — it can't be changed now.
+                Scores have been entered, and they were counted under this format and these options — they can't be changed now.
               </Text>
             )}
 
@@ -937,3 +986,16 @@ const styles = StyleSheet.create({
   pill:           { paddingHorizontal: spacing[4], paddingVertical: spacing[2], borderRadius: radius.xxl, borderWidth: 1.5, borderColor: '#ddd', backgroundColor: '#fafafa' },
   pillText:       { fontSize: fontSize.sm, fontWeight: '600', color: '#555' },
 });
+
+/** The event's scoring options (U8), read from its config. */
+function rulesOf(event: EventDetail) {
+  return scoringRules(event.format, event.config?.maxHoleScore as string | undefined,
+    event.config?.bestBallRule as string | undefined);
+}
+
+/** "Best Ball · 2 best balls count · pick up at double par". */
+function formatWithRules(event: EventDetail): string {
+  const label   = FORMAT_LABELS[event.format] ?? event.format;
+  const summary = scoringRulesSummary(rulesOf(event));
+  return summary ? `${label} · ${summary}` : label;
+}

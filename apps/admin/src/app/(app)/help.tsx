@@ -75,7 +75,7 @@ const TAB_GROUPS = [
     tabs: [
       {
         name: 'Overview',
-        desc: 'Central command for your event. Shows the setup checklist while in Draft, or the current status after. Edit the event name, format, start date, holes and entry fee here, and advance the event status (Draft → Registration → Active → Scoring → Completed).',
+        desc: 'Central command for your event. Shows the setup checklist while in Draft, or the current status after. Edit the event name, format (with its options: a max score per hole and, for Best Ball, how many balls count), start date, holes and entry fee here, and advance the event status (Draft → Registration → Active → Scoring → Completed).',
       },
     ],
   },

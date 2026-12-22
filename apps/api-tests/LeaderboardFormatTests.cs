@@ -59,6 +59,19 @@ public class LeaderboardFormatTests
     }
 
     [Fact]
+    public void Two_best_balls_measure_against_two_pars()
+    {
+        // 2 best balls of 4 (U8): the row stores 3 + 4 = 7, against par 4 + 4.
+        var scores = new[] { Row(TeamA, 1, 7, new() { [Ann] = 3, [Bo] = 4, [Cal] = 6, [Dee] = 5 }) };
+        var rules  = new GolfFundraiserPro.Api.Features.Scores.ScoringRules(
+            EventFormat.BestBall, BestBall: GolfFundraiserPro.Api.Features.Scores.BestBallRule.Two);
+
+        var board = Compute(Teams, scores, ParFours, 2, EventFormat.BestBall, rules);
+
+        Assert.Equal(-1, board.Single(e => e.TeamId == TeamA).ToPar);
+    }
+
+    [Fact]
     public void Best_ball_row_is_one_ball_against_one_par()
     {
         // The stored gross is already the lowest ball (FormatScoring on write).

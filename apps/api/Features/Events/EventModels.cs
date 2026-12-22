@@ -255,6 +255,23 @@ public class EventConfigDto
     [JsonPropertyName("entryFeeCents")]
     [Range(0, InputLimits.MaxMoneyCents, ErrorMessage = "Entry fee must be between $0.00 and $999,999.99.")]
     public int? EntryFeeCents { get; set; }
+
+    /// <summary>
+    /// Most strokes one ball counts on a hole (U8, ScoringRules). null = None.
+    /// Locked, like the format, once any score exists.
+    /// </summary>
+    [JsonPropertyName("maxHoleScore")]
+    [EnumDataType(typeof(Features.Scores.MaxHoleScore), ErrorMessage = "Max hole score must be one of: None, DoubleBogey, TripleBogey, DoublePar.")]
+    public Features.Scores.MaxHoleScore? MaxHoleScore { get; set; }
+
+    /// <summary>
+    /// Balls a Best Ball hole counts (U8, ScoringRules): One, Two, Three or
+    /// OneTwoThree. null = One. Ignored by the other formats; locked once any
+    /// score exists.
+    /// </summary>
+    [JsonPropertyName("bestBallRule")]
+    [EnumDataType(typeof(Features.Scores.BestBallRule), ErrorMessage = "Best ball rule must be one of: One, Two, Three, OneTwoThree.")]
+    public Features.Scores.BestBallRule? BestBallRule { get; set; }
 }
 
 /// <summary>5-token theme override stored inside events.config JSONB.</summary>
@@ -553,6 +570,12 @@ public record PublicEventStatusResponse
     public string  Status            { get; init; } = string.Empty;
     public string? ResolvedThemeJson { get; init; }
     public int     SponsorsVersion   { get; init; }
+    /// <summary>
+    /// The format's options (U8, ScoringRules), so a phone that joined before
+    /// the organizer set them previews the hole the way the server will store it.
+    /// </summary>
+    public string  MaxHoleScore      { get; init; } = nameof(Features.Scores.MaxHoleScore.None);
+    public string  BestBallRule      { get; init; } = nameof(Features.Scores.BestBallRule.One);
     /// <summary>
     /// The caller's own player state, populated only when valid per-player
     /// session headers are presented; null for anonymous callers and for bad
