@@ -70,7 +70,7 @@ export default function QrImportScreen() {
       </Text>
 
       {/* Input field */}
-      <View style={[styles.inputCard, { borderColor: decodeErr ? '#e74c3c' : preview ? '#27ae60' : '#e0e0e0' }]}>
+      <View style={[styles.inputCard, { borderColor: decodeErr ? status.danger : preview ? status.success : '#e0e0e0' }]}>
         <TextInput
           ref={inputRef}
           style={[styles.input, { color: theme.colors.primary }]}
@@ -93,7 +93,7 @@ export default function QrImportScreen() {
 
       {/* Decode preview */}
       {preview && !decodeErr && (
-        <View style={[styles.previewCard, { backgroundColor: '#f0faf4', borderColor: '#b7e4c7' }]}>
+        <View style={[styles.previewCard, { backgroundColor: status.successBg, borderColor: '#b7e4c7' }]}>
           <Heading level={2} style={[styles.previewTitle, { color: '#1a6b3c' }]}>✓ Payload decoded</Heading>
           <PreviewRow label="Team"       value={preview.teamName} />
           <PreviewRow label="Event Code" value={preview.eventCode} />
@@ -138,7 +138,7 @@ export default function QrImportScreen() {
       )}
 
       {result && (
-        <View style={[styles.resultCard, { borderColor: result.conflicts > 0 ? '#f39c12' : '#27ae60' }]}>
+        <View style={[styles.resultCard, { borderColor: result.conflicts > 0 ? status.warning : status.success }]}>
           <Heading level={2} style={[styles.resultTitle, { color: result.conflicts > 0 ? theme.statusText.warning : '#1a6b3c' }]}>
             {result.conflicts > 0 ? '⚠ Import completed with conflicts' : '✓ Import successful'}
           </Heading>
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   previewLabel: { fontSize: fontSize.sm, fontWeight: '600', color: '#555', width: 100 },
   previewValue: { fontSize: fontSize.sm, color: '#222', flex: 1 },
 
-  decodeError:     { backgroundColor: '#fff8e1', borderRadius: radius.md, padding: spacing[3], borderLeftWidth: 3, borderLeftColor: status.warning },
+  decodeError:     { backgroundColor: status.warningBg, borderRadius: radius.md, padding: spacing[3], borderLeftWidth: 3, borderLeftColor: status.warning },
   decodeErrorText: { color: '#7d6608', fontSize: fontSize.sm, fontWeight: '600' },
 
   importBtn:     { borderRadius: radius.lg, paddingVertical: spacing[4], alignItems: 'center' },

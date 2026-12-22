@@ -116,6 +116,14 @@ export interface UseLiveLeaderboardResult<TStanding, TIndividual = never> {
 }
 
 const DEFAULT_POLL_MS = 15_000;
+/**
+ * One more read this long after the hub (re)connects. A score posted while the
+ * page was still joining was pushed before it was in the event group, and the
+ * API caches the public board for 2 s (LeaderboardCache), so the read on
+ * connect can return the board from before it. Once connected the poll stops,
+ * so without this the page stays a score behind until the next one lands.
+ */
+const CATCH_UP_MS = 2_500;
 
 export function useLiveLeaderboard<TStanding, TIndividual = never>(
   opts: UseLiveLeaderboardOptions<TStanding, TIndividual>,
@@ -198,6 +206,12 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
   useEffect(() => {
     if (!eventCode || disabled) return;
 
+    // False once this effect is cleaned up. A stopped hub still fires onclose
+    // (and can finish starting) after its replacement is up — React StrictMode
+    // mounts twice in dev — and must not mark the live one disconnected.
+    let active = true;
+    const setLive = (v: boolean) => { if (active) setConnected(v); };
+
     const hub = new signalR.HubConnectionBuilder()
       .withUrl(`${baseUrl}/hubs/tournament`)
       .withAutomaticReconnect()
@@ -240,21 +254,22 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
       ...AUCTION_HUB_EVENTS,
     ]);
 
-    hub.onreconnecting(() => setConnected(false));
+    hub.onreconnecting(() => setLive(false));
     hub.onreconnected(() => {
-      setConnected(true);
+      setLive(true);
       hub.invoke('JoinEvent', eventCode).catch(() => {});
     });
-    hub.onclose(() => setConnected(false));
+    hub.onclose(() => setLive(false));
 
     const started = hub.start()
       .then(() => {
-        setConnected(true);
+        setLive(true);
         return hub.invoke('JoinEvent', eventCode).catch(() => {});
       })
-      .catch(() => setConnected(false));
+      .catch(() => setLive(false));
 
     return () => {
+      active = false;
       // Wait for start() to settle before tearing down. React StrictMode (dev)
       // mounts -> unmounts -> remounts, and stopping a connection that is still
       // negotiating makes SignalR log "The connection was stopped during
@@ -268,7 +283,8 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
   // ── HTTP fallback ──────────────────────────────────────────────────────────
   // Initial fetch fires unconditionally so first paint isn't blocked on the
   // SignalR negotiation handshake. The recurring poll only runs while the
-  // hub is disconnected.
+  // hub is disconnected. Each (re)connect reads again now and after
+  // CATCH_UP_MS, for the score that landed while the hub was joining.
   useEffect(() => {
     if (!eventCode || disabled) {
       setLoading(false);
@@ -300,9 +316,11 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
 
     tick();
     const id = setInterval(() => { if (!connected) tick(); }, pollIntervalMs);
+    const catchUp = connected ? setTimeout(tick, CATCH_UP_MS) : undefined;
     return () => {
       cancelled = true;
       clearInterval(id);
+      if (catchUp) clearTimeout(catchUp);
     };
   }, [eventCode, disabled, connected, pollIntervalMs, applyFetched]);
 

@@ -223,8 +223,8 @@ const styles = StyleSheet.create({
   roleText:    { fontSize: fontSize.sm, fontWeight: '700' },
   primaryBtn:  { marginTop: spacing[4], paddingVertical: spacing[3], borderRadius: radius.lg, alignItems: 'center' },
   primaryText: { fontSize: fontSize.lg, fontWeight: '800' },
-  resultBox:   { marginTop: spacing[4], backgroundColor: '#f0fdf4', borderRadius: radius.md, padding: spacing[3], borderLeftWidth: 3, borderLeftColor: status.success },
-  resultText:  { color: '#1e8449', fontSize: fontSize.md, fontWeight: '600' },
+  resultBox:   { marginTop: spacing[4], backgroundColor: status.successBg, borderRadius: radius.md, padding: spacing[3], borderLeftWidth: 3, borderLeftColor: status.success },
+  resultText:  { color: status.successText, fontSize: fontSize.md, fontWeight: '600' },
   link:        { fontSize: fontSize.sm, marginTop: spacing[2], color: '#333', fontFamily: Platform.OS === 'web' ? 'monospace' : undefined },
   copy:        { fontSize: fontSize.md, fontWeight: '700', textDecorationLine: 'underline' },
 });

@@ -16,6 +16,9 @@
 //   ClearRegistrationAndScoringAsync  — teams, players, scores
 //   ClearAllAsync                     — all of the above + donations, bids,
 //                                       auction_winners, challenge_results
+//   Both first remove whatever still points at a test team or golfer
+//   (RemoveRowsOnTestRosterAsync): those foreign keys are Restrict, so a
+//   challenge result left on a test team made the team delete fail.
 // ─────────────────────────────────────────────────────────────────────────────
 
 using Microsoft.EntityFrameworkCore;
@@ -227,6 +230,8 @@ public class TestDataService
             .FirstOrDefaultAsync(e => e.Id == eventId && e.OrgId == orgId, ct)
             ?? throw new NotFoundException("Event", eventId);
 
+        await RemoveRowsOnTestRosterAsync(eventId, ct);
+
         var testScores = await _db.Scores
             .Where(s => s.EventId == eventId && s.IsTest)
             .ToListAsync(ct);
@@ -260,6 +265,8 @@ public class TestDataService
         var evt = await _db.Events
             .FirstOrDefaultAsync(e => e.Id == eventId && e.OrgId == orgId, ct)
             ?? throw new NotFoundException("Event", eventId);
+
+        await RemoveRowsOnTestRosterAsync(eventId, ct);
 
         var testWinners = await _db.AuctionWinners
             .Where(w => w.AuctionItem.EventId == eventId && w.IsTest)
@@ -311,6 +318,28 @@ public class TestDataService
             "Cleared ALL test data for event {EventId}", eventId);
 
         return await GetSummaryAsync(orgId, eventId, ct);
+    }
+
+    // ── ROWS THAT HANG OFF THE TEST ROSTER ────────────────────────────────────
+
+    /// <summary>
+    /// Challenge results on a test team (TeamId is Restrict) and bids or
+    /// auction wins by a test golfer (PlayerId is Restrict) block deleting the
+    /// roster, whatever their own IsTest says: a result recorded with test mode
+    /// off still names a test team. They go with it. Scores cascade with their
+    /// team, and a player's team link is SetNull, so neither needs this.
+    /// </summary>
+    private async Task RemoveRowsOnTestRosterAsync(Guid eventId, CancellationToken ct)
+    {
+        var teamIds   = _db.Teams.Where(t => t.EventId == eventId && t.IsTest).Select(t => t.Id);
+        var playerIds = _db.Players.Where(p => p.EventId == eventId && p.IsTest).Select(p => p.Id);
+
+        _db.ChallengeResults.RemoveRange(await _db.ChallengeResults
+            .Where(r => teamIds.Contains(r.TeamId)).ToListAsync(ct));
+        _db.Bids.RemoveRange(await _db.Bids
+            .Where(b => playerIds.Contains(b.PlayerId)).ToListAsync(ct));
+        _db.AuctionWinners.RemoveRange(await _db.AuctionWinners
+            .Where(w => playerIds.Contains(w.PlayerId)).ToListAsync(ct));
     }
 
     // ── GET SUMMARY ───────────────────────────────────────────────────────────

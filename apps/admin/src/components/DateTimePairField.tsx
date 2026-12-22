@@ -9,9 +9,9 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useTheme } from '@gfp/ui';
 import { DateTimeField } from './DateTimeField';
 import type { PickerErrors } from '@/lib/dateTime';
-import { fontSize, spacing } from '@gfp/theme';
+import { fontSize, spacing, status } from '@gfp/theme';
 
-const ERROR_RED = '#e74c3c';
+const ERROR_RED = status.danger;
 
 export interface DateTimePairFieldProps {
   date: string;

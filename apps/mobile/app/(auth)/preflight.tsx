@@ -44,8 +44,8 @@ function CheckItem({
       <View style={[itemStyles.iconBox, {
         backgroundColor:
           state.status === 'checking' ? '#f5f5f5' :
-          state.status === 'ok'       ? '#f0faf4' :
-          state.status === 'warn'     ? '#fffbf0' : '#fdf2f2',
+          state.status === 'ok'       ? status.successBg :
+          state.status === 'warn'     ? status.warningBg : status.dangerBg,
       }]}>
         {state.status === 'checking'
           ? <ActivityIndicator size="small" color={theme.colors.accent} />
@@ -205,7 +205,7 @@ export default function PreflightScreen() {
         )}
 
         {offlineMode && (
-          <View style={[styles.offlineBadge, { backgroundColor: '#fffbf0', borderColor: status.warning }]}>
+          <View style={[styles.offlineBadge, { backgroundColor: status.warningBg, borderColor: status.warning }]}>
             <Text style={[styles.offlineBadgeText, { color: theme.statusText.warning }]}>Offline mode — scores will sync automatically when connected</Text>
           </View>
         )}

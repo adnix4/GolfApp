@@ -204,7 +204,7 @@ export default function EventSettingsScreen() {
         </View>
         {extractErr && <Text style={[styles.uploadErr, { color: theme.statusText.danger }, { marginTop: spacing[2] }]}>{extractErr}</Text>}
         {extractedFrom && !extractErr && (
-          <Text style={[styles.hint, { color: theme.mutedText }, { color: '#1e8449', marginTop: spacing[2] }]}>
+          <Text style={[styles.hint, { color: theme.mutedText }, { color: status.successText, marginTop: spacing[2] }]}>
             ✓ Suggested from {extractedFrom}. Review the logo and colors below, then Save.
           </Text>
         )}

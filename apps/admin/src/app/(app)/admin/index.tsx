@@ -13,7 +13,7 @@ import { fontSize, radius, spacing, status } from '@gfp/theme';
 // here Completed is blue (legacy) and Archived is a real status.
 const STATUS_COLOR: Record<string, string> = {
   Draft:     '#95a5a6',
-  Active:    '#27ae60',
+  Active:    status.success,
   Completed: '#2980b9',
   Archived:  '#7f8c8d',
 };

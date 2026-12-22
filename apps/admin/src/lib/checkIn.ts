@@ -19,6 +19,8 @@
 // the admin's node-environment vitest config. The screens pair checkInConfirmCopy
 // with confirmAction themselves.
 
+import { status } from '@gfp/theme';
+
 /** The values the API actually sends. */
 export type CheckInStatus = 'Pending' | 'CheckedIn' | 'Complete';
 
@@ -36,9 +38,9 @@ export const CHECK_IN_LABEL: Record<string, string> = {
 };
 
 export const CHECK_IN_STATUS_COLOR: Record<string, string> = {
-  Pending:   '#f39c12',
-  CheckedIn: '#2ecc71',
-  Complete:  '#27ae60',
+  Pending:   status.warning,
+  CheckedIn: status.active,
+  Complete:  status.success,
 };
 
 export const checkInLabel = (status: string): string =>

@@ -36,6 +36,23 @@ export const status = {
   // and takes this dark label.
   /** Label on a `warning` (amber) fill: 6.38:1 */
   warningLabel: '#3d2800',
+  // Tinted boxes and the two status hues that had no token (E5 follow-up,
+  // 2026-12-21). Each replaced near-identical literals: warningBg also stood
+  // in for #fff7e6 / #fffbf0, successBg for #f0fdf4 / #ecfdf5. The *Text
+  // shades above still clear 4.5:1 on them (warningText 5.58, successText 4.73,
+  // dangerText 4.96 on dangerBg).
+  /** Warning box fill: notices, test-mode bars, "needs attention" panels */
+  warningBg:  '#fff8e1',
+  /** Success box fill: saved / done confirmations */
+  successBg:  '#f0faf4',
+  /** Informational accent (blue): registration status, help group, edit outlines */
+  info:       '#3498db',
+  /**
+   * In-progress status fill (bright green): an Active event, an Open auction
+   * lot, a golfer checked in. Brighter than `success` (done) so the two read
+   * apart; under 3:1 for white, so a label on it uses readableTextOn().
+   */
+  active:     '#2ecc71',
 } as const;
 
 export const neutral = {

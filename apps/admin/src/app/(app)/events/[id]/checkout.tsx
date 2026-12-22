@@ -25,7 +25,7 @@ import { useCheckoutDesk } from '@/lib/queries';
 import { confirmAction } from '@/lib/confirmAction';
 import { formatCents, settleCopy, paidLabel, CHECK_NUMBER_INPUT } from '@/lib/auctionEnd';
 import { AddCardModal, cardCaptureEnabled } from '@/components/AddCardModal';
-import { fontSize, radius, spacing } from '@gfp/theme';
+import { fontSize, radius, spacing, status } from '@gfp/theme';
 
 const METHODS: SettlementMethod[] = ['Card', 'Cash', 'Check'];
 
@@ -383,7 +383,7 @@ export default function AuctionCheckoutScreen() {
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={[
                     styles.rowAmount,
-                    { color: item.outstandingCents > 0 ? '#b45309' : theme.statusText.success },
+                    { color: item.outstandingCents > 0 ? status.warningText : theme.statusText.success },
                   ]}>
                     {item.outstandingCents > 0 ? formatCents(item.outstandingCents) : 'Paid'}
                   </Text>
@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
 
   cartWarning: {
     color: '#92400e', backgroundColor: '#fffbeb',
-    borderLeftWidth: 3, borderLeftColor: '#f59e0b',
+    borderLeftWidth: 3, borderLeftColor: status.warning,
     fontSize: fontSize.xs, lineHeight: 17, marginTop: spacing[3],
     paddingVertical: spacing[2], paddingHorizontal: spacing[3], borderRadius: radius.xs,
   },
@@ -484,6 +484,6 @@ const styles = StyleSheet.create({
   addCardBtn:  { marginTop: spacing[3], paddingVertical: spacing[3], borderRadius: radius.md, borderWidth: 1, borderColor: '#6b7280', alignItems: 'center' },
   addCardText: { fontSize: fontSize.sm, fontWeight: '600', color: '#374151' },
 
-  noticeBox: { backgroundColor: '#ecfdf5', borderRadius: radius.md, padding: spacing[3], marginBottom: spacing[3], borderLeftWidth: 3, borderLeftColor: '#10b981' },
+  noticeBox: { backgroundColor: status.successBg, borderRadius: radius.md, padding: spacing[3], marginBottom: spacing[3], borderLeftWidth: 3, borderLeftColor: status.success },
   noticeText:{ color: '#065f46', fontSize: fontSize.md },
 });

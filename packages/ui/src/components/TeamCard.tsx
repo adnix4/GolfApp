@@ -17,7 +17,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { TeamDTO } from '@gfp/shared-types';
 import { useTheme } from './ThemeProvider';
 import { formatTime } from '@gfp/shared-types';
-import { fontSize, radius, spacing } from '@gfp/theme';
+import { fontSize, radius, spacing, status } from '@gfp/theme';
 
 interface TeamCardProps {
   team: TeamDTO;
@@ -39,8 +39,8 @@ export function TeamCard({ team, showCheckIn: _showCheckIn = false }: TeamCardPr
    * never matched, so every team rendered grey.
    */
   const checkInColor =
-    team.checkInStatus === 'Complete'   ? '#27ae60' :
-    team.checkInStatus === 'CheckedIn'  ? '#f39c12' :
+    team.checkInStatus === 'Complete'   ? status.success :
+    team.checkInStatus === 'CheckedIn'  ? status.warning :
                                           '#95a5a6';
 
   return (

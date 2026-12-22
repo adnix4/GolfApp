@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   summaryChallengeIcon: { fontSize: fontSize.xl },
   summarySubRow:        { paddingHorizontal: spacing[3], paddingBottom: spacing[2] },
   summarySubText:       { fontSize: fontSize.xxs, fontWeight: '500' },
-  unsentBox:            { marginTop: spacing[4], marginHorizontal: spacing[3], padding: spacing[3], borderRadius: radius.lg, borderWidth: 1, borderColor: status.warning, backgroundColor: '#fff7e6', gap: spacing[3] },
+  unsentBox:            { marginTop: spacing[4], marginHorizontal: spacing[3], padding: spacing[3], borderRadius: radius.lg, borderWidth: 1, borderColor: status.warning, backgroundColor: status.warningBg, gap: spacing[3] },
   unsentText:           { fontSize: fontSize.sm, fontWeight: '600', lineHeight: 20 },
   unsentBtn:            { minHeight: minTouchTarget, borderRadius: radius.md, borderWidth: 1.5, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing[4] },
   unsentBtnText:        { fontSize: fontSize.md, fontWeight: '700' },

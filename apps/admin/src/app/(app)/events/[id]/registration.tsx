@@ -266,9 +266,9 @@ export default function RegistrationScreen() {
                   </View>
                   <View style={[
                     styles.statusBadge,
-                    { backgroundColor: isCheckedIn ? '#2ecc71' : '#f39c12' },
+                    { backgroundColor: isCheckedIn ? status.active : status.warning },
                   ]}>
-                    <Text style={[styles.statusText, { color: readableTextOn(isCheckedIn ? '#2ecc71' : '#f39c12') }]}>
+                    <Text style={[styles.statusText, { color: readableTextOn(isCheckedIn ? status.active : status.warning) }]}>
                       {isCheckedIn ? 'Checked In' : 'Pending'}
                     </Text>
                   </View>
@@ -703,7 +703,7 @@ const styles = StyleSheet.create({
   inputLabel:      { fontSize: fontSize.xs, fontWeight: '700', color: '#555', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: spacing[1] },
   textInput:       { borderWidth: 1.5, borderColor: '#ddd', borderRadius: radius.md, paddingHorizontal: spacing[3], paddingVertical: spacing[2], fontSize: fontSize.lg, color: '#222', backgroundColor: '#fafafa' },
   modalErr:        { fontSize: fontSize.sm, marginTop: spacing[3], marginBottom: spacing[1] },
-  walkUpOffBox:     { backgroundColor: '#fff8e1', borderColor: status.warning, borderWidth: 1, borderRadius: radius.md, padding: spacing[3], marginBottom: spacing[3], gap: spacing[3] },
+  walkUpOffBox:     { backgroundColor: status.warningBg, borderColor: status.warning, borderWidth: 1, borderRadius: radius.md, padding: spacing[3], marginBottom: spacing[3], gap: spacing[3] },
   walkUpOffText:    { color: '#6d4c00', fontSize: fontSize.sm, lineHeight: 18 },
   walkUpOffBtn:     { alignSelf: 'flex-start', paddingVertical: spacing[2], paddingHorizontal: spacing[4], borderRadius: radius.md, minWidth: 140, alignItems: 'center' },
   walkUpOffBtnText: { fontSize: fontSize.sm, fontWeight: '700' },

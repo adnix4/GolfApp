@@ -45,7 +45,8 @@ P5 — BLOCKED OR DEFERRED (no action available yet)
      D19  dev-loop fixes landed; three follow-ups, one gated on D6
      D7   app-store links — blocked until the listings exist
      D10  card-on-file at check-in — blocked on D1 Stripe activation
-     T4   thin-service test coverage — low ROI, deliberate defer
+     T4   thin-service tests — TestDataService done 2026-12-21 (T4b);
+          QrService scan/generate and EmailService templates left, low ROI
 
 ## Standing rules (extracted 2026-08-15)
 These are the durable decisions that came out of completed entries (see
@@ -94,12 +95,20 @@ pilot; each is a decision or a small task.
   phone sync, desk, scorecard, leaderboard, lock — but the admin Edit form's
   new pickers and the phone's stepper limit and to-par per format have not
   been seen running on a screen (the scorecard UI per format still needs a
-  device, D5). The public web event page doesn't name the options.
-- T9: the web/admin/mobile clients' own SignalR handlers and the polling
-  fallback when the socket drops have unit tests only.
-- E2: the ~630 hex colour literals were a separate pass (semantic colour
-  tokens); E5 moved most status colours onto tokens, about 95 remain.
-- E5: mobile scorecardComponents still has 7 per-modal style sheets.
+  device, D5). The web page names them since 2026-12-21 (U8c).
+- T9: the harness drives the web scores page on the hub and with the hub
+  blocked (T9b), but nothing drives a socket that drops mid-session and
+  reconnects, or the admin / mobile screens' own hub handlers.
+  useLiveLeaderboard's test file checks types only; it has no behaviour
+  tests (renderHook isn't set up in shared-types).
+- E2: status colours are on tokens (E5b). About 550 literals remain in
+  mobile / admin / @gfp/ui, nearly all greys and white (#fff ×153, borders
+  and dividers #e8e8e8 / #f0f0f0 / #e0e0e0 / #ccc / #ddd, text #555 / #333 /
+  #111) with no neutral token family for them yet, plus the conflict orange
+  #e67e22 (3).
+- T4b: seeded test data is a scramble card whatever the format: one team
+  gross per hole, no per-golfer shots, so a seeded Stroke event lists every
+  golfer unscored, and Best Ball / Stableford have no own-ball awards.
 - AX1-AX5, U2/U3, D20/D21: what phones and a real projector actually do is
   verified under AX6 / D4 / D5, and reset emails need D1 delivery.
 - U7i: the personalized lot list was checked against a local API and
@@ -117,9 +126,6 @@ pilot; each is a decision or a small task.
   Best Ball MVP share and a booby prize, and more Scramble awards (Tee Box
   Hero, Closer, Short Game Specialist). The own-ball awards were checked on
   a local API and the admin web build, not on a phone.
-- AW2: the admin Drive / Approach / Putt steppers were driven on the web build
-  at desktop width only; on a phone-width admin an opened card is tall (three
-  rows per golfer).
 - AX4c: buildEmailVars (packages/theme) now carries readable *_LABEL /
   *_TEXT companions, but nothing calls it: no stored email_templates body is
   rendered server-side, and the AllEntities.cs comment describing that flow
@@ -577,12 +583,17 @@ AX6. DEVICE PASS (MCAG 4.1.1, 3.3.2, 2.1.1, 3.1.2-3.1.5, 3.5, 1.1.6, 1.4.4, 2.1.
 ## Test coverage & performance (2026-06-24)
 Captured while filling API test-coverage holes. Mark [x] when done.
 
-[ ] T4. (COVERAGE, low ROI) Thin services still without direct tests: QrService,
-        EmailService, EmailBuilderService, PushNotificationService, TestDataService.
+[ ] T4. (COVERAGE, low ROI) Thin services. Status 2026-12-21:
+        - TestDataService: covered (TestDataServiceTests, 10) — writing them
+          found the Restrict FK bug fixed as T4b.
+        - PushNotificationService (11 tests, chunking and payload) and
+          EmailBuilderService (5, builder data) have tests; this list was stale.
+        - EmailService: only IsConfigured is tested; template upsert / get /
+          delete and SendTestAsync are not.
+        - QrService: GetAll and the check-in token are covered since 2026-10-24
+          (#125); GenerateAsync and ScanAsync are not. It runs on InMemory,
+          which ignores MaxLength — see D23 for what that hid.
         Mostly IO / formatting / orchestration — low payoff; defer.
-        QrService: partially covered since 2026-10-24 (#125, QrServiceTests:
-        GetAll names every player check-in QR in one batched query). It runs
-        on InMemory, which ignores MaxLength — see D23 for what that hid.
         EventService: partially covered — EventServiceTests now exercises the
         public sponsor read path (GetPublicSponsorsAsync: tier/name ordering,
         hole-number extraction, version pass-through, Draft/Cancelled/unknown →

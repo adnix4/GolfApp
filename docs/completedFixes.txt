@@ -346,3 +346,46 @@ CH2. CHALLENGES ON THE PHONE (2026-12-21) — the CH1 follow-ups.
      labels its field with it and the admin, web and phone winner lines append
      it. Checked on local Postgres (Draft anonymous/wrong token/joined,
      typed vs linked sponsor).
+U8c. SCORING OPTIONS ON THE PUBLIC PAGE (2026-12-21) — the U8b follow-up.
+     /pub/events/{code} carries maxHoleScore and bestBallRule, and the web
+     event page's Format line (and its link-preview description) reads e.g.
+     "Best Ball · 2 best balls count · pick up at double par" (formatLine.ts,
+     shared scoringRulesSummary). Checked on local Postgres; the line itself is
+     unit-tested, not seen in a browser against an API that sends the options.
+AW2b. DESK SPLIT AT PHONE WIDTH (2026-12-21) — the AW2 follow-up. An opened
+     Drive / Approach / Putt card is one row per golfer (name, then three
+     steppers under column heads) and takes the whole row on a phone (420px
+     on desktop), so a foursome is five short rows, not sixteen. The admin's
+     phone top bar is two rows now: Events / Leagues / Settings / Help printed
+     over the email and Sign out at 390px. Seen in Edge at 360, 390 and 1400.
+E5b. STATUS COLOUR TOKENS (2026-12-21) — the E2/E5 follow-up. 112 status
+     literals across 41 mobile / admin / @gfp/ui files moved onto @gfp/theme
+     status tokens; four were added (warningBg, successBg, info, active).
+     Near-identical tints were merged (#fff7e6 / #fffbf0 into warningBg,
+     #f0fdf4 / #ecfdf5 into successBg, #856404 / #b45309 into warningText);
+     the *Text shades still clear 4.5:1 on the merged fills.
+E5c. SCORECARD COMPONENTS ON ONE SHEET (2026-12-21) — the seven
+     per-component StyleSheets in mobile scorecardComponents.tsx are one, with
+     the two chips' identical label / value-row entries shared. The popups had
+     already moved onto DialogFrame; nothing there matched a shared class.
+     Values unchanged.
+T9b. LIVE SCORES PAGE IN THE HARNESS (2026-12-21) — the T9 follow-up. The UI
+     phase opens the web scores page twice: one tab on the hub, one with every
+     /hubs/ request aborted. A synced hole reaches the live tab by push (~0.3 s
+     locally) and the blocked tab by its 15 s poll, and the badges read "Live"
+     and "Live ↻". Writing it found two bugs in useLiveLeaderboard: a stopped
+     hub's late onclose marked its replacement disconnected (React StrictMode
+     mounts twice in dev; the badge said "Live ↻" on a working socket), now
+     ignored in it and useLiveAuction; and a score posted while the page was
+     joining the hub was missed for good (pushed before the page was in the
+     group, and the 2 s server cache served the old board to the read on
+     connect), now caught by a second read 2.5 s after each (re)connect.
+     Checked against the dev servers; the harness phase itself first runs in CI.
+T4b. TEST DATA CLEAR (2026-12-21) — "Clear registration & scoring" failed with
+     a foreign-key error (500) on any event with a hole challenge once test
+     data was seeded: the seeded challenge results named test teams and
+     challenge_results.team_id is Restrict. Both clears now first remove what
+     still points at a test team or golfer (challenge results, bids, auction
+     wins), whatever its own is_test says. Reproduced and fixed on local
+     Postgres. TestDataServiceTests (10) cover seed, both clears, scoping to
+     one event and another org.

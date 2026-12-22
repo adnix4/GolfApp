@@ -308,7 +308,7 @@ function StatusBar({
           ? `Live · Updated ${agoText}`
           : `Updated ${agoText} · polling every ${FALLBACK_POLL_MS / 1000}s`;
 
-  const bg   = error ? '#fdf2f2' : offline ? '#fff7e6' : '#f0faf4';
+  const bg   = error ? status.dangerBg : offline ? status.warningBg : status.successBg;
   const fg   = error ? status.dangerText : offline ? status.warningText : status.successText;
 
   return (

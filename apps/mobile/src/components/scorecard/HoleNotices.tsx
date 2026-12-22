@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { useTheme, GlyphText } from '@gfp/ui';
 import type { ChallengeCacheDto } from '@/lib/api';
-import { fontSize, radius, spacing } from '@gfp/theme';
+import { fontSize, radius, spacing, status } from '@gfp/theme';
 
 /** Challenge badge plus the conflict / organizer-edit / read-only notices. */
 export function HoleNotices({
@@ -41,7 +41,7 @@ export function HoleNotices({
 
       {/* ── CONFLICT / PENDING-APPROVAL NOTICE ── */}
       {holeConflict && (
-        <View style={[styles.conflictNotice, { backgroundColor: '#fff7e6', borderColor: '#f0a500' }]}>
+        <View style={[styles.conflictNotice, { backgroundColor: status.warningBg, borderColor: status.warning }]}>
           <GlyphText style={[styles.conflictNoticeText, { color: theme.statusText.warning }]}>
             ⚠ Your score for this hole is waiting for admin approval. The score shown is the
             organizer's current record.
@@ -51,7 +51,7 @@ export function HoleNotices({
 
       {/* ── EDITING AN ORGANIZER-ENTERED HOLE ── */}
       {organizerEditHole === currentHoleNumber && !isCurrentHoleDone && scoringEnabled && (
-        <View style={[styles.conflictNotice, { backgroundColor: '#fff7e6', borderColor: '#f0a500' }]}>
+        <View style={[styles.conflictNotice, { backgroundColor: status.warningBg, borderColor: status.warning }]}>
           <Text style={[styles.conflictNoticeText, { color: theme.statusText.warning }]}>
             This hole was scored by the organizer. When you tap Complete Hole, a change to
             the hole's score is sent to them to approve.

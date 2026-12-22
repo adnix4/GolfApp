@@ -1,11 +1,11 @@
 import { Slot, useRouter, useSegments, type ErrorBoundaryProps } from 'expo-router';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { ErrorFallback, useTheme } from '@gfp/ui';
 import { GfpLogo } from '@/components/GfpLogo';
 import { useAuth } from '@/lib/auth';
 import { useResponsive } from '@/lib/responsive';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
-import { fontSize, radius, spacing } from '@gfp/theme';
+import { fontSize, minTouchTarget, radius, spacing } from '@gfp/theme';
 
 // Browser-tab labels for the top-level nav pages -> "GFP <label>".
 const PAGE_TITLES: Record<string, string> = {
@@ -78,12 +78,29 @@ export default function AppLayout() {
   if (isMobile) {
     return (
       <View style={styles.rootColumn}>
+        {/* Two rows: four links, the email and Sign out don't fit one phone-width
+            line (they printed over each other at 390px). */}
         <View style={[styles.topBar, { backgroundColor: theme.colors.primary }]}>
-          <View style={styles.topLogoRow}>
-            <GfpLogo variant="onDark" size={26} />
-            <Text style={[styles.topLogo, { color: theme.colors.surface }]}>GFP</Text>
+          <View style={styles.topIdentityRow}>
+            <View style={styles.topLogoRow}>
+              <GfpLogo variant="onDark" size={26} />
+              <Text style={[styles.topLogo, { color: theme.colors.surface }]}>GFP</Text>
+            </View>
+            {/* Identity/logout text derives from buttonLabel (readable-on-primary):
+                accent has no validated contrast against the primary bar. */}
+            <Text style={[styles.topEmail, { color: theme.buttonLabel, opacity: 0.8 }]} numberOfLines={1}>
+              {identityLabel}
+            </Text>
+            <Pressable
+              onPress={handleLogout}
+              style={[styles.topLogout, { borderColor: theme.buttonLabel }]}
+              accessibilityRole="button"
+              accessibilityLabel="Sign out"
+            >
+              <Text style={[styles.topLogoutText, { color: theme.buttonLabel }]}>Sign out</Text>
+            </Pressable>
           </View>
-          <View style={styles.topNav}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topNav}>
             {navItems.map(item => {
               const isActive = segments.includes(item.segment as never);
               return (
@@ -101,20 +118,7 @@ export default function AppLayout() {
                 </Pressable>
               );
             })}
-          </View>
-          {/* Identity/logout text derives from buttonLabel (readable-on-primary):
-              accent has no validated contrast against the primary bar. */}
-          <Text style={[styles.topEmail, { color: theme.buttonLabel, opacity: 0.8 }]} numberOfLines={1}>
-            {identityLabel}
-          </Text>
-          <Pressable
-            onPress={handleLogout}
-            style={[styles.topLogout, { borderColor: theme.buttonLabel }]}
-            accessibilityRole="button"
-            accessibilityLabel="Sign out"
-          >
-            <Text style={[styles.topLogoutText, { color: theme.buttonLabel }]}>Out</Text>
-          </Pressable>
+          </ScrollView>
         </View>
         <View style={[styles.content, { backgroundColor: theme.pageBackground }]}>
           <Slot />
@@ -191,15 +195,16 @@ const styles = StyleSheet.create({
   rootColumn: { flex: 1, flexDirection: 'column' },
 
   // ── Mobile top bar ──────────────────────────────────────────────────────────
-  topBar:         { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing[4], paddingVertical: spacing[3], gap: spacing[2] },
+  topBar:         { paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: spacing[2], gap: spacing[2] },
+  topIdentityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   topLogoRow:     { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   topLogo:        { fontSize: fontSize.xl, fontWeight: '800' },
-  topNav:         { flex: 1, flexDirection: 'row', gap: spacing[1] },
+  topNav:         { flexDirection: 'row', gap: spacing[1] },
   topNavItem:     { paddingVertical: spacing[2], paddingHorizontal: spacing[3], borderRadius: radius.sm },
   topNavItemActive: { backgroundColor: 'rgba(255,255,255,0.15)' },
   topNavLabel:    { fontSize: fontSize.md, fontWeight: '600' },
-  topEmail:       { fontSize: fontSize.xxs, maxWidth: 120 },
-  topLogout:      { borderWidth: 1, borderRadius: radius.sm, paddingVertical: spacing[1], paddingHorizontal: spacing[3] },
+  topEmail:       { flex: 1, fontSize: fontSize.xs, textAlign: 'right' },
+  topLogout:      { borderWidth: 1, borderRadius: radius.sm, paddingVertical: spacing[2], paddingHorizontal: spacing[3], minHeight: minTouchTarget, justifyContent: 'center' },
   topLogoutText:  { fontSize: fontSize.xs, fontWeight: '600' },
 
   // ── Sidebar ─────────────────────────────────────────────────────────────────

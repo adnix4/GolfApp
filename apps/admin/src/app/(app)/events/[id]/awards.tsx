@@ -619,7 +619,7 @@ function StandingRow({ entry, award, canEdit, busy, onPick }: {
 
 // Same neutrals as the Challenges cards and Scoring's conflict chip.
 const CARD_BORDER = '#e8e8e8';
-const WARNING_BG  = '#fff8e1';
+const WARNING_BG  = status.warningBg;
 // An off switch's default track is near-invisible on the light card.
 const SWITCH_OFF  = '#b8b8b8';
 

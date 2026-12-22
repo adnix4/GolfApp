@@ -345,7 +345,7 @@ function AwardWinnerInput({
           accessibilityLabel="Player ID"
           style={[
             styles.amtInput,
-            { flex: 1, borderColor: idError ? '#e74c3c' : '#ddd', fontSize: fontSize.md },
+            { flex: 1, borderColor: idError ? status.danger : '#ddd', fontSize: fontSize.md },
           ]}
           value={winnerId}
           onChangeText={v => { setWinnerId(v); if (idError) setIdError(null); }}
@@ -389,8 +389,8 @@ const styles = StyleSheet.create({
   miniCard:    { backgroundColor: '#fff', borderRadius: radius.md, padding: spacing[3] },
   errorBox:    { marginBottom: 0 },   // the parent's gap spaces it
   errorText:   { fontWeight: '600' },      // over c.errorText
-  successBox:  { backgroundColor: '#f0faf4', borderRadius: radius.md, padding: spacing[3], borderLeftWidth: 3, borderLeftColor: status.success },
+  successBox:  { backgroundColor: status.successBg, borderRadius: radius.md, padding: spacing[3], borderLeftWidth: 3, borderLeftColor: status.success },
   successText: { color: '#1a6b3c', fontSize: fontSize.md, fontWeight: '600' },
-  warnBox:     { backgroundColor: '#fff8e1', borderRadius: radius.md, padding: spacing[3], marginBottom: spacing[3], borderLeftWidth: 3, borderLeftColor: status.warning },
+  warnBox:     { backgroundColor: status.warningBg, borderRadius: radius.md, padding: spacing[3], marginBottom: spacing[3], borderLeftWidth: 3, borderLeftColor: status.warning },
   warnText:    { color: '#7d5a00', fontSize: fontSize.sm },
 });

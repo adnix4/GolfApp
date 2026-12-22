@@ -140,6 +140,11 @@ export function useLiveAuction<TData>(
       debounceId = setTimeout(() => { applyFetch(eventCode); }, refetchDebounceMs);
     };
 
+    // See useLiveLeaderboard: a stopped hub's late onclose must not mark the
+    // live one disconnected.
+    let active = true;
+    const setLive = (v: boolean) => { if (active) setConnected(v); };
+
     const hub = new signalR.HubConnectionBuilder()
       .withUrl(`${baseUrl}/hubs/tournament`)
       .withAutomaticReconnect()
@@ -151,23 +156,24 @@ export function useLiveAuction<TData>(
     // the shared hub fans them to every group member (see tournamentHubEvents).
     silenceUnhandledHubEvents(hub, AUCTION_EVENTS);
 
-    hub.onreconnecting(() => setConnected(false));
+    hub.onreconnecting(() => setLive(false));
     hub.onreconnected(() => {
-      setConnected(true);
+      setLive(true);
       hub.invoke('JoinEvent', eventCode).catch(() => {});
       // Catch up on anything missed while the socket was down.
       scheduleRefetch();
     });
-    hub.onclose(() => setConnected(false));
+    hub.onclose(() => setLive(false));
 
     const started = hub.start()
       .then(() => {
-        setConnected(true);
+        setLive(true);
         return hub.invoke('JoinEvent', eventCode).catch(() => {});
       })
-      .catch(() => setConnected(false));
+      .catch(() => setLive(false));
 
     return () => {
+      active = false;
       if (debounceId) clearTimeout(debounceId);
       // See useLiveLeaderboard: stopping mid-negotiation logs a spurious
       // console error under StrictMode's double-mount.

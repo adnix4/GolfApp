@@ -19,7 +19,7 @@ import {
   StyleSheet, Text, type StyleProp, type ViewStyle,
 } from 'react-native';
 import { useTheme } from './ThemeProvider';
-import { radius } from '@gfp/theme';
+import { radius, status } from '@gfp/theme';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -85,7 +85,7 @@ export function Button({
       borderWidth = 1;
       break;
     case 'danger':
-      bg = '#e74c3c';
+      bg = status.danger;
       fg = '#fff';
       break;
   }

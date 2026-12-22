@@ -42,13 +42,13 @@ export function HoleInfoChip({ label, value, toPar }: {
 
   return (
     // One stop for a screen reader ("Hole handicap 2"), not "HCP", "2".
-    <View style={[infoChipStyles.chip, { backgroundColor: theme.colors.surface }]}
+    <View style={[styles.infoChip, { backgroundColor: theme.colors.surface }]}
       accessible accessibilityLabel={chipSpeech(label, value, showToPar ? toPar : undefined)}>
-      <Text style={[infoChipStyles.label, { color: theme.mutedText }]}>{label}</Text>
-      <View style={infoChipStyles.valueRow}>
-        <Text style={[infoChipStyles.value, { color: theme.colors.primary }]}>{value}</Text>
+      <Text style={[styles.chipLabel, { color: theme.mutedText }]}>{label}</Text>
+      <View style={styles.chipValueRow}>
+        <Text style={[styles.infoChipValue, { color: theme.colors.primary }]}>{value}</Text>
         {showToPar && (
-          <Text style={[infoChipStyles.rel, { color: toParColor(toPar ?? null, theme) }]}>
+          <Text style={[styles.infoChipRel, { color: toParColor(toPar ?? null, theme) }]}>
             {formatToPar(toPar ?? null)}
           </Text>
         )}
@@ -56,14 +56,6 @@ export function HoleInfoChip({ label, value, toPar }: {
     </View>
   );
 }
-
-const infoChipStyles = StyleSheet.create({
-  chip:     { paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: radius.lg, alignItems: 'center' },
-  label:    { fontSize: fontSize.xxs, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
-  valueRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: spacing[0.5] },
-  value:    { fontSize: fontSize.xl, fontWeight: '700', lineHeight: 20 },
-  rel:      { fontSize: fontSize.xxs, fontWeight: '700', marginLeft: spacing[1], lineHeight: 15 },
-});
 
 // ── SCORE CHIP ────────────────────────────────────────────────────────────────
 
@@ -74,28 +66,20 @@ export function ScoreChip({ grossScore, par }: { grossScore: number | null; par:
   const relColor = toParColor(rel, theme);
 
   return (
-    <View style={[scoreChipStyles.chip, { backgroundColor: theme.colors.primary + '12', borderColor: theme.colors.primary + '40' }]}
+    <View style={[styles.scoreChip, { backgroundColor: theme.colors.primary + '12', borderColor: theme.colors.primary + '40' }]}
       accessible accessibilityLabel={chipSpeech('Score', grossScore !== null ? String(grossScore) : '—', rel)}>
-      <Text style={[scoreChipStyles.label, { color: theme.mutedText }]}>Score</Text>
+      <Text style={[styles.chipLabel, { color: theme.mutedText }]}>Score</Text>
       {/* To-par rides beside the number on its baseline, the way a scoreboard
           reads it — and one line shorter than stacking it underneath. */}
-      <View style={scoreChipStyles.valueRow}>
-        <Text style={[scoreChipStyles.value, { color: theme.colors.primary }]}>
+      <View style={styles.chipValueRow}>
+        <Text style={[styles.scoreChipValue, { color: theme.colors.primary }]}>
           {grossScore !== null ? grossScore : '—'}
         </Text>
-        <Text style={[scoreChipStyles.rel, { color: relColor }]}>{relLabel}</Text>
+        <Text style={[styles.scoreChipRel, { color: relColor }]}>{relLabel}</Text>
       </View>
     </View>
   );
 }
-
-const scoreChipStyles = StyleSheet.create({
-  chip:  { paddingHorizontal: spacing[4], paddingVertical: spacing[2], borderRadius: radius.lg, alignItems: 'center', borderWidth: 1 },
-  label: { fontSize: fontSize.xxs, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
-  valueRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: spacing[0.5] },
-  value:    { fontSize: fontSize.title, fontWeight: '800', lineHeight: 26 },
-  rel:      { fontSize: fontSize.sm, fontWeight: '700', marginLeft: spacing[1], lineHeight: 18 },
-});
 
 // ── HOLE-IN-ONE CELEBRATION MODAL ────────────────────────────────────────────
 
@@ -130,7 +114,7 @@ export function HoleInOneModal({ visible, holeName, onDismiss }: {
 
   return (
     <Modal transparent visible={visible} animationType="none" onRequestClose={onDismiss}>
-      <View style={hioStyles.backdrop}>
+      <View style={styles.hioBackdrop}>
         {/* The dismiss layer is a sibling of the card, not its parent: inside a
             button the card's text was read as just "Dismiss". The card passes
             taps through, so tapping anywhere still closes it. */}
@@ -141,37 +125,19 @@ export function HoleInOneModal({ visible, holeName, onDismiss }: {
           accessibilityRole="button"
         />
         <Animated.View
-          style={[hioStyles.card, { opacity, transform: [{ scale }] }]}
+          style={[styles.hioCard, { opacity, transform: [{ scale }] }]}
           pointerEvents="none"
           accessibilityRole="alert"
         >
-          <Text style={hioStyles.emoji} aria-hidden>⛳</Text>
-          <Heading level={2} style={hioStyles.headline}>HOLE IN ONE!</Heading>
-          <Text style={hioStyles.sub}>{holeName}</Text>
-          <Text style={hioStyles.hint}>Tap anywhere to dismiss</Text>
+          <Text style={styles.hioEmoji} aria-hidden>⛳</Text>
+          <Heading level={2} style={styles.hioHeadline}>HOLE IN ONE!</Heading>
+          <Text style={styles.hioSub}>{holeName}</Text>
+          <Text style={styles.hioHint}>Tap anywhere to dismiss</Text>
         </Animated.View>
       </View>
     </Modal>
   );
 }
-
-const hioStyles = StyleSheet.create({
-  backdrop: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.75)',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  card: {
-    backgroundColor: '#1a1a2e', borderRadius: 24, padding: spacing[10],
-    alignItems: 'center', marginHorizontal: spacing[8],
-    borderWidth: 3, borderColor: '#f1c40f',
-    boxShadow: '0px 0px 20px rgba(241, 196, 15, 0.6)', elevation: 20,
-  },
-  emoji:    { fontSize: 64, marginBottom: spacing[3] },
-  headline: { fontSize: 34, fontWeight: '900', color: '#f1c40f', letterSpacing: 2, textAlign: 'center' },
-  sub:      { fontSize: fontSize.xl, fontWeight: '600', color: '#fff', marginTop: spacing[2], textAlign: 'center' },
-  // 0.7, not 0.4: 0.4 white on #1a1a2e was ~3.7:1, under the 4.5:1 floor (AX4).
-  hint:     { fontSize: fontSize.sm, color: 'rgba(255,255,255,0.7)', marginTop: spacing[5] },
-});
 
 // ── CHALLENGE DETAIL MODAL ────────────────────────────────────────────────────
 
@@ -217,20 +183,14 @@ export function ChallengeDetailModal({
       onDismiss={onDismiss}
     >
       {challenge.prizeDescription ? (
-        <View style={[chalModalStyles.prizeBox, { backgroundColor: theme.colors.highlight }]}>
-          <GlyphText style={[chalModalStyles.prizeLabel, { color: theme.highlightLabel }]}>🏆 Prize</GlyphText>
-          <Text style={[chalModalStyles.prizeText, { color: theme.highlightLabel }]}>{challenge.prizeDescription}</Text>
+        <View style={[styles.prizeBox, { backgroundColor: theme.colors.highlight }]}>
+          <GlyphText style={[styles.prizeLabel, { color: theme.highlightLabel }]}>🏆 Prize</GlyphText>
+          <Text style={[styles.prizeText, { color: theme.highlightLabel }]}>{challenge.prizeDescription}</Text>
         </View>
       ) : null}
     </DialogFrame>
   );
 }
-
-const chalModalStyles = StyleSheet.create({
-  prizeBox:   { borderRadius: radius.lg, padding: spacing[3], marginTop: spacing[3] },
-  prizeLabel: { fontSize: fontSize.xs, fontWeight: '800', marginBottom: spacing[1] },
-  prizeText:  { fontSize: fontSize.md, lineHeight: 20 },
-});
 
 // ── HOLE INFO MODAL ───────────────────────────────────────────────────────────
 
@@ -271,23 +231,17 @@ export function HoleInfoModal({ hole, onDismiss }: {
         <View
           key={r.label}
           style={[
-            holeInfoStyles.row,
+            styles.holeInfoRow,
             i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.accent + '33' },
           ]}
         >
-          <Text style={[holeInfoStyles.rowLabel, { color: theme.mutedText }]}>{r.label}</Text>
-          <Text style={[holeInfoStyles.rowValue, { color: theme.colors.primary }]}>{r.value}</Text>
+          <Text style={[styles.holeInfoLabel, { color: theme.mutedText }]}>{r.label}</Text>
+          <Text style={[styles.holeInfoValue, { color: theme.colors.primary }]}>{r.value}</Text>
         </View>
       ))}
     </DialogFrame>
   );
 }
-
-const holeInfoStyles = StyleSheet.create({
-  row:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing[3] },
-  rowLabel: { fontSize: fontSize.md, fontWeight: '600' },
-  rowValue: { fontSize: fontSize.xl, fontWeight: '800' },
-});
 
 // ── SPONSOR MODAL ────────────────────────────────────────────────────────────
 
@@ -318,7 +272,7 @@ export function SponsorModal({
       onDismiss={onDismiss}
     >
       {(sponsor.logoUrl || sponsor.tagline) ? (
-        <View style={sponModalStyles.brand}>
+        <View style={styles.sponsorBrand}>
           {/* Logo — AdaptiveLogoFrame picks the backing colour automatically. */}
           {sponsor.logoUrl ? (
             <AdaptiveLogoFrame
@@ -333,18 +287,13 @@ export function SponsorModal({
             />
           ) : null}
           {sponsor.tagline ? (
-            <Text style={[sponModalStyles.tagline, { color: theme.colors.primary }]}>{sponsor.tagline}</Text>
+            <Text style={[styles.sponsorTagline, { color: theme.colors.primary }]}>{sponsor.tagline}</Text>
           ) : null}
         </View>
       ) : null}
     </DialogFrame>
   );
 }
-
-const sponModalStyles = StyleSheet.create({
-  brand:   { alignItems: 'center', gap: spacing[3], marginTop: spacing[4] },
-  tagline: { fontSize: fontSize.lg, fontWeight: '700', fontStyle: 'italic', textAlign: 'center', lineHeight: 21 },
-});
 
 // ── SHOT COUNTER COLUMN ───────────────────────────────────────────────────────
 
@@ -407,28 +356,28 @@ export function ShotColumn({
     // +, value and − together. Flattened, its buttons became siblings of every
     // other column's and of the golfer's name, and TalkBack (which orders
     // siblings top-to-bottom) read all the + buttons before the name.
-    <View style={[shotColStyles.col, { gap: size.gap }]} collapsable={false}>
+    <View style={[styles.shotCol, { gap: size.gap }]} collapsable={false}>
       {showLabel && (
-        <Text style={[shotColStyles.label, { color: theme.mutedText, fontSize: size.labelFont }]}>{label}</Text>
+        <Text style={[styles.shotLabel, { color: theme.mutedText, fontSize: size.labelFont }]}>{label}</Text>
       )}
       <Pressable
         onPress={() => tap(onIncrement)}
         disabled={disabled}
         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
         style={({ pressed }) => [
-          shotColStyles.btn,
+          styles.shotBtn,
           btnStyle,
           { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
-          disabled && shotColStyles.btnDisabled,
+          disabled && styles.shotBtnDisabled,
         ]}
         accessibilityLabel={`Increase ${name}`}
         accessibilityRole="button"
       >
-        <Text style={[shotColStyles.btnText, btnTextStyle]}>+</Text>
+        <Text style={[styles.shotBtnText, btnTextStyle]}>+</Text>
       </Pressable>
       <Text
         style={[
-          shotColStyles.value,
+          styles.shotValue,
           { color: theme.colors.primary, fontSize: size.valueFont, lineHeight: Math.round(size.valueFont * 1.15) },
         ]}
         accessibilityLabel={`${name}: ${value > 0 ? value : 'none'}`}
@@ -440,27 +389,70 @@ export function ShotColumn({
         disabled={disabled || value <= 0}
         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
         style={({ pressed }) => [
-          shotColStyles.btn,
+          styles.shotBtn,
           btnStyle,
           { backgroundColor: pressed ? theme.buttonPressed : theme.colors.primary },
-          (disabled || value <= 0) && shotColStyles.btnDisabled,
+          (disabled || value <= 0) && styles.shotBtnDisabled,
         ]}
         accessibilityLabel={`Decrease ${name}`}
         accessibilityRole="button"
       >
-        <Text style={[shotColStyles.btnText, btnTextStyle]}>−</Text>
+        <Text style={[styles.shotBtnText, btnTextStyle]}>−</Text>
       </Pressable>
     </View>
   );
 }
 
-const shotColStyles = StyleSheet.create({
+// One sheet for every component above (E5: was seven per-component sheets).
+const styles = StyleSheet.create({
+  // Hole info chips (Par, HCP, yardages, Round) and the Score chip
+  infoChip:       { paddingHorizontal: spacing[3], paddingVertical: spacing[2], borderRadius: radius.lg, alignItems: 'center' },
+  chipLabel:      { fontSize: fontSize.xxs, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
+  chipValueRow:   { flexDirection: 'row', alignItems: 'flex-end', marginTop: spacing[0.5] },
+  infoChipValue:  { fontSize: fontSize.xl, fontWeight: '700', lineHeight: 20 },
+  infoChipRel:    { fontSize: fontSize.xxs, fontWeight: '700', marginLeft: spacing[1], lineHeight: 15 },
+  scoreChip:      { paddingHorizontal: spacing[4], paddingVertical: spacing[2], borderRadius: radius.lg, alignItems: 'center', borderWidth: 1 },
+  scoreChipValue: { fontSize: fontSize.title, fontWeight: '800', lineHeight: 26 },
+  scoreChipRel:   { fontSize: fontSize.sm, fontWeight: '700', marginLeft: spacing[1], lineHeight: 18 },
+
+  // Hole-in-one celebration
+  hioBackdrop: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.75)',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  hioCard: {
+    backgroundColor: '#1a1a2e', borderRadius: 24, padding: spacing[10],
+    alignItems: 'center', marginHorizontal: spacing[8],
+    borderWidth: 3, borderColor: '#f1c40f',
+    boxShadow: '0px 0px 20px rgba(241, 196, 15, 0.6)', elevation: 20,
+  },
+  hioEmoji:       { fontSize: 64, marginBottom: spacing[3] },
+  hioHeadline:    { fontSize: 34, fontWeight: '900', color: '#f1c40f', letterSpacing: 2, textAlign: 'center' },
+  hioSub:         { fontSize: fontSize.xl, fontWeight: '600', color: '#fff', marginTop: spacing[2], textAlign: 'center' },
+  // 0.7, not 0.4: 0.4 white on #1a1a2e was ~3.7:1, under the 4.5:1 floor (AX4).
+  hioHint:        { fontSize: fontSize.sm, color: 'rgba(255,255,255,0.7)', marginTop: spacing[5] },
+
+  // Challenge popup prize box
+  prizeBox:       { borderRadius: radius.lg, padding: spacing[3], marginTop: spacing[3] },
+  prizeLabel:     { fontSize: fontSize.xs, fontWeight: '800', marginBottom: spacing[1] },
+  prizeText:      { fontSize: fontSize.md, lineHeight: 20 },
+
+  // Hole info popup rows
+  holeInfoRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing[3] },
+  holeInfoLabel:  { fontSize: fontSize.md, fontWeight: '600' },
+  holeInfoValue:  { fontSize: fontSize.xl, fontWeight: '800' },
+
+  // Sponsor popup logo and tagline
+  sponsorBrand:   { alignItems: 'center', gap: spacing[3], marginTop: spacing[4] },
+  sponsorTagline: { fontSize: fontSize.lg, fontWeight: '700', fontStyle: 'italic', textAlign: 'center', lineHeight: 21 },
+
+  // Shot counter column
   // Dimensions that adapt live in ShotColumnSize; what stays here is the part
   // that never varies with density.
-  col:        { alignItems: 'center', flex: 1 },
-  label:      { fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-  btn:        { alignItems: 'center', justifyContent: 'center' },
-  btnDisabled: { opacity: 0.3 },
-  btnText:    { fontWeight: '300', color: '#fff' },
-  value:      { fontWeight: '800', minWidth: 36, textAlign: 'center' },
+  shotCol:        { alignItems: 'center', flex: 1 },
+  shotLabel:      { fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  shotBtn:        { alignItems: 'center', justifyContent: 'center' },
+  shotBtnDisabled: { opacity: 0.3 },
+  shotBtnText:    { fontWeight: '300', color: '#fff' },
+  shotValue:      { fontWeight: '800', minWidth: 36, textAlign: 'center' },
 });

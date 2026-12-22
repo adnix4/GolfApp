@@ -556,6 +556,14 @@ public record PublicEventResponse
     /// value to detect a stale sponsor list without refetching the full set.
     /// </summary>
     public int     SponsorsVersion      { get; init; }
+
+    /// <summary>
+    /// The format's scoring options (U8, ScoringRules), so the page can say
+    /// what a golfer is signing up for ("2 best balls count", "pick up at
+    /// double par"). Defaults mean no option is set.
+    /// </summary>
+    public string  MaxHoleScore         { get; init; } = nameof(Features.Scores.MaxHoleScore.None);
+    public string  BestBallRule         { get; init; } = nameof(Features.Scores.BestBallRule.One);
 }
 
 /// <summary>

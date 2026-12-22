@@ -23,7 +23,7 @@
 import React, { type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from './ThemeProvider';
-import { fontSize, radius, spacing } from '@gfp/theme';
+import { fontSize, radius, spacing, status } from '@gfp/theme';
 
 export interface AsyncSectionProps {
   loading?: boolean;
@@ -105,19 +105,19 @@ const styles = StyleSheet.create({
     maxWidth: 320,
   },
   errorBox: {
-    backgroundColor: '#fdf2f2',
+    backgroundColor: status.dangerBg,
     borderRadius: radius.md,
     padding: spacing[3],
     marginBottom: spacing[3],
     borderLeftWidth: 3,
-    borderLeftColor: '#e74c3c',
+    borderLeftColor: status.danger,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: spacing[3],
   },
   errorText: {
-    color: '#c0392b',
+    color: status.dangerText,
     fontSize: fontSize.md,
     flex: 1,
   },

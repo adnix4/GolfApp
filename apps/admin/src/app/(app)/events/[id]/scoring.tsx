@@ -27,6 +27,9 @@ export default function ScoringScreen() {
   const { width, isMobile } = useResponsive();
   // 200px compact cards keep +/− buttons inside the card boundary (44pt × 2 + 60pt score = 148px + 24px padding = 172px ≤ 200px)
   const cardWidth = isMobile ? Math.floor((width - 40) / 2) : 200;
+  // AW2: a card with the drive / approach / putt steppers open takes the whole
+  // row on a phone (one line per golfer instead of four), and widens on desktop.
+  const splitCardWidth = isMobile ? width - 32 : 420;
 
   const { event, setEvent } = useEventDetail();
   const queryClient  = useQueryClient();
@@ -302,7 +305,7 @@ export default function ScoringScreen() {
 
       {/* Test mode toggle — Registration phase only */}
       {event?.status === 'Registration' && (
-        <View style={[styles.testModeBar, { backgroundColor: '#fff8e1', borderBottomColor: status.warning }]}>
+        <View style={[styles.testModeBar, { backgroundColor: status.warningBg, borderBottomColor: status.warning }]}>
           <View style={{ flex: 1 }}>
             <Text style={styles.testModeLabel}>Testing Mode</Text>
             <Text style={styles.testModeDesc}>
@@ -318,7 +321,7 @@ export default function ScoringScreen() {
                 accessibilityLabel="Testing Mode"
                 value={event.isTestMode}
                 onValueChange={handleTestModeToggle}
-                trackColor={{ false: '#ccc', true: '#f39c12' }}
+                trackColor={{ false: '#ccc', true: status.warning }}
                 thumbColor="#fff"
               />
             )}
@@ -356,16 +359,16 @@ export default function ScoringScreen() {
       {showSyncBar && (
         <View style={[
           styles.syncBar,
-          { backgroundColor: allComplete ? '#f0fdf4' : '#fff8e1',
-            borderBottomColor: allComplete ? '#27ae60' : '#f39c12' },
+          { backgroundColor: allComplete ? status.successBg : status.warningBg,
+            borderBottomColor: allComplete ? status.success : status.warning },
         ]}>
-          <Text style={[styles.syncText, { color: allComplete ? '#1e8449' : '#856404' }]}>
+          <Text style={[styles.syncText, { color: allComplete ? status.successText : status.warningText }]}>
             {allComplete
               ? `✓ All ${totalTeams} teams have complete scorecards`
               : `⏳ ${completedTeams} of ${totalTeams} teams have all holes scored · ${totalTeams - completedTeams} pending`}
           </Text>
           {!allComplete && event?.status === 'Scoring' && (
-            <Text style={[styles.syncHint, { color: '#856404' }]}>
+            <Text style={[styles.syncHint, { color: status.warningText }]}>
               Collect QR codes or enter scores for remaining teams before publishing final results.
             </Text>
           )}
@@ -438,7 +441,7 @@ export default function ScoringScreen() {
             const isComplete = scoredHole?.completedAt != null;
 
             return (
-              <View key={holeNum} style={[styles.cardWrapper, { width: cardWidth }]}>
+              <View key={holeNum} style={[styles.cardWrapper, { width: splitOpen[holeNum] ? splitCardWidth : cardWidth }]}>
                 {isSaving && (
                   <View style={styles.savingOverlay}>
                     <ActivityIndicator color={theme.colors.primary} />
@@ -509,27 +512,36 @@ export default function ScoringScreen() {
                         A golfer with only a total doesn't count toward the awards that need the drive/approach/putt split.
                       </Text>
                     )}
+                    {splitOpen[holeNum] && (
+                      <View style={styles.splitHeadRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                        <View style={styles.splitNameCol} />
+                        {SHOT_PARTS.map(part => (
+                          <Text key={part} style={[styles.splitColHead, { color: theme.mutedText }]}>{SPLIT_LABELS[part]}</Text>
+                        ))}
+                      </View>
+                    )}
                     {splitOpen[holeNum] && selectedTeamPlayers.map(player => {
                       const entry = storedShotsByHole[holeNum]?.[player.id];
                       const split = storedSplit(entry);
                       const total = playerShotsByHole[holeNum]?.[player.id] ?? 0;
                       return (
-                        <View key={player.id} style={styles.splitPlayer}>
-                          <View style={styles.playerShotRow}>
+                        <View key={player.id} style={styles.playerShotRow}>
+                          <View style={styles.splitNameCol}>
                             <Text style={[styles.playerShotName, { color: theme.colors.primary }]} numberOfLines={1}>
                               {player.firstName}
                             </Text>
-                            <Text style={[styles.playerShotNote, { color: theme.mutedText }]}>
-                              {total > 0 && !split ? `${total} total, no split` : total > 0 ? `${total}` : ''}
-                            </Text>
+                            {total > 0 && (
+                              <Text style={[styles.splitTotal, { color: theme.mutedText }]} numberOfLines={1}>
+                                {split ? `${total} total` : `${total}, no split`}
+                              </Text>
+                            )}
                           </View>
                           {SHOT_PARTS.map(part => {
                             const n = split?.[part] ?? 0;
                             const label = SPLIT_LABELS[part];
                             const article = part === 'approach' ? 'an' : 'a';
                             return (
-                              <View key={part} style={[styles.playerShotRow, styles.splitPartRow]}>
-                                <Text style={[styles.splitPartLabel, { color: theme.mutedText }]}>{label}</Text>
+                              <View key={part} style={styles.splitStepper}>
                                 <Pressable accessibilityRole="button"
                                   accessibilityLabel={`Remove ${article} ${label.toLowerCase()} for ${player.firstName}, hole ${holeNum}`}
                                   onPress={() => handleSplitChange(holeNum, player.id, part, -1)}
@@ -538,7 +550,8 @@ export default function ScoringScreen() {
                                 >
                                   <Text style={[styles.shotBtnText, { color: theme.buttonLabel }]}>−</Text>
                                 </Pressable>
-                                <Text style={[styles.shotCount, { color: theme.colors.primary }]}>
+                                <Text style={[styles.splitCount, { color: theme.colors.primary }]}
+                                  accessibilityLabel={`${player.firstName}'s ${label.toLowerCase()}: ${split ? n : 'none'}`}>
                                   {split ? n : '—'}
                                 </Text>
                                 <Pressable accessibilityRole="button"
@@ -630,14 +643,20 @@ export default function ScoringScreen() {
 }
 
 const SPLIT_LABELS: Record<ShotPart, string> = { drive: 'Drive', approach: 'Approach', putt: 'Putt' };
+/** Two 26px buttons and the count; wide enough for the "Approach" head. */
+const SPLIT_STEPPER_WIDTH = 72;
 
 const styles = StyleSheet.create({
   splitToggle:     { paddingVertical: spacing[1], marginBottom: spacing[0.5] },
   splitToggleText: { fontSize: fontSize.xxs, fontWeight: '700' },
   splitHint:       { fontSize: fontSize.xxs, fontWeight: '600', marginBottom: spacing[1] },
-  splitPlayer:     { marginBottom: spacing[1] },
-  splitPartRow:    { paddingVertical: 2, paddingLeft: spacing[2] },
-  splitPartLabel:  { flex: 1, fontSize: fontSize.xxs, fontWeight: '600' },
+  // One row per golfer: name, then a − n + stepper under each column head.
+  splitHeadRow:    { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[2] },
+  splitNameCol:    { flex: 1, minWidth: 0 },
+  splitColHead:    { width: SPLIT_STEPPER_WIDTH, fontSize: fontSize.xxs, fontWeight: '700', textAlign: 'center' },
+  splitTotal:      { fontSize: fontSize.xxs, fontWeight: '600' },
+  splitStepper:    { width: SPLIT_STEPPER_WIDTH, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  splitCount:      { fontSize: fontSize.sm, fontWeight: '700', minWidth: 16, textAlign: 'center' },
   syncBar:  { paddingHorizontal: spacing[4], paddingVertical: spacing[3], borderBottomWidth: 1 },
   syncText: { fontSize: fontSize.sm, fontWeight: '700' },
   syncHint: { fontSize: fontSize.xs, marginTop: spacing[0.5] },
@@ -647,8 +666,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4], paddingVertical: spacing[3],
     borderBottomWidth: 1,
   },
-  testModeLabel: { fontSize: fontSize.sm, fontWeight: '700', color: '#856404' },
-  testModeDesc:  { fontSize: fontSize.xs, color: '#856404', marginTop: 1 },
+  testModeLabel: { fontSize: fontSize.sm, fontWeight: '700', color: status.warningText },
+  testModeDesc:  { fontSize: fontSize.xs, color: status.warningText, marginTop: 1 },
   teamBar: { paddingVertical: spacing[3], paddingHorizontal: spacing[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e0e0e0' },
   teamWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   teamChip: {
@@ -660,7 +679,7 @@ const styles = StyleSheet.create({
   teamChipText: { fontSize: fontSize.sm, fontWeight: '600' },
   // Warning colors, matching the "⚠ Has conflicts" note on the open card. The
   // border shows on the selected chip too, where the fill is the brand color.
-  teamChipConflict:     { borderColor: status.warning, borderWidth: 2, backgroundColor: '#fff8e1' },
+  teamChipConflict:     { borderColor: status.warning, borderWidth: 2, backgroundColor: status.warningBg },
   teamChipTextConflict: { fontWeight: '800' },
   errorBox: { marginHorizontal: spacing[4], marginTop: spacing[4] },   // inset: the page has no padding
   summaryBar: {

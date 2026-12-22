@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { registerPushToken } from './api';
+import { status } from '@gfp/theme';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -56,7 +57,7 @@ export async function registerForPushNotifications(
         name:       'Golf Fundraiser Pro',
         importance: Notifications.AndroidImportance.HIGH,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#27ae60',
+        lightColor: status.success,
       });
     }
 

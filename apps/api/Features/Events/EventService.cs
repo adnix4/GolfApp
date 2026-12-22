@@ -912,6 +912,7 @@ public class EventService
 
         var config   = DeserializeConfig(evt.ConfigJson);
         var maxTeams = config.MaxTeams;
+        var rules    = Features.Scores.ScoringRules.For(evt.Format, evt.ConfigJson);
 
         // Landing-page sponsors: only those with landingPage placement.
         // (PlacementsJson is parsed in memory — not translatable to SQL.)
@@ -956,6 +957,8 @@ public class EventService
             MissionStatement  = evt.MissionStatement ?? evt.OrgMission,
             Is501c3           = evt.Is501c3 || evt.OrgIs501c3,
             SponsorsVersion   = evt.SponsorsVersion,
+            MaxHoleScore      = rules.MaxHoleScore.ToString(),
+            BestBallRule      = rules.BestBall.ToString(),
         };
     }
 

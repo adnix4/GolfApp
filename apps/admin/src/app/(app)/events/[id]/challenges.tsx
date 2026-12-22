@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
   donationLine: { fontSize: fontSize.sm, marginTop: spacing[0.5] },
   winnerLine: { fontSize: fontSize.sm, fontWeight: '600', marginTop: spacing[1] },
   cardActions: { gap: spacing[2] },
-  editBtn: { paddingVertical: spacing[1], paddingHorizontal: spacing[3], borderRadius: radius.sm, borderWidth: 1, borderColor: '#3498db' },
+  editBtn: { paddingVertical: spacing[1], paddingHorizontal: spacing[3], borderRadius: radius.sm, borderWidth: 1, borderColor: status.info },
   editText: { fontSize: fontSize.xs, fontWeight: '700' },
   deleteBtn: { paddingVertical: spacing[1], paddingHorizontal: spacing[3], borderRadius: radius.sm, borderWidth: 1, borderColor: status.danger },
   deleteText: { fontSize: fontSize.xs, fontWeight: '700', },
