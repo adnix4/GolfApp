@@ -19,7 +19,7 @@ import {
   type ChallengeCacheDto,
 } from '@/lib/api';
 import { possessive, type PublicAwards } from '@gfp/shared-types';
-import { holeRowPar } from '@/lib/holeUtils';
+import { eventRules, holeRowPar } from '@/lib/holeUtils';
 import { fontSize, radius, spacing, status, neutral } from '@gfp/theme';
 
 // ── CONFLICT CARD ─────────────────────────────────────────────────────────────
@@ -127,10 +127,10 @@ export default function SyncScreen() {
   const openHole = (hole: number) => router.navigate(`/scorecard?hole=${hole}`);
 
   const grossTotal = pendingScores.reduce((sum, s) => sum + s.grossScore, 0);
-  const format     = session.event.format;
+  const rules      = eventRules(session.event);
   const toPar      = pendingScores.reduce((sum, s) => {
     const hole = session.course?.holes.find(h => h.holeNumber === s.holeNumber);
-    return sum + s.grossScore - holeRowPar(format, s.playerShots, hole?.par ?? 4);
+    return sum + s.grossScore - holeRowPar(rules, s.playerShots, hole?.par ?? 4, s.holeNumber);
   }, 0);
   const toParLabel =
     toPar === 0 ? 'Even' : toPar > 0 ? `+${toPar}` : `${toPar}`;
@@ -285,7 +285,7 @@ export default function SyncScreen() {
 
             const hasScore = !!scoreEntry;
             const gross    = scoreEntry?.grossScore ?? 0;
-            const relative = hasScore ? gross - holeRowPar(format, scoreEntry.playerShots, par) : null;
+            const relative = hasScore ? gross - holeRowPar(rules, scoreEntry.playerShots, par, holeNum) : null;
             const relLabel =
               relative === null ? '—' :
               relative === 0    ? 'E' :

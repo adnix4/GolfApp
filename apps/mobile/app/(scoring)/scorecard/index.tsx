@@ -18,9 +18,9 @@ import { screenStyles } from '@/components/scorecard/scorecardStyles';
 import { useScorecardLayout } from '@/lib/scorecardLayout';
 import { resolveChipsLayout, type ChipSpec } from '@/lib/chipsFit';
 import { formatToPar } from '@/lib/toPar';
-import { holeRowPar, isAdminTotal, shotTotal, splitAdminTotal, strokesByPlayer, toBreakdown } from '@/lib/holeUtils';
+import { eventRules, holeRowPar, isAdminTotal, shotTotal, splitAdminTotal, strokesByPlayer, toBreakdown } from '@/lib/holeUtils';
 import {
-  teamHoleGross, teamStablefordPoints, aceGolferIds, countingPlayerId, MAX_GOLFER_HOLE_STROKES,
+  teamHoleGross, teamStablefordPoints, aceGolferIds, ballsCounted, maxGolferStrokes, MAX_GOLFER_HOLE_STROKES,
 } from '@gfp/shared-types';
 import { holeCompleteHaptic } from '@/lib/haptics';
 import { notify } from '@/lib/notify';
@@ -202,11 +202,13 @@ export default function ScorecardScreen() {
   // shots used in a scramble, the lowest golfer in Best Ball, the aggregate in
   // Stroke/Stableford. The server recomputes the same way when the hole syncs.
   const format          = session?.event.format ?? 'Scramble';
+  // The organizer's options (U8): Best Ball's balls counted, the per-hole cap.
+  const rules           = session ? eventRules(session.event) : eventRules({ format });
   const playerBreakdown = currentScore?.playerShots ?? {};
   const holeStrokes     = strokesByPlayer(playerBreakdown);
-  const grossScore      = teamHoleGross(format, holeStrokes) ?? 0;
+  const grossScore      = teamHoleGross(rules, holeStrokes, currentHoleNumber, par) ?? 0;
   // What the hole's to-par measures against: one par per ball (holeRowPar).
-  const holePar         = holeRowPar(format, playerBreakdown, par);
+  const holePar         = holeRowPar(rules, playerBreakdown, par, currentHoleNumber);
   // Fall back to the stored gross when there's no per-player breakdown — e.g.
   // an admin-corrected score pulled from the server has a total but no shots.
   const displayScore = grossScore > 0 ? grossScore : (currentScore?.grossScore ?? null);
@@ -221,13 +223,16 @@ export default function ScorecardScreen() {
       if (shotTotal(e) > 0) cleaned[pid] = e;
     }
 
-    const gross      = teamHoleGross(format, strokesByPlayer(cleaned)) ?? 0;
-    // Best Ball's putts are the counting ball's; every other format's row
-    // holds all of them.
-    const counting   = countingPlayerId(format, strokesByPlayer(cleaned));
-    const totalPutts = counting
-      ? toBreakdown(cleaned[counting]).putt
-      : Object.values(cleaned).reduce<number>((s, e) => s + toBreakdown(e).putt, 0);
+    const gross      = teamHoleGross(rules, strokesByPlayer(cleaned), currentHoleNumber, par) ?? 0;
+    // Best Ball's putts are the counting balls' (the lowest one, two or
+    // three, U8); every other format's row holds all of them.
+    const counting   = format === 'BestBall'
+      ? Object.entries(cleaned)
+          .sort(([, a], [, b]) => shotTotal(a) - shotTotal(b))
+          .slice(0, ballsCounted(rules, currentHoleNumber))
+          .map(([, e]) => e)
+      : Object.values(cleaned);
+    const totalPutts = counting.reduce<number>((s, e) => s + toBreakdown(e).putt, 0);
 
     upsertScore({
       holeNumber:        currentHoleNumber,
@@ -247,12 +252,16 @@ export default function ScorecardScreen() {
     if (!scoringEnabled) return;
     const existing = toBreakdown(playerBreakdown[playerId]);
     const updated  = { ...existing, [type]: Math.max(0, existing[type] + delta) };
-    // The server drops a golfer over the single-ball limit; stop the stepper
-    // there, and say why rather than leave the + button silently dead (TT13).
-    if (shotTotal(updated) > MAX_GOLFER_HOLE_STROKES) {
+    // The server drops a golfer over the single-ball limit and holds one to
+    // the event's per-hole cap (U8); stop the stepper there, and say why
+    // rather than leave the + button silently dead (TT13).
+    const limit = maxGolferStrokes(rules, par);
+    if (shotTotal(updated) > limit) {
       notify('Stroke limit reached',
-        `A golfer can record at most ${MAX_GOLFER_HOLE_STROKES} strokes on one hole. ` +
-        'If they picked up, leave the score at the limit.',
+        limit < MAX_GOLFER_HOLE_STROKES
+          ? `This event caps a golfer at ${limit} strokes on this hole. Pick up and record ${limit}.`
+          : `A golfer can record at most ${MAX_GOLFER_HOLE_STROKES} strokes on one hole. ` +
+            'If they picked up, leave the score at the limit.',
         undefined, { kind: 'warning' });
       return;
     }
@@ -320,7 +329,7 @@ export default function ScorecardScreen() {
   // with like — one par per ball the row holds (U8). Unknown holes fall back
   // to 4, matching the server's LeaderboardCalculator default.
   const parThrough = completedScores.reduce(
-    (sum, s) => sum + holeRowPar(format, s.playerShots, holeByNumber.get(s.holeNumber)?.par ?? 4),
+    (sum, s) => sum + holeRowPar(rules, s.playerShots, holeByNumber.get(s.holeNumber)?.par ?? 4, s.holeNumber),
     0,
   );
   const roundToPar = completedCount > 0 ? grossTotal - parThrough : null;

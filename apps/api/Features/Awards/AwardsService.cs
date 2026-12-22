@@ -22,14 +22,14 @@ public class AwardsService
     public AwardsService(ApplicationDbContext db) => _db = db;
 
     /// <summary>What computing the awards needs from the event row.</summary>
-    private sealed record EventRow(Guid Id, EventFormat Format, short Holes, Guid? CourseId, string? AwardsConfigJson);
+    private sealed record EventRow(Guid Id, EventFormat Format, short Holes, Guid? CourseId, string? AwardsConfigJson, string? ConfigJson);
 
     public async Task<AwardsResponse> GetAsync(Guid orgId, Guid eventId, CancellationToken ct = default)
     {
         var evt = await _db.Events
             .AsNoTracking()
             .Where(e => e.Id == eventId && e.OrgId == orgId)
-            .Select(e => new EventRow(e.Id, e.Format, e.Holes, e.CourseId, e.AwardsConfigJson))
+            .Select(e => new EventRow(e.Id, e.Format, e.Holes, e.CourseId, e.AwardsConfigJson, e.ConfigJson))
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Event", eventId);
 
@@ -49,7 +49,7 @@ public class AwardsService
         var head = await _db.Events
             .AsNoTracking()
             .Where(e => e.EventCode == code)
-            .Select(e => new { e.Id, e.Format, e.Holes, e.CourseId, e.AwardsConfigJson, e.Status })
+            .Select(e => new { e.Id, e.Format, e.Holes, e.CourseId, e.AwardsConfigJson, e.ConfigJson, e.Status })
             .FirstOrDefaultAsync(ct);
 
         if (head is null || head.Status is EventStatus.Draft or EventStatus.Cancelled)
@@ -58,7 +58,7 @@ public class AwardsService
             return new PublicAwardsResponse { Final = false };
 
         var full = await BuildAsync(
-            new EventRow(head.Id, head.Format, head.Holes, head.CourseId, head.AwardsConfigJson), ct);
+            new EventRow(head.Id, head.Format, head.Holes, head.CourseId, head.AwardsConfigJson, head.ConfigJson), ct);
 
         // Match play has no player awards, so there is nothing to announce.
         var awards = !full.Supported ? [] : full.Awards
@@ -172,7 +172,8 @@ public class AwardsService
 
             computed = evt.Format == EventFormat.Scramble
                 ? AwardCalculator.Compute(teams, players, holes, pars, evt.Holes)
-                : OwnBallAwardCalculator.Compute(evt.Format, teams, players, holes, pars, evt.Holes);
+                : OwnBallAwardCalculator.Compute(evt.Format, teams, players, holes, pars, evt.Holes,
+                    ScoringRules.For(evt.Format, evt.ConfigJson));
         }
 
         var teamNames  = teams.ToDictionary(t => t.Id, t => t.Name);

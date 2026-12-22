@@ -55,8 +55,11 @@ public static class LeaderboardCalculator
         IReadOnlyCollection<ScoreRow> scores,
         IReadOnlyCollection<ParRow>   pars,
         int          defaultHoles,
-        EventFormat  format)
+        EventFormat  format,
+        ScoringRules? rules = null)
     {
+        // The organizer's options (U8): Best Ball's balls counted set the par.
+        rules ??= new ScoringRules(format);
         var parByHole = pars.Count > 0
             ? pars.ToDictionary(p => (int)p.HoleNumber, p => (int)p.Par)
             : Enumerable.Range(1, defaultHoles).ToDictionary(n => n, _ => 4);
@@ -75,7 +78,7 @@ public static class LeaderboardCalculator
             // One par per ball the row counts — an aggregate Stroke/Stableford
             // row holds every golfer's strokes (U8, FormatScoring.TeamHolePar).
             var parTotal      = ts.Sum(s => FormatScoring.TeamHolePar(
-                format, s.Shots ?? NoShots, parByHole.GetValueOrDefault(s.HoleNumber, 4)));
+                rules, s.HoleNumber, s.Shots ?? NoShots, parByHole.GetValueOrDefault(s.HoleNumber, 4)));
             var holesComplete = ts.Count;
             // Stableford is scored per golfer, then summed (Rule 21.1, U8).
             var stableford    = isStableford
@@ -91,7 +94,7 @@ public static class LeaderboardCalculator
             foreach (var s in ts)
             {
                 var rel    = (int)s.GrossScore - FormatScoring.TeamHolePar(
-                    format, s.Shots ?? NoShots, parByHole.GetValueOrDefault(s.HoleNumber, 4));
+                    rules, s.HoleNumber, s.Shots ?? NoShots, parByHole.GetValueOrDefault(s.HoleNumber, 4));
                 var better = rel < bestRel
                     || (rel == bestRel && s.GrossScore <  bestHoleScore)
                     || (rel == bestRel && s.GrossScore == bestHoleScore && s.HoleNumber < bestHole);

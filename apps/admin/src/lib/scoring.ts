@@ -4,7 +4,7 @@
  * Kept out of the screen so the arithmetic is testable — same reasoning as
  * checkIn.ts and eventStatus.ts.
  */
-import { teamHoleGross, aceGolferIds, MAX_GOLFER_HOLE_STROKES, type HoleShots } from '@gfp/shared-types';
+import { teamHoleGross, aceGolferIds, MAX_GOLFER_HOLE_STROKES, type HoleShots, type ScoringRules } from '@gfp/shared-types';
 
 // Aces are golfers at 1 on their own ball; in a scramble, the team row at 1.
 export { aceGolferIds };
@@ -111,7 +111,8 @@ export function storedSplit(entry: StoredShotEntry | undefined): ShotSplit | nul
  * The golfer's entry becomes a split and their total follows it. A golfer who
  * had only a typed total starts from an empty split: the split replaces that
  * total rather than adding to it. Teammates are untouched. Null when the tap
- * changes nothing (a part already at 0, or the golfer at the stroke cap).
+ * changes nothing (a part already at 0, or the golfer at the stroke cap:
+ * `maxStrokes`, the event's per-hole limit where it has one, U8).
  */
 export function applySplitTap(
   totals:   HoleShots,
@@ -119,12 +120,13 @@ export function applySplitTap(
   playerId: string,
   part:     ShotPart,
   delta:    1 | -1,
+  maxStrokes = MAX_GOLFER_HOLE_STROKES,
 ): { totals: HoleShots; entries: Record<string, StoredShotEntry> } | null {
   const current = storedSplit(entries[playerId]) ?? { drive: 0, approach: 0, putt: 0 };
   const next    = { ...current, [part]: current[part] + delta };
   if (next[part] < 0) return null;
   const total = next.drive + next.approach + next.putt;
-  if (total > MAX_GOLFER_HOLE_STROKES) return null;
+  if (total > maxStrokes) return null;
 
   const newTotals  = { ...totals };
   const newEntries = { ...entries };
@@ -172,14 +174,19 @@ export function sumPlayerShots(shots: HoleShots | undefined): number {
  * score entered directly on the card (or synced from a phone) from being wiped
  * the moment someone clears a golfer's row back to zero.
  *
+ * The event's options (U8) count too: Best Ball's balls counted on this hole,
+ * and the per-hole cap (`par` is the hole's). A bare format is the defaults.
+ *
  * Returns null when there is nothing to save at all.
  */
 export function resolveGrossScore(
-  format: string,
+  format: string | ScoringRules,
   shots: HoleShots | undefined,
   existingGross: number | null | undefined,
+  holeNumber = 1,
+  par = 4,
 ): number | null {
-  return teamHoleGross(format, shots) ?? existingGross ?? null;
+  return teamHoleGross(format, shots, holeNumber, par) ?? existingGross ?? null;
 }
 
 /**

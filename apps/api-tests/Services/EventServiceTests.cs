@@ -5,6 +5,7 @@ using GolfFundraiserPro.Api.Data;
 using GolfFundraiserPro.Api.Domain.Entities;
 using GolfFundraiserPro.Api.Domain.Enums;
 using GolfFundraiserPro.Api.Features.Events;
+using GolfFundraiserPro.Api.Features.Scores;
 using WebAPI.Tests.Helpers;
 
 namespace WebAPI.Tests.Services;
@@ -913,5 +914,57 @@ public class EventServiceTests
             new UpdateEventRequest { Name = "Renamed Gala", Format = EventFormat.Scramble });
 
         Assert.Equal("Renamed Gala", c.Db.Events.Single(e => e.Id == c.EventId).Name);
+    }
+
+    // ── U8: the scoring options lock with the format ────────────────────────────
+
+    private static ScoringRules RulesOf(Ctx c)
+    {
+        var evt = c.Db.Events.Single(e => e.Id == c.EventId);
+        return ScoringRules.For(evt.Format, evt.ConfigJson);
+    }
+
+    [Fact]
+    public async Task Scoring_options_save_before_any_score_is_entered()
+    {
+        var c = Build(EventStatus.Registration);
+
+        await c.Svc.UpdateAsync(c.OrgId, c.EventId, new UpdateEventRequest
+        {
+            Format = EventFormat.BestBall,
+            Config = new EventConfigDto { MaxHoleScore = MaxHoleScore.DoublePar, BestBallRule = BestBallRule.Two },
+        });
+
+        Assert.Equal(new ScoringRules(EventFormat.BestBall, MaxHoleScore.DoublePar, BestBallRule.Two), RulesOf(c));
+    }
+
+    [Fact]
+    public async Task Scoring_option_change_is_rejected_once_scores_exist()
+    {
+        var c = Build(EventStatus.Active);
+        SeedCourseAndTeams(c, "Alpha");
+        AddScoreRow(c);
+
+        await Assert.ThrowsAsync<ValidationException>(() => c.Svc.UpdateAsync(c.OrgId, c.EventId,
+            new UpdateEventRequest { Config = new EventConfigDto { MaxHoleScore = MaxHoleScore.DoubleBogey } }));
+        await Assert.ThrowsAsync<ValidationException>(() => c.Svc.UpdateAsync(c.OrgId, c.EventId,
+            new UpdateEventRequest { Config = new EventConfigDto { BestBallRule = BestBallRule.Three } }));
+        Assert.Equal(new ScoringRules(EventFormat.Scramble), RulesOf(c));
+    }
+
+    [Fact]
+    public async Task Resending_the_same_scoring_options_with_scores_is_not_a_change()
+    {
+        // The settings form sends every option on save; other config must still save.
+        var c = Build(EventStatus.Active);
+        SeedCourseAndTeams(c, "Alpha");
+        AddScoreRow(c);
+
+        await c.Svc.UpdateAsync(c.OrgId, c.EventId, new UpdateEventRequest
+        {
+            Config = new EventConfigDto { MaxHoleScore = MaxHoleScore.None, BestBallRule = BestBallRule.One, MaxTeams = 30 },
+        });
+
+        Assert.Contains("\"maxTeams\":30", c.Db.Events.Single(e => e.Id == c.EventId).ConfigJson);
     }
 }

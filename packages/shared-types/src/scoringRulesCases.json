@@ -1,0 +1,33 @@
+{
+  "_comment": [
+    "U8 scoring options, one table for both copies of the rules:",
+    "apps/api/Features/Scores/FormatScoring.cs + ScoringRules.cs (server, stores the score) and",
+    "packages/shared-types/src/formatScoring.ts (admin desk and phone preview).",
+    "Run by apps/api-tests/Scores/ScoringRulesCasesTests.cs and src/__tests__/scoringRulesCases.test.ts.",
+    "shots: one golfer's strokes per entry, golfers in order. capped: those strokes after the per-hole cap.",
+    "counting: indexes of the golfers whose balls the hole counts (Best Ball only).",
+    "typedGross: a gross typed with no per-golfer strokes; the server caps it, the clients don't preview it (server only)."
+  ],
+  "cases": [
+    { "id": "best-ball-one",          "format": "BestBall",   "maxHoleScore": "None",        "bestBallRule": "One",         "hole": 1,  "par": 4, "shots": [4, 5, 5, 6], "capped": [4, 5, 5, 6], "gross": 4,  "teamPar": 4,  "counting": [0] },
+    { "id": "best-ball-two",          "format": "BestBall",   "maxHoleScore": "None",        "bestBallRule": "Two",         "hole": 1,  "par": 4, "shots": [4, 5, 5, 6], "capped": [4, 5, 5, 6], "gross": 9,  "teamPar": 8,  "counting": [0, 1, 2] },
+    { "id": "best-ball-two-clear",    "format": "BestBall",   "maxHoleScore": "None",        "bestBallRule": "Two",         "hole": 7,  "par": 3, "shots": [3, 2, 5, 4], "capped": [3, 2, 5, 4], "gross": 5,  "teamPar": 6,  "counting": [0, 1] },
+    { "id": "best-ball-three",        "format": "BestBall",   "maxHoleScore": "None",        "bestBallRule": "Three",       "hole": 1,  "par": 4, "shots": [4, 5, 5, 6], "capped": [4, 5, 5, 6], "gross": 14, "teamPar": 12, "counting": [0, 1, 2] },
+    { "id": "one-two-three-hole-1",   "format": "BestBall",   "maxHoleScore": "None",        "bestBallRule": "OneTwoThree", "hole": 1,  "par": 4, "shots": [4, 5, 5, 6], "capped": [4, 5, 5, 6], "gross": 4,  "teamPar": 4,  "counting": [0] },
+    { "id": "one-two-three-hole-2",   "format": "BestBall",   "maxHoleScore": "None",        "bestBallRule": "OneTwoThree", "hole": 2,  "par": 4, "shots": [4, 5, 5, 6], "capped": [4, 5, 5, 6], "gross": 9,  "teamPar": 8,  "counting": [0, 1, 2] },
+    { "id": "one-two-three-hole-3",   "format": "BestBall",   "maxHoleScore": "None",        "bestBallRule": "OneTwoThree", "hole": 3,  "par": 4, "shots": [4, 5, 5, 6], "capped": [4, 5, 5, 6], "gross": 14, "teamPar": 12, "counting": [0, 1, 2] },
+    { "id": "one-two-three-hole-4",   "format": "BestBall",   "maxHoleScore": "None",        "bestBallRule": "OneTwoThree", "hole": 4,  "par": 4, "shots": [4, 5, 5, 6], "capped": [4, 5, 5, 6], "gross": 4,  "teamPar": 4,  "counting": [0] },
+    { "id": "one-two-three-hole-18",  "format": "BestBall",   "maxHoleScore": "None",        "bestBallRule": "OneTwoThree", "hole": 18, "par": 5, "shots": [5, 6, 7, 4], "capped": [5, 6, 7, 4], "gross": 15, "teamPar": 15, "counting": [0, 1, 3] },
+    { "id": "best-ball-two-one-golfer","format": "BestBall",  "maxHoleScore": "None",        "bestBallRule": "Two",         "hole": 1,  "par": 4, "shots": [5],          "capped": [5],          "gross": 5,  "teamPar": 4,  "counting": [0] },
+    { "id": "best-ball-two-typed",    "format": "BestBall",   "maxHoleScore": "None",        "bestBallRule": "Two",         "hole": 1,  "par": 4, "shots": [],           "capped": [],           "gross": 9,  "teamPar": 8,  "counting": [], "typedGross": 9 },
+    { "id": "rule-ignored-off-best-ball","format": "Stroke",  "maxHoleScore": "None",        "bestBallRule": "Two",         "hole": 1,  "par": 4, "shots": [4, 5, 5, 6], "capped": [4, 5, 5, 6], "gross": 20, "teamPar": 16, "counting": [] },
+    { "id": "stroke-double-par",      "format": "Stroke",     "maxHoleScore": "DoublePar",   "bestBallRule": "One",         "hole": 5,  "par": 3, "shots": [3, 7, 9],    "capped": [3, 6, 6],    "gross": 15, "teamPar": 9,  "counting": [] },
+    { "id": "stableford-double-bogey","format": "Stableford", "maxHoleScore": "DoubleBogey", "bestBallRule": "One",         "hole": 2,  "par": 4, "shots": [4, 8],       "capped": [4, 6],       "gross": 10, "teamPar": 8,  "counting": [] },
+    { "id": "best-ball-two-capped",   "format": "BestBall",   "maxHoleScore": "DoubleBogey", "bestBallRule": "Two",         "hole": 1,  "par": 4, "shots": [8, 9, 7, 9], "capped": [6, 6, 6, 6], "gross": 12, "teamPar": 8,  "counting": [0, 1, 2, 3] },
+    { "id": "best-ball-triple-bogey", "format": "BestBall",   "maxHoleScore": "TripleBogey", "bestBallRule": "One",         "hole": 1,  "par": 3, "shots": [9, 8],       "capped": [6, 6],       "gross": 6,  "teamPar": 3,  "counting": [0, 1] },
+    { "id": "scramble-cap-on-team",   "format": "Scramble",   "maxHoleScore": "TripleBogey", "bestBallRule": "One",         "hole": 1,  "par": 5, "shots": [3, 3, 3],    "capped": [3, 3, 3],    "gross": 8,  "teamPar": 5,  "counting": [] },
+    { "id": "scramble-typed-capped",  "format": "Scramble",   "maxHoleScore": "DoublePar",   "bestBallRule": "One",         "hole": 1,  "par": 4, "shots": [],           "capped": [],           "gross": 8,  "teamPar": 4,  "counting": [], "typedGross": 12 },
+    { "id": "stroke-typed-not-capped","format": "Stroke",     "maxHoleScore": "DoublePar",   "bestBallRule": "One",         "hole": 1,  "par": 4, "shots": [],           "capped": [],           "gross": 30, "teamPar": 4,  "counting": [], "typedGross": 30 },
+    { "id": "no-cap",                 "format": "Stroke",     "maxHoleScore": "None",        "bestBallRule": "One",         "hole": 1,  "par": 4, "shots": [4, 5, 9, 12],"capped": [4, 5, 9, 12],"gross": 30, "teamPar": 16, "counting": [] }
+  ]
+}

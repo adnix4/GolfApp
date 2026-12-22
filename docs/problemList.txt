@@ -88,9 +88,13 @@ pilot; each is a decision or a small task.
 - D18: one AsSplitQuery call is left in the API (EventService; the other went
   with AW1 on 2026-12-11). Decide whether a global UseQuerySplittingBehavior
   default is wanted instead of letting it spread ad hoc.
-- U8: not built — "2 best balls of 4" / 1-2-3 variants, net scoring with
-  handicap allowances, a max-score-per-hole cap. Never exercised at runtime:
-  the mobile scorecard UI and web boards per format, and a phone sync end to end.
+- U8: net scoring with handicap allowances is not built (events carry no
+  handicaps; needs a decision on where a golfer's handicap comes from). The
+  scoring options added 2026-12-21 (U8b) were driven against a local API —
+  phone sync, desk, scorecard, leaderboard, lock — but the admin Edit form's
+  new pickers and the phone's stepper limit and to-par per format have not
+  been seen running on a screen (the scorecard UI per format still needs a
+  device, D5). The public web event page doesn't name the options.
 - T9: the web/admin/mobile clients' own SignalR handlers and the polling
   fallback when the socket drops have unit tests only.
 - E2: the ~630 hex colour literals were a separate pass (semantic colour

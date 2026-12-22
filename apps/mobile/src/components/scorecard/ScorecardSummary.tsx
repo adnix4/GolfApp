@@ -9,7 +9,7 @@ import type {
 } from '@/lib/api';
 import { fetchPublicAwards } from '@/lib/api';
 import { RoundWinners } from '@/components/RoundWinners';
-import { holeRowPar } from '@/lib/holeUtils';
+import { eventRules, holeRowPar } from '@/lib/holeUtils';
 import { ChallengeDetailModal, SponsorModal } from '@/components/scorecardComponents';
 import { screenStyles } from './scorecardStyles';
 import { ColumnHeader, ColumnTip, useColumnTip } from './ColumnTip';
@@ -113,7 +113,7 @@ export function ScorecardSummary({
           const hasScore  = !!pending;
           const gross     = pending?.grossScore ?? 0;
           // An aggregate Stroke/Stableford row holds every golfer's ball (U8).
-          const rowPar    = holeRowPar(session.event.format, pending?.playerShots, par);
+          const rowPar    = holeRowPar(eventRules(session.event), pending?.playerShots, par, holeNum);
           const relative  = hasScore ? gross - rowPar : null;
           const relLabel  =
             relative === null ? '—' :

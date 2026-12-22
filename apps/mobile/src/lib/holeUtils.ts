@@ -1,4 +1,5 @@
-import { teamHolePar, type HoleShots } from '@gfp/shared-types';
+import { teamHolePar, scoringRules, type HoleShots, type ScoringRules } from '@gfp/shared-types';
+import type { EventCacheDto } from './api';
 import type { PlayerShotBreakdown, PlayerShotEntry } from './api';
 
 /**
@@ -59,9 +60,19 @@ export function strokesByPlayer(
  * ball. Every to-par a phone shows for a hole or a round should go through here.
  */
 export function holeRowPar(
-  format: string,
+  format: string | ScoringRules,
   breakdown: Record<string, PlayerShotEntry> | undefined,
   par: number,
+  holeNumber = 1,
 ): number {
-  return teamHolePar(format, strokesByPlayer(breakdown), par);
+  return teamHolePar(format, strokesByPlayer(breakdown), par, holeNumber);
+}
+
+/**
+ * The event's format and the organizer's options for it (U8): Best Ball's
+ * balls counted and the per-hole cap. Pass these, not the bare format, to the
+ * scoring helpers.
+ */
+export function eventRules(event: Pick<EventCacheDto, 'format' | 'maxHoleScore' | 'bestBallRule'>): ScoringRules {
+  return scoringRules(event.format, event.maxHoleScore, event.bestBallRule);
 }

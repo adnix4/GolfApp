@@ -275,6 +275,33 @@ public class OwnBallAwardCalculatorTests
     }
 
     [Fact]
+    public void Anchor_follows_the_balls_a_hole_counts()
+    {
+        // 2 best balls of 3 (U8): the two lowest anchor. A tie for the second
+        // counting place anchors everyone tied; a hole where every ball counted
+        // has no one to beat.
+        var t = Team("T", 3);
+        var (a, b, c) = (t.Players[0].Id, t.Players[1].Id, t.Players[2].Id);
+        var holes = new[]
+        {
+            Hole(t.Team.Id, 1, (a, Strokes(4)), (b, Strokes(5)), (c, Strokes(6))),
+            Hole(t.Team.Id, 2, (a, Strokes(4)), (b, Strokes(5)), (c, Strokes(5))),
+            Hole(t.Team.Id, 3, (a, Strokes(6)), (c, Strokes(3))),
+        };
+        var list  = new[] { t };
+        var rules = new ScoringRules(EventFormat.BestBall, BestBall: BestBallRule.Two);
+
+        var r = OwnBallAwardCalculator.Compute(EventFormat.BestBall,
+            list.Select(x => x.Team).ToList(), list.SelectMany(x => x.Players).ToList(),
+            holes.ToList(), Par4s(3), 3, rules).Rankings;
+
+        double Anchored(Guid id) => r[AwardCatalog.Anchor].SingleOrDefault(e => e.PlayerId == id)?.Value ?? 0;
+        Assert.Equal(2, Anchored(a));
+        Assert.Equal(2, Anchored(b));
+        Assert.Equal(1, Anchored(c));
+    }
+
+    [Fact]
     public void Every_offered_award_has_a_ranking()
     {
         var t = Team("T", 2);
