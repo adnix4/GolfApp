@@ -16,12 +16,12 @@ import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
 import {
-  eventsApi, teamsApi, playersApi, challengesApi, awardsApi, sponsorsApi, auctionApi, checkoutApi, emailBuilderApi, leagueApi, superAdminApi, scoresApi,
+  eventsApi, teamsApi, playersApi, challengesApi, awardsApi, sponsorsApi, auctionApi, checkoutApi, emailBuilderApi, leagueApi, superAdminApi, scoresApi, defaultsApi,
   type LeaderboardEntry, type IndividualLeaderboardEntry, type Team, type Player,
   type HoleChallenge, type AwardsResponse, type Sponsor, type AuctionItem, type AuctionSession,
   type FundraisingTotals, type FailedCharge, type CheckoutDeskRow, type EmailBuilderData,
   type EventSummary, type LeagueSummary, type SeasonSummary, type SeasonDashboard,
-  type OrgSummary, type AllEventSummary, type OrgDetail,
+  type OrgSummary, type AllEventSummary, type OrgDetail, type PlatformDefaults,
 } from '@/lib/api';
 
 export const queryClient = new QueryClient({
@@ -80,7 +80,11 @@ export const superAdminKeys = {
   orgs:   ['super-admin', 'orgs'] as const,
   events: ['super-admin', 'events'] as const,
   org:    (orgId: string) => ['super-admin', 'orgs', orgId] as const,
+  defaults: ['super-admin', 'defaults'] as const,
 };
+
+/** What the create forms open with (the Super Admin's defaults for new events and leagues). */
+export const defaultsKeys = { all: ['defaults'] as const };
 
 /** A list setter with useState's shape, written through to the cache. */
 export type SetList<T> = (next: T[] | ((prev: T[]) => T[])) => void;
@@ -311,6 +315,29 @@ export function useAllEvents() {
   return useQuery<AllEventSummary[]>({
     queryKey:  superAdminKeys.events,
     queryFn:   () => superAdminApi.listAllEvents(),
+    staleTime: 0,
+  });
+}
+
+/**
+ * The defaults the Create Event / Create League forms open with. A failed
+ * load is not shown: the forms fall back to BUILT_IN_DEFAULTS.
+ */
+export function usePlatformDefaults(enabled = true) {
+  return useQuery<PlatformDefaults>({
+    queryKey:  defaultsKeys.all,
+    queryFn:   () => defaultsApi.get(),
+    enabled,
+    staleTime: 60_000,
+    retry:     1,
+  });
+}
+
+/** The Super Admin's Settings page: the saved defaults. */
+export function useSuperAdminDefaults() {
+  return useQuery<PlatformDefaults>({
+    queryKey:  superAdminKeys.defaults,
+    queryFn:   () => superAdminApi.getDefaults(),
     staleTime: 0,
   });
 }

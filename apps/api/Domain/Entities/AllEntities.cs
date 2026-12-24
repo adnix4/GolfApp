@@ -1909,3 +1909,28 @@ public class SupportAction
     [ForeignKey(nameof(SessionId))]
     public SupportSession? Session { get; set; }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PlatformSetting — a platform-wide setting the Super Admin edits, one JSON
+// value per key: "defaults" (what new events and leagues start with; see
+// Features/Settings). Read on create, so a change affects only what is
+// created afterwards.
+// ─────────────────────────────────────────────────────────────────────────────
+[Table("platform_settings")]
+public class PlatformSetting
+{
+    [Key]
+    [Column("key")]
+    [MaxLength(64)]
+    public string Key { get; set; } = string.Empty;
+
+    [Column("value", TypeName = "jsonb")]
+    public string ValueJson { get; set; } = "{}";
+
+    [Column("updated_at")]
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+    [Column("updated_by_user_id")]
+    [MaxLength(450)]
+    public string? UpdatedByUserId { get; set; }
+}
