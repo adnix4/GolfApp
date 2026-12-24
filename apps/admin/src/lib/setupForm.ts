@@ -112,3 +112,15 @@ export function leaguePrefill(r: SetupRequest): {
     duesCents:      r.league.duesCents ?? undefined,
   };
 }
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Requests worth showing: open ones, plus finished ones for a month (cancelled for a week). */
+export function visibleSetupRequests(all: SetupRequest[], kind: SetupKind, now = Date.now()): SetupRequest[] {
+  return all.filter(r => {
+    if (r.kind !== kind) return false;
+    if (r.status === 'Completed') return !!r.completedAt && now - Date.parse(r.completedAt) < 30 * DAY;
+    if (r.status === 'Cancelled') return !!r.cancelledAt && now - Date.parse(r.cancelledAt) < 7 * DAY;
+    return true;
+  });
+}

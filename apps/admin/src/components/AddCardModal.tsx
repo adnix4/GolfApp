@@ -20,19 +20,16 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Modal, ActivityIndicator } from 'react-native';
-import { loadStripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { useTheme, useClasses, Heading } from '@gfp/ui';
 import { paymentMethodApi } from '@/lib/api';
 import { fontSize, radius, spacing } from '@gfp/theme';
 
-// The publishable key is safe to expose. With none configured the card button is
-// hidden entirely and the desk falls back to cash or check.
-const PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '';
+import { cardCaptureEnabled, stripePromise } from '@/lib/stripe';
 
-export const cardCaptureEnabled = PUBLISHABLE_KEY !== '';
-
-const stripePromise = cardCaptureEnabled ? loadStripe(PUBLISHABLE_KEY) : null;
+// With no publishable key the card button is hidden entirely and the desk falls
+// back to cash or check. Re-exported for the screens that already import it here.
+export { cardCaptureEnabled };
 
 interface Props {
   visible:    boolean;

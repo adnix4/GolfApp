@@ -150,6 +150,7 @@ const SETTINGS_ITEMS = [
   'Invite other Organizers or Event Staff from Team Members on the Settings page.',
   'Super Admins see every organization with a login under Organizations. Open one to work in its events and leagues (a purple banner shows whose account it is, and every change is logged), or help its organizers sign in: unlock, reset link, sign out everywhere.',
   "The Super Admin's Settings page sets what new events and leagues start with. Organizers can still change any of it when they create one.",
+  'Short on time? When GFP offers it, the Events and Leagues pages show "Have GFP set up your event (or league)": describe what you need, pay by card, and the GFP team builds it and emails you once it is ready. Its progress shows at the top of the page.',
 ];
 
 const STAFF_ITEMS = [

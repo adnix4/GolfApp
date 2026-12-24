@@ -35,7 +35,8 @@ const EVENT_STAFF_NAV = [
 // A segment may be a path ('admin/settings'): the console's pages live under
 // /admin so they never share a route with an org's own pages.
 const SUPER_ADMIN_NAV = [
-  { label: 'Organizations', segment: 'admin',          href: '/(app)/admin'          as const },
+  { label: 'Organizations',  segment: 'admin',                href: '/(app)/admin'                as const },
+  { label: 'Setup requests', segment: 'admin/setup-requests', href: '/(app)/admin/setup-requests' as const },
   { label: 'Settings',      segment: 'admin/settings', href: '/(app)/admin/settings' as const },
   { label: 'Help',          segment: 'help',           href: '/(app)/help'           as const },
 ];

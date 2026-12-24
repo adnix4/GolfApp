@@ -2,11 +2,14 @@ import React, { useState, useCallback, useEffect } from 'react';
 import {
   View, Text, FlatList, Pressable, TextInput, StyleSheet,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme, useClasses, AsyncSection, FormModal, PrimaryButton, MoneyInput, Heading } from '@gfp/ui';
 import { checkNumber, dollarsToCents, centsToDollarsInput, NUMBER_LIMITS } from '@gfp/shared-types';
 import { useQueryClient } from '@tanstack/react-query';
-import { leagueApi, BUILT_IN_DEFAULTS, type PlatformDefaults } from '@/lib/api';
+import { leagueApi, setupRequestsApi, BUILT_IN_DEFAULTS, type PlatformDefaults } from '@/lib/api';
+import { leaguePrefill } from '@/lib/setupForm';
+import { friendlyApiError } from '@/lib/errors';
+import { SetupServiceBar } from '@/components/SetupServiceBar';
 import { leagueKeys, useLeagueList, usePlatformDefaults } from '@/lib/queries';
 import { useResponsive } from '@/lib/responsive';
 import { fontSize, radius, spacing, neutral } from '@gfp/theme';
@@ -48,9 +51,41 @@ export default function LeaguesScreen() {
     setHcCap(String(d.handicapCap)); setFlights(String(d.maxFlights));
     setDues(d.duesCents > 0 ? centsToDollarsInput(d.duesCents) : '');
   }
+  // The Super Admin building a requested league arrives with ?setup=<request id>
+  // (Setup requests → Start): the form opens filled in from the request.
+  const { setup } = useLocalSearchParams<{ setup?: string }>();
+  const [setupInitial, setSetupInitial] = useState<(NonNullable<ReturnType<typeof leaguePrefill>> & { requestTitle: string }) | null>(null);
   useEffect(() => {
-    if (showCreate) applyDefaults((loadedDefaults ?? BUILT_IN_DEFAULTS).league);
-  }, [showCreate, loadedDefaults]);
+    if (!setup) return;
+    let cancelled = false;
+    setupRequestsApi.get(setup)
+      .then(r => {
+        const p = leaguePrefill(r);
+        if (cancelled || !p) return;
+        setSetupInitial({ ...p, requestTitle: r.title });
+        setShowCreate(true);
+      })
+      .catch(e => { if (!cancelled) setError(friendlyApiError(e)); });
+    return () => { cancelled = true; };
+  }, [setup]);
+
+  useEffect(() => {
+    if (!showCreate) return;
+    applyDefaults((loadedDefaults ?? BUILT_IN_DEFAULTS).league);
+    if (setupInitial) {
+      setName(setupInitial.name);
+      if (setupInitial.format && FORMATS.includes(setupInitial.format)) setFormat(setupInitial.format);
+      if (setupInitial.handicapSystem && HC_SYSTEMS.includes(setupInitial.handicapSystem)) setHcSystem(setupInitial.handicapSystem);
+      if (setupInitial.flights != null) setFlights(String(setupInitial.flights));
+      if (setupInitial.duesCents != null) setDues(setupInitial.duesCents > 0 ? centsToDollarsInput(setupInitial.duesCents) : '');
+    }
+  }, [showCreate, loadedDefaults, setupInitial]);
+
+  function closeCreate() {
+    setShowCreate(false);
+    setFormError(null);
+    if (setupInitial) { setSetupInitial(null); router.setParams({ setup: undefined } as never); }
+  }
 
   const { refetch } = leagueList;
   const load = useCallback(() => {
@@ -79,6 +114,7 @@ export default function LeaguesScreen() {
       setShowCreate(false);
       setFormError(null);
       setName('');
+      if (setupInitial) { setSetupInitial(null); router.setParams({ setup: undefined } as never); }
       await queryClient.invalidateQueries({ queryKey: leagueKeys.all });
     } catch (e: unknown) {
       setFormError((e as Error).message);
@@ -98,6 +134,8 @@ export default function LeaguesScreen() {
           onPress={() => setShowCreate(true)}
         />
       </View>
+
+      <SetupServiceBar kind="League" />
 
       <AsyncSection
         loading={loading}
@@ -142,11 +180,16 @@ export default function LeaguesScreen() {
       <FormModal
         visible={showCreate}
         title="New League"
-        onClose={() => { setShowCreate(false); setFormError(null); }}
+        onClose={closeCreate}
         onSubmit={handleCreate}
         submitLabel="Create"
         loading={saving}
       >
+            {setupInitial && (
+              <Text style={[styles.setupNote, { color: theme.colors.primary, borderColor: theme.colors.accent }]}>
+                Setting up “{setupInitial.requestTitle}” from a GFP setup request. Check the details against the request before creating it.
+              </Text>
+            )}
             <Text style={c.fieldLabel}>League Name</Text>
             <TextInput
               accessibilityLabel="League Name"
@@ -226,6 +269,7 @@ export default function LeaguesScreen() {
 }
 
 const styles = StyleSheet.create({
+  setupNote: { borderWidth: 1, borderRadius: radius.md, padding: spacing[3], marginBottom: spacing[3], fontSize: fontSize.sm, fontWeight: '600' },
   root:         { flex: 1 },
   formError:    { fontSize: fontSize.xs, marginTop: spacing[3] },
   header:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing[5], borderBottomWidth: 1 },

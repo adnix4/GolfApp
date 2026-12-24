@@ -441,3 +441,26 @@ SA2. DEFAULTS FOR NEW EVENTS AND LEAGUES (2026-12-24) — every new event
      defaults carry one, so "free" stays free. Existing events and leagues are
      untouched. Tests: PlatformSettingsServiceTests (6), defaultsForm (5).
      Driven in Edge on a throwaway API + admin: 22 checks.
+SA3. PAID SETUP SERVICE (2026-12-24) — an organizer short on time had no way
+     to have GFP build an event or league for them. Super Admin Settings now
+     has a "Paid setup service" section: event and league offers, each on/off
+     with a price (at least $1.00) and what's included (platform_settings
+     "setupService"). With an offer on, the organizer's Events / Leagues page
+     shows "Have GFP set up your event/league — $X": a request form (name,
+     format, date or season, course, teams/members, flights, fee/dues, phone,
+     notes), then card payment (Stripe Elements; PaymentIntent with
+     setup_request metadata, confirmed by the browser and backed up by the
+     webhook, applied once and only at the full price). Without Stripe the
+     request is still taken and paid by arrangement. setup_requests (Phase24):
+     AwaitingPayment → Paid → InProgress → Completed, or Cancelled. The Super
+     Admin's Setup requests queue: record payment (offline) or waive, Start
+     (opens the org in a support session with Create Event/League filled in
+     from the request), Mark complete (links the org's event or league and
+     emails the organizer), Cancel (notes a card refund to make in Stripe),
+     and + New request for one taken by phone. Super Admins are emailed when a
+     request arrives or is paid. The organizer sees each request's progress
+     on the page, can pay later or withdraw an unpaid one, and opens the
+     finished event or league from it. Tests: SetupRequestServiceTests (12),
+     setupForm (7). Driven in Edge on a throwaway API + admin: 34 checks.
+     Also fixed while verifying: date-only request dates showed a day early
+     (formatDateOnly), and the Complete dialog waits for a fresh list.

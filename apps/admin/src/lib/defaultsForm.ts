@@ -1,7 +1,7 @@
 import {
   checkNumber, dollarsToCents, centsToDollarsInput, NUMBER_LIMITS,
 } from '@gfp/shared-types';
-import type { PlatformDefaults } from '@/lib/api';
+import type { PlatformDefaults, SetupServiceSettings } from '@/lib/api';
 
 /*
  * The Super Admin Settings form (app/(app)/admin/settings.tsx) ↔ the saved
@@ -66,4 +66,30 @@ export function fromForm(f: FormState): { defaults?: PlatformDefaults; error?: s
       },
     },
   };
+}
+
+// ── Paid setup service offer ────────────────────────────────────────────────
+
+export interface OfferForm {
+  event:  { enabled: boolean; price: string; description: string };
+  league: { enabled: boolean; price: string; description: string };
+}
+
+export function toOfferForm(s: SetupServiceSettings): OfferForm {
+  const one = (o: SetupServiceSettings['event']) => ({
+    enabled: o.enabled, price: o.priceCents > 0 ? centsToDollarsInput(o.priceCents) : '', description: o.description ?? '',
+  });
+  return { event: one(s.event), league: one(s.league) };
+}
+
+/** An offer switched on needs a price of at least $1.00 (the API's floor). */
+export function fromOfferForm(f: OfferForm): { settings?: SetupServiceSettings; error?: string } {
+  const out = {} as SetupServiceSettings;
+  for (const which of ['event', 'league'] as const) {
+    const cents = dollarsToCents(f[which].price);
+    if (f[which].enabled && cents < 100)
+      return { error: `Set a price of at least $1.00 to offer ${which} setup.` };
+    out[which] = { enabled: f[which].enabled, priceCents: cents, description: f[which].description.trim() || null };
+  }
+  return { settings: out };
 }

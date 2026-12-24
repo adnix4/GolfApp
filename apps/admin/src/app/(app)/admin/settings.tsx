@@ -10,8 +10,8 @@ import {
 import { fontSize, neutral, radius, spacing } from '@gfp/theme';
 import { useResponsive } from '@/lib/responsive';
 import { superAdminApi } from '@/lib/api';
-import { toForm, fromForm, type FormState } from '@/lib/defaultsForm';
-import { defaultsKeys, superAdminKeys, useSuperAdminDefaults } from '@/lib/queries';
+import { toForm, fromForm, toOfferForm, fromOfferForm, type FormState, type OfferForm } from '@/lib/defaultsForm';
+import { defaultsKeys, setupKeys, superAdminKeys, useSetupServiceSettings, useSuperAdminDefaults } from '@/lib/queries';
 import { SaveStatus } from '@/components/SaveStatus';
 import { friendlyApiError } from '@/lib/errors';
 
@@ -149,7 +149,78 @@ export default function SuperAdminSettingsScreen() {
           </>
         )}
       </AsyncSection>
+
+      <SetupServiceSection />
     </ScrollView>
+  );
+}
+
+/**
+ * The paid "Have GFP set this up" offer: on/off, price and what's included,
+ * for events and for leagues. Organizers see only an offer that's on.
+ */
+function SetupServiceSection() {
+  const theme = useTheme();
+  const c     = useClasses();
+  const queryClient = useQueryClient();
+  const query = useSetupServiceSettings();
+  const [form, setForm]     = useState<OfferForm | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError]   = useState<string | null>(null);
+  const saved = useTimedMessage<string>();
+
+  useEffect(() => { if (query.data && !form) setForm(toOfferForm(query.data)); }, [query.data, form]);
+
+  async function save() {
+    if (!form) return;
+    const { settings, error: problem } = fromOfferForm(form);
+    if (!settings) { setError(problem ?? 'Check the prices.'); return; }
+    setError(null); setSaving(true);
+    try {
+      const stored = await superAdminApi.saveSetupService(settings);
+      queryClient.setQueryData(superAdminKeys.setupService, stored);
+      await queryClient.invalidateQueries({ queryKey: setupKeys.offer });
+      setForm(toOfferForm(stored));
+      saved.show('Setup service saved.');
+    } catch (e) {
+      setError(friendlyApiError(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const offer = (which: 'event' | 'league', title: string) => form && (
+    <View style={styles.offerBlock}>
+      <Toggle label={`Offer ${title.toLowerCase()} setup`} value={form[which].enabled}
+        onChange={v => setForm({ ...form, [which]: { ...form[which], enabled: v } })}
+        hint={`Organizers see “Have GFP set up your ${which}” on their ${which === 'event' ? 'Events' : 'Leagues'} page.`} />
+      <Text style={c.fieldLabel}>{title} setup price</Text>
+      <MoneyInput accessibilityLabel={`${title} setup price, dollars`} style={[c.input, styles.narrow]}
+        value={form[which].price} onChangeText={v => setForm({ ...form, [which]: { ...form[which], price: v } })}
+        placeholder="$0.00" placeholderTextColor={neutral.placeholder} />
+      <Text style={c.fieldLabel}>What's included</Text>
+      <TextInput accessibilityLabel={`${title} setup: what's included`} style={[c.input, styles.multi]} multiline maxLength={1000}
+        value={form[which].description} onChangeText={v => setForm({ ...form, [which]: { ...form[which], description: v } })}
+        placeholder="Shown to the organizer above the request form" placeholderTextColor={neutral.placeholder} />
+    </View>
+  );
+
+  return (
+    <View style={{ marginTop: spacing[6] }}>
+      <View style={[styles.card, { borderColor: theme.colors.accent }]}>
+        <Heading level={2} style={[styles.sectionHeading, { color: theme.colors.primary }]}>Paid setup service</Heading>
+        <Text style={[styles.hint, { color: theme.mutedText }]}>
+          Organizers can pay GFP to set up an event or league for them; requests arrive under Setup requests.
+          A price change applies to new requests only.
+        </Text>
+        <AsyncSection loading={query.isPending} error={query.error ? friendlyApiError(query.error) : null} onRetry={() => query.refetch()}>
+          {offer('event', 'Event')}
+          {offer('league', 'League')}
+        </AsyncSection>
+      </View>
+      <SaveStatus saved={saved.message} error={error} />
+      <Button label="Save setup service" onPress={save} loading={saving} style={styles.saveBtn} />
+    </View>
   );
 }
 
@@ -196,6 +267,8 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint: string;
 }
 
 const styles = StyleSheet.create({
+  offerBlock:     { marginTop: spacing[3], paddingTop: spacing[2], borderTopWidth: 1, borderTopColor: '#f0f0f0' },
+  multi:          { minHeight: 70, textAlignVertical: 'top' },
   pageTitle:      { fontSize: fontSize.display, fontWeight: '900', marginBottom: spacing[1] },
   pageSub:        { fontSize: fontSize.md, marginBottom: spacing[5] },
   card:           { backgroundColor: '#fff', borderRadius: radius.lg, borderWidth: 1, padding: spacing[4], marginBottom: spacing[4] },

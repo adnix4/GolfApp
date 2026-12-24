@@ -87,7 +87,10 @@ export function SetupDetailsFields({ kind, form, onChange }: {
         </>
       )}
 
-      {field('Phone (so we can reach you)', 'phone', { keyboardType: 'phone-pad', maxLength: 40, placeholder: 'Optional' })}
+      {/* In a row: a cell's flexBasis is its width there, but would be its height in this column. */}
+      <View style={styles.row}>
+        {field('Phone (so we can reach you)', 'phone', { keyboardType: 'phone-pad', maxLength: 40, placeholder: 'Optional' })}
+      </View>
 
       <Text style={c.fieldLabel}>{event ? 'Sponsors, auction and anything else' : 'Anything else'}</Text>
       <TextInput accessibilityLabel={event ? 'Sponsors, auction and anything else' : 'Anything else'}
