@@ -112,15 +112,28 @@ public class TokenService
         ApplicationUser user,
         string role,
         Guid orgId)
+        => GenerateAccessToken(user, role, orgId, AccessTokenLifetime, extraClaims: null);
+
+    /// <summary>
+    /// As above, with a custom lifetime and extra claims. Used for Super Admin
+    /// support sessions: an OrgAdmin token for the org being helped, carrying
+    /// supportSessionId/supportBy so SupportAuditMiddleware can audit it.
+    /// </summary>
+    public (string token, DateTime expiresAt) GenerateAccessToken(
+        ApplicationUser user,
+        string role,
+        Guid orgId,
+        TimeSpan lifetime,
+        IEnumerable<Claim>? extraClaims)
     {
         var jwtSecret = _config["JWT_SECRET"]
             ?? throw new InvalidOperationException("JWT_SECRET is not configured.");
 
         var key         = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-        var expiresAt   = DateTime.UtcNow.Add(AccessTokenLifetime);
+        var expiresAt   = DateTime.UtcNow.Add(lifetime);
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
             // Standard JWT claims
             new Claim(JwtRegisteredClaimNames.Sub,   user.Id),
@@ -135,6 +148,7 @@ public class TokenService
             new Claim("orgId",       orgId.ToString()),
             new Claim("displayName", user.DisplayName),
         };
+        if (extraClaims is not null) claims.AddRange(extraClaims);
 
         var token = new JwtSecurityToken(
             claims:    claims,

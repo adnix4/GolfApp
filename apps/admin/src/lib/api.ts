@@ -1014,7 +1014,40 @@ export const orgApi = {
 
 export interface OrgSummary {
   id: string; name: string; slug: string;
-  is501c3: boolean; eventCount: number; createdAt: string;
+  is501c3: boolean; eventCount: number; leagueCount: number;
+  /** Organizer logins in the org; the directory lists only orgs with one. */
+  userCount: number; createdAt: string;
+}
+
+export interface OrgDetail {
+  id: string; name: string; slug: string;
+  events: { id: string; name: string; eventCode: string; status: string; startAt: string | null; teamCount: number }[];
+  leagues: {
+    id: string; name: string; format: string;
+    seasons: { id: string; name: string; status: string; startDate: string }[];
+  }[];
+  users: OrgLogin[];
+  invites: { id: string; email: string; role: string; createdAt: string; expiresAt: string }[];
+  /** Latest Super Admin actions in the org, newest first. */
+  recentActions: {
+    action: string; method: string | null; path: string | null;
+    statusCode: number | null; targetEmail: string | null; at: string;
+  }[];
+}
+
+export interface OrgLogin {
+  id: string; email: string; displayName: string; role: string;
+  emailConfirmed: boolean;
+  /** Set while the account is locked out after failed sign-ins. */
+  lockedOutUntil: string | null;
+  failedAttempts: number;
+  /** Newest sign-in or session refresh; null if never signed in. */
+  lastActiveAt: string | null;
+}
+
+export interface SupportSessionStart {
+  sessionId: string; orgId: string; orgName: string;
+  accessToken: string; expiresAt: string;
 }
 
 export interface AllEventSummary {
@@ -1029,6 +1062,31 @@ export const superAdminApi = {
 
   listAllEvents: () =>
     request<AllEventSummary[]>('/api/v1/super-admin/events'),
+
+  getOrganization: (orgId: string) =>
+    request<OrgDetail>(`/api/v1/super-admin/organizations/${orgId}`),
+
+  /** Opens the org: an hour-long organizer token for it, every change audited. */
+  startSupportSession: (orgId: string, reason?: string) =>
+    request<SupportSessionStart>(`/api/v1/super-admin/organizations/${orgId}/support-session`, {
+      method: 'POST', body: { reason: reason || null },
+    }),
+
+  /** Call with the Super Admin's own token (after the support token is put away). */
+  endSupportSession: (sessionId: string) =>
+    request<void>(`/api/v1/super-admin/support-sessions/${sessionId}/end`, { method: 'POST' }),
+
+  unlockUser: (orgId: string, userId: string) =>
+    request<void>(`/api/v1/super-admin/organizations/${orgId}/users/${encodeURIComponent(userId)}/unlock`, { method: 'POST' }),
+
+  /** A fresh reset link (1 h, single use), also emailed when sendEmail is true. */
+  passwordReset: (orgId: string, userId: string, sendEmail: boolean) =>
+    request<{ url: string; emailSent: boolean }>(
+      `/api/v1/super-admin/organizations/${orgId}/users/${encodeURIComponent(userId)}/password-reset`,
+      { method: 'POST', body: { sendEmail } }),
+
+  signOutEverywhere: (orgId: string, userId: string) =>
+    request<void>(`/api/v1/super-admin/organizations/${orgId}/users/${encodeURIComponent(userId)}/sign-out`, { method: 'POST' }),
 };
 
 export interface CreateAuctionItemPayload {

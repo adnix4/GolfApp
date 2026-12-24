@@ -1816,3 +1816,96 @@ public class OrgInvite
     [ForeignKey(nameof(OrgId))]
     public Organization Organization { get; set; } = null!;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SupportSession — a Super Admin working inside one organization's account.
+// Starting one issues a short-lived OrgAdmin token for that org (no refresh
+// token), so every organizer screen and endpoint works unchanged for the
+// Super Admin. Ending it (or its expiry) kills the token: SupportAuditMiddleware
+// refuses any request whose session has ended_at set.
+// ─────────────────────────────────────────────────────────────────────────────
+[Table("support_sessions")]
+public class SupportSession
+{
+    [Column("id")]
+    public Guid Id { get; set; }
+
+    [Column("super_admin_user_id")]
+    [MaxLength(450)]
+    public string SuperAdminUserId { get; set; } = string.Empty;
+
+    [Column("org_id")]
+    public Guid OrgId { get; set; }
+
+    /// <summary>Optional note from the Super Admin: why the org was opened.</summary>
+    [Column("reason")]
+    [MaxLength(500)]
+    public string? Reason { get; set; }
+
+    [Column("started_at")]
+    public DateTime StartedAt { get; set; } = DateTime.UtcNow;
+
+    [Column("expires_at")]
+    public DateTime ExpiresAt { get; set; }
+
+    [Column("ended_at")]
+    public DateTime? EndedAt { get; set; }
+
+    [ForeignKey(nameof(OrgId))]
+    public Organization Organization { get; set; } = null!;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SupportAction — the audit trail of what a Super Admin changed in an org:
+// every POST/PUT/PATCH/DELETE made inside a support session (action
+// "request"), plus the login-help actions taken from the Super Admin console
+// (unlock, reset email/link, sign out everywhere), which have no session.
+// Request bodies are never stored.
+// ─────────────────────────────────────────────────────────────────────────────
+[Table("support_actions")]
+public class SupportAction
+{
+    [Column("id")]
+    public Guid Id { get; set; }
+
+    [Column("session_id")]
+    public Guid? SessionId { get; set; }
+
+    [Column("super_admin_user_id")]
+    [MaxLength(450)]
+    public string SuperAdminUserId { get; set; } = string.Empty;
+
+    [Column("org_id")]
+    public Guid OrgId { get; set; }
+
+    /// <summary>"request", "unlock", "reset-email", "reset-link" or "sign-out".</summary>
+    [Column("action")]
+    [MaxLength(32)]
+    public string Action { get; set; } = "request";
+
+    [Column("method")]
+    [MaxLength(10)]
+    public string? Method { get; set; }
+
+    [Column("path")]
+    [MaxLength(500)]
+    public string? Path { get; set; }
+
+    /// <summary>Response status; null when the request threw before a status was set.</summary>
+    [Column("status_code")]
+    public int? StatusCode { get; set; }
+
+    /// <summary>The organizer account a login-help action was taken on.</summary>
+    [Column("target_user_id")]
+    [MaxLength(450)]
+    public string? TargetUserId { get; set; }
+
+    [Column("at")]
+    public DateTime At { get; set; } = DateTime.UtcNow;
+
+    [ForeignKey(nameof(OrgId))]
+    public Organization Organization { get; set; } = null!;
+
+    [ForeignKey(nameof(SessionId))]
+    public SupportSession? Session { get; set; }
+}

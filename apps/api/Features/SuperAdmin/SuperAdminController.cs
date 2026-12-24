@@ -1,6 +1,8 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using GolfFundraiserPro.Api.Common.Middleware;
 using GolfFundraiserPro.Api.Data;
 
 namespace GolfFundraiserPro.Api.Features.SuperAdmin;
@@ -12,33 +14,30 @@ namespace GolfFundraiserPro.Api.Features.SuperAdmin;
 public class SuperAdminController : ControllerBase
 {
     private readonly ApplicationDbContext _db;
+    private readonly SuperAdminService    _service;
 
-    public SuperAdminController(ApplicationDbContext db) => _db = db;
+    public SuperAdminController(ApplicationDbContext db, SuperAdminService service)
+    {
+        _db = db; _service = service;
+    }
 
     /// <summary>
-    /// Returns all organizations with event counts.
-    /// Only accessible to SuperAdmin users.
+    /// Organizations that have at least one organizer login, with event,
+    /// league and login counts.
     /// </summary>
     [HttpGet("organizations")]
     [ProducesResponseType(typeof(List<OrgAdminDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<OrgAdminDto>>> GetOrganizations(CancellationToken ct)
-    {
-        var orgs = await _db.Organizations
-            .Where(o => o.Slug != "gfp-platform-admin")
-            .Select(o => new OrgAdminDto
-            {
-                Id         = o.Id,
-                Name       = o.Name,
-                Slug       = o.Slug,
-                Is501c3    = o.Is501c3,
-                EventCount = o.Events.Count,
-                CreatedAt  = o.CreatedAt,
-            })
-            .OrderBy(o => o.Name)
-            .ToListAsync(ct);
+        => Ok(await _service.ListOrganizationsAsync(ct));
 
-        return Ok(orgs);
-    }
+    /// <summary>
+    /// One organization's events, leagues (with seasons), organizer logins,
+    /// pending invites and the latest Super Admin actions taken in it.
+    /// </summary>
+    [HttpGet("organizations/{orgId:guid}")]
+    [ProducesResponseType(typeof(OrgDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<OrgDetailDto>> GetOrganization(Guid orgId, CancellationToken ct)
+        => Ok(await _service.GetOrganizationAsync(orgId, ct));
 
     /// <summary>
     /// Returns all events across all organizations.
@@ -49,7 +48,7 @@ public class SuperAdminController : ControllerBase
     public async Task<ActionResult<List<AllEventDto>>> GetAllEvents(CancellationToken ct)
     {
         var events = await _db.Events
-            .Where(e => e.Organization.Slug != "gfp-platform-admin")
+            .Where(e => e.Organization.Slug != SuperAdminService.PlatformOrgSlug)
             .Select(e => new AllEventDto
             {
                 Id        = e.Id,
@@ -67,4 +66,60 @@ public class SuperAdminController : ControllerBase
 
         return Ok(events);
     }
+
+    // ── SUPPORT SESSIONS ──────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Opens an organization for the Super Admin: returns a 60-minute OrgAdmin
+    /// token for it (no refresh token). Everything changed with it is audited.
+    /// </summary>
+    [HttpPost("organizations/{orgId:guid}/support-session")]
+    [ProducesResponseType(typeof(SupportSessionResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SupportSessionResponse>> StartSupportSession(
+        Guid orgId, [FromBody] StartSupportSessionRequest request, CancellationToken ct)
+        => Ok(await _service.StartSupportSessionAsync(GetUserId(), orgId, request.Reason, ct));
+
+    /// <summary>Ends a support session; its token stops working immediately.</summary>
+    [HttpPost("support-sessions/{sessionId:guid}/end")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> EndSupportSession(Guid sessionId, CancellationToken ct)
+    {
+        await _service.EndSupportSessionAsync(GetUserId(), sessionId, ct);
+        return NoContent();
+    }
+
+    // ── LOGIN HELP ────────────────────────────────────────────────────────────
+
+    /// <summary>Clears a locked-out organizer account.</summary>
+    [HttpPost("organizations/{orgId:guid}/users/{userId}/unlock")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Unlock(Guid orgId, string userId, CancellationToken ct)
+    {
+        await _service.UnlockUserAsync(GetUserId(), orgId, userId, ct);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// A fresh password-reset link for an organizer account (1 hour, single
+    /// use), also emailed when <c>sendEmail</c> is true.
+    /// </summary>
+    [HttpPost("organizations/{orgId:guid}/users/{userId}/password-reset")]
+    [ProducesResponseType(typeof(ResetLinkResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ResetLinkResponse>> PasswordReset(
+        Guid orgId, string userId, [FromBody] SuperAdminPasswordResetRequest request, CancellationToken ct)
+        => Ok(await _service.PasswordResetAsync(GetUserId(), orgId, userId, request.SendEmail, ct));
+
+    /// <summary>Signs an organizer account out on every device.</summary>
+    [HttpPost("organizations/{orgId:guid}/users/{userId}/sign-out")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> SignOutEverywhere(Guid orgId, string userId, CancellationToken ct)
+    {
+        await _service.SignOutEverywhereAsync(GetUserId(), orgId, userId, ct);
+        return NoContent();
+    }
+
+    private string GetUserId() =>
+        User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? User.FindFirstValue("sub")
+        ?? throw new ForbiddenException("Your sign-in has no user id. Sign in again.");
 }

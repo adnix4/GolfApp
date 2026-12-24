@@ -1,4 +1,5 @@
 import { Slot, useRouter, useSegments, type ErrorBoundaryProps } from 'expo-router';
+import { useEffect } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { ErrorFallback, useTheme } from '@gfp/ui';
 import { GfpLogo } from '@/components/GfpLogo';
@@ -35,6 +36,31 @@ const SUPER_ADMIN_NAV = [
   { label: 'Help',          segment: 'help',  href: '/(app)/help'  as const },
 ];
 
+/** The top-level pages the Super Admin console itself has. */
+const SUPER_ADMIN_SEGMENTS = new Set(SUPER_ADMIN_NAV.map(item => item.segment));
+
+/**
+ * Shown above every screen while the Super Admin works inside an org, so it
+ * is never mistaken for the organizer's own sign-in. Exit ends the session.
+ */
+function SupportBanner({ orgName, onExit }: { orgName: string; onExit: () => void }) {
+  return (
+    <View style={styles.supportBar} accessibilityRole="alert">
+      <Text style={styles.supportText} numberOfLines={2}>
+        Super Admin — helping <Text style={styles.supportOrg}>{orgName}</Text>. Changes are saved to their account and logged.
+      </Text>
+      <Pressable
+        onPress={onExit}
+        style={({ pressed }) => [styles.supportExit, pressed && { opacity: 0.7 }]}
+        accessibilityRole="button"
+        accessibilityLabel={`Exit ${orgName}`}
+      >
+        <Text style={styles.supportExitText}>Exit</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 // App-area safety net (problemList A4): a screen crash shows a retry card and
 // keeps the organizer signed in, instead of unmounting the whole dashboard.
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
@@ -50,15 +76,17 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
 export default function AppLayout() {
   const theme    = useTheme();
-  const { user, logout } = useAuth();
+  const { user, logout, endSupport } = useAuth();
   const router   = useRouter();
   const segments = useSegments();
   const { isMobile } = useResponsive();
 
   const isSuperAdmin = user?.role === 'SuperAdmin';
+  const support      = user?.support;
   const navItems     = isSuperAdmin ? SUPER_ADMIN_NAV
                      : user?.role === 'EventStaff' ? EVENT_STAFF_NAV : ORG_ADMIN_NAV;
-  const identityLabel = isSuperAdmin ? 'Platform Admin' : (user?.email ?? '');
+  const identityLabel = isSuperAdmin ? 'Super Admin'
+                      : support ? `Super Admin · ${support.orgName}` : (user?.email ?? '');
 
   // Tab title for the main pages. Inside a specific event/league the nested
   // layout owns the title ("<name> - <page>"), so defer (null) rather than
@@ -69,10 +97,25 @@ export default function AppLayout() {
   const mainPageLabel   = topSegment ? PAGE_TITLES[topSegment] : undefined;
   useDocumentTitle(inDetail || !mainPageLabel ? null : `GFP ${mainPageLabel}`);
 
+  // The Super Admin outside a support session has only the console pages;
+  // an org page left open when a session ends goes back to the console.
+  const topRoute = segments.filter(seg => !String(seg).startsWith('('))[0] as string | undefined;
+  useEffect(() => {
+    if (isSuperAdmin && topRoute && !SUPER_ADMIN_SEGMENTS.has(topRoute)) router.replace('/(app)/admin' as any);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- expo-router's router is a module singleton
+  }, [isSuperAdmin, topRoute]);
+
   async function handleLogout() {
     await logout();
     router.replace('/(auth)/login');
   }
+
+  async function handleExitSupport() {
+    await endSupport();
+    router.replace('/(app)/admin' as any);
+  }
+
+  const banner = support ? <SupportBanner orgName={support.orgName} onExit={handleExitSupport} /> : null;
 
   // ── Mobile: horizontal top bar ─────────────────────────────────────────────
   if (isMobile) {
@@ -120,6 +163,7 @@ export default function AppLayout() {
             })}
           </ScrollView>
         </View>
+        {banner}
         <View style={[styles.content, { backgroundColor: theme.pageBackground }]}>
           <Slot />
         </View>
@@ -184,6 +228,7 @@ export default function AppLayout() {
       </View>
 
       <View style={[styles.content, { backgroundColor: theme.pageBackground }]}>
+        {banner}
         <Slot />
       </View>
     </View>
@@ -234,4 +279,11 @@ const styles = StyleSheet.create({
   logoutText: { fontSize: fontSize.sm, fontWeight: '600' },
 
   content: { flex: 1 },
+
+  // ── Support banner (fixed colours: it must read the same on any org theme) ──
+  supportBar:      { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[2], paddingHorizontal: spacing[4], backgroundColor: '#5b2c87' },
+  supportText:     { flex: 1, color: '#ffffff', fontSize: fontSize.sm },
+  supportOrg:      { fontWeight: '800' },
+  supportExit:     { borderWidth: 1, borderColor: '#ffffff', borderRadius: radius.sm, paddingVertical: spacing[2], paddingHorizontal: spacing[4], minHeight: minTouchTarget, justifyContent: 'center' },
+  supportExitText: { color: '#ffffff', fontSize: fontSize.sm, fontWeight: '700' },
 });

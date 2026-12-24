@@ -21,7 +21,7 @@ import {
   type HoleChallenge, type AwardsResponse, type Sponsor, type AuctionItem, type AuctionSession,
   type FundraisingTotals, type FailedCharge, type CheckoutDeskRow, type EmailBuilderData,
   type EventSummary, type LeagueSummary, type SeasonSummary, type SeasonDashboard,
-  type OrgSummary, type AllEventSummary,
+  type OrgSummary, type AllEventSummary, type OrgDetail,
 } from '@/lib/api';
 
 export const queryClient = new QueryClient({
@@ -79,6 +79,7 @@ export const leagueKeys = {
 export const superAdminKeys = {
   orgs:   ['super-admin', 'orgs'] as const,
   events: ['super-admin', 'events'] as const,
+  org:    (orgId: string) => ['super-admin', 'orgs', orgId] as const,
 };
 
 /** A list setter with useState's shape, written through to the cache. */
@@ -310,6 +311,16 @@ export function useAllEvents() {
   return useQuery<AllEventSummary[]>({
     queryKey:  superAdminKeys.events,
     queryFn:   () => superAdminApi.listAllEvents(),
+    staleTime: 0,
+  });
+}
+
+/** One org's events, leagues, logins and recent Super Admin actions; loaded when its row opens. */
+export function useOrgDetail(orgId: string, enabled: boolean) {
+  return useQuery<OrgDetail>({
+    queryKey:  superAdminKeys.org(orgId),
+    queryFn:   () => superAdminApi.getOrganization(orgId),
+    enabled,
     staleTime: 0,
   });
 }

@@ -112,18 +112,36 @@ public class AccountService
             return;
         }
 
-        // Identity's data-protection token: tied to this user's security stamp,
-        // so it stops working once used (the reset changes the stamp) and after
-        // its lifespan (1 hour, set in AddIdentity's configuration).
-        var token = await _users.GeneratePasswordResetTokenAsync(user);
-        var url   = $"{AccountLinks.AdminBaseUrl(_config, _env)}/reset-password" +
-                    $"?email={Uri.EscapeDataString(email)}&token={Uri.EscapeDataString(token)}";
+        var url = await CreateResetLinkAsync(user);
 
         // Local SendGrid keys are placeholders, so in Development the link is
         // logged to make the flow usable and testable. Never outside Development.
         if (_env.IsDevelopment())
             _log.LogInformation("DEV password reset link for {Email}: {Url}", email, url);
 
+        // Still a normal return when the send fails: the caller must not learn the account exists.
+        await SendResetEmailAsync(user, url, ct);
+    }
+
+    /// <summary>
+    /// A /reset-password link for this account. Identity's data-protection
+    /// token is tied to the user's security stamp, so it stops working once
+    /// used (the reset changes the stamp) and after its lifespan (1 hour, set
+    /// in AddIdentity's configuration). Also used by the Super Admin console,
+    /// which can hand the link to an organizer whose email isn't arriving.
+    /// </summary>
+    public async Task<string> CreateResetLinkAsync(ApplicationUser user)
+    {
+        var email = AccountLinks.NormalizeEmail(user.Email ?? string.Empty);
+        var token = await _users.GeneratePasswordResetTokenAsync(user);
+        return $"{AccountLinks.AdminBaseUrl(_config, _env)}/reset-password" +
+               $"?email={Uri.EscapeDataString(email)}&token={Uri.EscapeDataString(token)}";
+    }
+
+    /// <summary>Emails a reset link. Returns false (and logs) when the send fails.</summary>
+    public async Task<bool> SendResetEmailAsync(ApplicationUser user, string url, CancellationToken ct)
+    {
+        var email = AccountLinks.NormalizeEmail(user.Email ?? string.Empty);
         var html =
             "<p>Someone asked to reset the password for this Golf Fundraiser Pro account.</p>" +
             $"<p><a href=\"{WebUtility.HtmlEncode(url)}\">Choose a new password</a></p>" +
@@ -132,11 +150,12 @@ public class AccountService
         try
         {
             await _email.SendTransactionalAsync(email, user.DisplayName, "Reset your Golf Fundraiser Pro password", html, ct);
+            return true;
         }
         catch (Exception ex)
         {
-            // Still a normal return: the caller must not learn the account exists.
             _log.LogWarning(ex, "Password reset email to {Email} failed", email);
+            return false;
         }
     }
 
