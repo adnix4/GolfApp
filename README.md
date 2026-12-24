@@ -3,8 +3,17 @@
 **Golf Scramble Made Easy** — A complete tournament management platform for non-profit fundraising events.
 
 Built in six feature phases, all delivered; work since has continued past them
-(schema migrations run to `Phase19`). This is the monorepo housing all
+(schema migrations run to `Phase24`). This is the monorepo housing all
 applications and shared packages.
+
+Who uses what:
+
+| App | For | What they do there |
+|---|---|---|
+| **Admin dashboard** (`apps/admin`) | Organizers, event staff, the GFP Super Admin | Create and run events and leagues: registration, check-in, scoring, auction, fundraising, print kit, emails, branding |
+| **Scorer app** (`apps/mobile`) | Golfers and auction guests | Join with an emailed code, score hole by hole (offline-safe), follow standings, bid in the auction, pay entry fees |
+| **Public web** (`apps/web`) | Anyone | Find an event, register and pay, live leaderboard and TV scoreboard, donate |
+| **API** (`apps/api`) | All of the above | REST + SignalR, Stripe, email, background jobs |
 
 ---
 
@@ -15,7 +24,7 @@ golf-fundraiser-pro/              ← Turborepo monorepo root
   apps/
     api/       → ASP.NET Core .NET 10 — REST API (port 5000)
     admin/     → Expo Router web      — Organizer dashboard (port 8081)
-    mobile/    → Expo SDK 58          — iOS/Android scoring app
+    mobile/    → Expo SDK 58          — iOS/Android scoring app (Metro on port 8200)
     web/       → Next.js 16           — Public leaderboard + landing page (port 3000)
   packages/
     ui/          → Shared React Native components (mobile + admin)
@@ -40,11 +49,12 @@ golf-fundraiser-pro/              ← Turborepo monorepo root
 | Backend API | ASP.NET Core Web API (.NET 10) | C# 14, EF Core, controller-based |
 | Database | PostgreSQL 16 + PostGIS 3.6 | PostGIS required for GPS features |
 | Cache | Redis 8 | Leaderboard cache + SignalR backplane |
-| Admin Dashboard | Expo Router web | Shares UI components with mobile |
+| Admin Dashboard | Expo Router web (Expo SDK 58, React Native 0.88) | Shares UI components with mobile |
 | Public Web | Next.js 16 App Router | SSR, Vercel, JSON-LD structured data |
-| Mobile App | React Native + Expo SDK 58 | New Architecture, EAS Build |
-| Real-Time | ASP.NET SignalR | Phase 3 |
-| Payments | Stripe | Phase 4 |
+| Mobile App | React Native 0.88 + Expo SDK 58 | New Architecture, EAS Build |
+| Real-Time | ASP.NET SignalR | Live leaderboard, auction, alerts |
+| Payments | Stripe | Entry fees, auction checkout, donations, paid setup service |
+| File storage | Local disk, or S3 / R2 / MinIO | Logos and auction photos (`Storage__*` in `.env.example`) |
 | Email | SendGrid | 100/day free tier |
 | Auth | ASP.NET Identity + JWT | 15-min access tokens |
 
@@ -69,8 +79,8 @@ golf-fundraiser-pro/              ← Turborepo monorepo root
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/your-org/golf-fundraiser-pro.git
-cd golf-fundraiser-pro
+git clone https://github.com/adnix4/GolfApp.git
+cd GolfApp
 
 # Install all workspace dependencies in one command
 npm install
@@ -86,8 +96,15 @@ cp .env.example .env.local
 #   JWT_SECRET          → openssl rand -hex 64
 #   JWT_REFRESH_SECRET  → openssl rand -hex 64  (different value)
 #   SENDGRID_API_KEY    → from https://app.sendgrid.com
-#   (Stripe/Mapbox keys optional until their respective phases)
+#   SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD → the GFP Super Admin login
+#     (created at API startup if the email isn't registered yet)
+#   Stripe keys (STRIPE_*, EXPO_PUBLIC_/NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) are
+#     optional locally: without them payments fall back to "pay at check-in"
+#     or "by arrangement", and everything else works.
 ```
+
+`.env.example` documents every variable, with a comment on what each one does
+and which are required in production.
 
 ### 3. Start the database stack
 
@@ -149,6 +166,8 @@ dotnet run
 cd apps/admin
 npm run dev
 # Admin at http://localhost:8081
+# Sign in with an organizer account (register one at /register), or with the
+# SUPER_ADMIN_EMAIL login for the Super Admin console.
 ```
 
 **Terminal 3 — Public Web:**
@@ -172,6 +191,30 @@ npm run dev
 # Turborepo starts admin + web + mobile in parallel
 # (API still needs its own terminal — it's .NET, not JS)
 ```
+
+---
+
+## Super Admin console
+
+The `SUPER_ADMIN_EMAIL` login opens a console in the admin dashboard instead of
+an organization's own screens:
+
+- **Organizations**: every org with at least one login, with its events and
+  leagues. Opening one starts an audited **support session** (one hour, no
+  refresh token): you use the normal organizer screens in that org's account,
+  a purple banner shows whose account it is, and every change is written to
+  `support_actions`.
+- **Login help** on each org: unlock, send a reset email, copy a reset link,
+  sign out everywhere.
+- **Setup requests**: the paid "Have GFP set this up" service. Organizers
+  request and pay for an event or league setup from their Events or Leagues
+  page; the Super Admin builds it in a support session with the create form
+  filled in from the request, then marks it complete, which emails the organizer.
+- **Settings**: defaults for new events and leagues, and the setup-service
+  offers and prices (stored in `platform_settings`).
+
+The API code is in `apps/api/Features/SuperAdmin`, `Features/Settings` and
+`Features/SetupRequests`; the screens are under `apps/admin/src/app/(app)/admin`.
 
 ---
 
@@ -366,10 +409,29 @@ All six feature phases have shipped. Each row names code you can go read.
 Work has continued past the numbered phases — per-player session tokens
 (`Phase11` migration), per-golfer entry fees (`Phase14`), auction checkout
 (`Phase16`), organizer invites and the Event Staff role (`Phase18`), offline
-bid resends (`Phase19`), blob storage, and scoreboard branding.
+bid resends (`Phase19`), player awards and challenge winners (`Phase20`),
+auction photo thumbnails (`Phase21`), the Super Admin console with support
+sessions (`Phase22`), defaults for new events and leagues (`Phase23`) and the
+paid setup service (`Phase24`), plus blob storage and scoreboard branding.
+Scoring follows each event's format (Scramble, Best Ball, Stableford, Stroke
+Play), with a per-hole score cap and Best Ball balls-counted options.
 
 **Feature-complete is not pilot-ready.** The remaining path to a real event —
 accounts and domain, a staging environment, a dress rehearsal, mobile
 distribution via TestFlight/EAS, and day-of ops — is tracked in
 `docs/problemList.txt`, which carries its own P0–P5 priority index. Read that
 before planning work; it is the authoritative to-do list, not this table.
+
+---
+
+## Documentation
+
+| Where | What |
+|---|---|
+| `docs/GolfFundPro/` | Design documents: the foundation data model, one file per feature phase, the full tech spec (`Golf_Fundraiser_Pro_TechSpec_v9`) and pricing |
+| `docs/problemList.txt` | Open work, with a P0–P5 priority index |
+| `docs/completedFixes.txt` | What was fixed and shipped, newest last |
+| `docs/DEPLOYMENT.md` | Hosting and deploy steps |
+| `docs/PilotRunbook.md` | Running a real event day |
+| `CLAUDE.md` | Conventions for working in this repo |
+| In the apps | Help pages: admin **Help** (organizers and the Super Admin), each event's **Help** tab, and the scorer app's **Help** tab |

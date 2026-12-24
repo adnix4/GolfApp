@@ -17,6 +17,7 @@ const TABS = [
     tips: [
       'The chips at the top show the hole\'s par, your score, handicap, yardages, and your round so far.',
       'Your team score follows the event\'s format — for example, a scramble adds the shots used, best ball takes the lowest score.',
+      'If the event caps the score on a hole, the counter stops at the limit: pick up and record it.',
       'Made a mistake? Go back to the hole and tap ✎ Edit Score.',
       'Hole sponsors and hole challenges show on the holes they belong to — tap a sponsor for details.',
       'The scorecard is read-only until the organizer opens scoring.',
@@ -58,7 +59,7 @@ const TABS = [
     ],
   },
   {
-    name: 'League',
+    name: 'League Preview',
     icon: '📊',
     color: status.danger,
     desc: 'A preview of league play. Leagues are a separate season run by your organizer, not part of this event, and league stats are not shown in this app yet.',
@@ -106,6 +107,7 @@ const JOIN_STEPS = [
   'From the main screen, select your tournament from the event list — or tap "Have a different event code?" and enter the code from your organizer.',
   'Enter the email address you registered with, then the 6-digit code we email you.',
   'Not registered yet? Tap "Not registered yet? Sign up" to start a team, join one with your captain\'s invite link, or sign up with no team yet.',
+  'If the event has an entry fee, you can pay it by card as soon as you sign up, or pay at check-in on the day.',
   'With no team yet, you\'ll wait on a "Check Again" screen until the organizer places you on a team.',
   'Guests who aren\'t golfing go straight to the Auction — there\'s no scorecard for guests.',
   'If you\'re on the wrong team, contact your event organizer to reassign you.',
