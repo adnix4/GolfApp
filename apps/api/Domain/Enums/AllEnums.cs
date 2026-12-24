@@ -525,3 +525,37 @@ public enum EmailTriggerType
     /// <summary>Sent the moment a lot closes in the winner's favour, telling them to visit checkout to collect and pay. Distinct from AuctionReceipt, which follows the charge.</summary>
     AuctionWon
 }
+
+// ── Paid setup service (Super Admin sets up an event or league for an org) ──
+
+/// <summary>What a setup request asks the GFP team to build.</summary>
+public enum SetupRequestKind
+{
+    Event,
+    League,
+}
+
+/// <summary>
+/// AwaitingPayment → Paid → InProgress → Completed; Cancelled from any state
+/// but Completed. A request the Super Admin records as paid offline or waived
+/// goes straight to Paid.
+/// </summary>
+public enum SetupRequestStatus
+{
+    AwaitingPayment,
+    Paid,
+    InProgress,
+    Completed,
+    Cancelled,
+}
+
+/// <summary>How a setup request was paid for.</summary>
+public enum SetupPaymentMethod
+{
+    /// <summary>Card, through Stripe, by the organizer.</summary>
+    Card,
+    /// <summary>Check, cash or invoice, recorded by the Super Admin.</summary>
+    Offline,
+    /// <summary>No charge, by the Super Admin's decision.</summary>
+    Waived,
+}

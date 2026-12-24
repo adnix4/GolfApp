@@ -3,7 +3,7 @@ import {
   View, Text, Pressable, FlatList, TextInput,
   StyleSheet, ActivityIndicator,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme, useClasses, StatusPill, AsyncSection, PrimaryButton, FormModal, MoneyInput, Heading } from '@gfp/ui';
 import {
   FORMAT_OPTIONS, FORMAT_LABELS, FORMAT_HINTS,
@@ -11,7 +11,9 @@ import {
   HOLES_OPTIONS,
   formatDate, centsToDollarsInput,
 } from '@gfp/shared-types';
-import { eventsApi, BUILT_IN_DEFAULTS, type EventSummary, type CreateEventPayload, type PlatformDefaults } from '@/lib/api';
+import { eventsApi, setupRequestsApi, BUILT_IN_DEFAULTS, type EventSummary, type CreateEventPayload, type PlatformDefaults } from '@/lib/api';
+import { eventPrefill } from '@/lib/setupForm';
+import { SetupServiceBar } from '@/components/SetupServiceBar';
 import { pickerValuesToIso, toPickerDate, validatePickerDateTime } from '@/lib/dateTime';
 import { DateTimePairField } from '@/components/DateTimePairField';
 import { eventStatusColor } from '@/lib/eventStatus';
@@ -113,6 +115,29 @@ export default function EventsScreen() {
   const [showCreate, setShowCreate] = useState(false);
   const [openingReg, setOpeningReg] = useState<string | null>(null); // eventId being advanced
 
+  // The Super Admin building a requested event arrives with ?setup=<request id>
+  // (Setup requests → Start): the create form opens filled in from the request.
+  const { setup } = useLocalSearchParams<{ setup?: string }>();
+  const [setupInitial, setSetupInitial] = useState<EventInitial | null>(null);
+  useEffect(() => {
+    if (!setup) return;
+    let cancelled = false;
+    setupRequestsApi.get(setup)
+      .then(r => {
+        const p = eventPrefill(r);
+        if (cancelled || !p) return;
+        setSetupInitial({ ...p, requestTitle: r.title });
+        setShowCreate(true);
+      })
+      .catch(e => { if (!cancelled) setError(friendlyApiError(e)); });
+    return () => { cancelled = true; };
+  }, [setup]);
+
+  function closeCreate() {
+    setShowCreate(false);
+    if (setupInitial) { setSetupInitial(null); router.setParams({ setup: undefined } as never); }
+  }
+
   const load = useCallback(() => {
     setError(null);
     refetch();
@@ -120,6 +145,7 @@ export default function EventsScreen() {
 
   function handleCreated(event: EventSummary) {
     setShowCreate(false);
+    setSetupInitial(null);
     setEvents(prev => [event as EventSummary, ...prev]);
     router.push(`/(app)/events/${event.id}` as any);
   }
@@ -168,6 +194,8 @@ export default function EventsScreen() {
         />
       </View>
 
+      <SetupServiceBar kind="Event" />
+
       <AsyncSection
         loading={loading}
         error={error}
@@ -184,8 +212,9 @@ export default function EventsScreen() {
 
       <CreateEventModal
         visible={showCreate}
-        onClose={() => setShowCreate(false)}
+        onClose={closeCreate}
         onCreated={handleCreated}
+        initial={setupInitial}
       />
     </View>
   );
@@ -193,10 +222,18 @@ export default function EventsScreen() {
 
 // ── Create Event Modal ────────────────────────────────────────────────────────
 
+/** Values a create form opens with beyond the defaults: a GFP setup request's. */
+interface EventInitial {
+  name: string; format?: string; startDate?: string; entryFeeCents?: number;
+  /** Shown above the form so the Super Admin knows what they're building. */
+  requestTitle: string;
+}
+
 interface CreateEventModalProps {
   visible:   boolean;
   onClose:   () => void;
   onCreated: (event: EventSummary) => void;
+  initial?:  EventInitial | null;
 }
 
 interface FieldErrors {
@@ -222,7 +259,7 @@ function startErrors(date: string, time: string): Pick<FieldErrors, 'startDate' 
   return { startDate: e.date, startTime: e.time };
 }
 
-function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps) {
+function CreateEventModal({ visible, onClose, onCreated, initial }: CreateEventModalProps) {
   const theme = useTheme();
   const c     = useClasses();
 
@@ -256,8 +293,15 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
   // On open, and again if the defaults arrive after it opened.
   const loadedDefaults = defaultsQuery.data;
   useEffect(() => {
-    if (visible) applyDefaults((loadedDefaults ?? BUILT_IN_DEFAULTS).event);
-  }, [visible, loadedDefaults]);
+    if (!visible) return;
+    applyDefaults((loadedDefaults ?? BUILT_IN_DEFAULTS).event);
+    if (initial) {
+      setName(initial.name);
+      if (initial.format && (FORMAT_OPTIONS as readonly string[]).includes(initial.format)) setFormat(initial.format);
+      if (initial.startDate) setStartDate(initial.startDate);
+      if (initial.entryFeeCents != null) setEntryFee(initial.entryFeeCents > 0 ? centsToDollarsInput(initial.entryFeeCents) : '');
+    }
+  }, [visible, loadedDefaults, initial]);
 
   function reset() {
     setName(''); applyDefaults(eventDefaults);
@@ -337,6 +381,11 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
       submitLabel="Create Event"
       loading={loading}
     >
+      {initial && (
+        <Text style={[styles.setupNote, { color: theme.colors.primary, borderColor: theme.colors.accent }]}>
+          Setting up “{initial.requestTitle}” from a GFP setup request. Check the details against the request before creating it.
+        </Text>
+      )}
       <Text style={[styles.requiredNote, { color: theme.mutedText }]}>
         <Text style={[styles.requiredStar, { color: theme.statusText.danger }]}>*</Text> Required fields
       </Text>
@@ -521,6 +570,7 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
 // ── Styles ────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  setupNote: { borderWidth: 1, borderRadius: radius.md, padding: spacing[3], marginBottom: spacing[3], fontSize: fontSize.sm, fontWeight: '600' },
   page: {
     flex: 1,
     padding: spacing[8],

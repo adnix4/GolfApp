@@ -19,6 +19,7 @@ public class StripeWebhookController : ControllerBase
     private readonly Payments.PaymentsService _payments;
     private readonly IWebHostEnvironment _env;
     private readonly ILogger<StripeWebhookController> _logger;
+    private readonly SetupRequests.SetupRequestService? _setupRequests;
 
     public StripeWebhookController(
         ApplicationDbContext db,
@@ -26,7 +27,8 @@ public class StripeWebhookController : ControllerBase
         EmailService email,
         Payments.PaymentsService payments,
         IWebHostEnvironment env,
-        ILogger<StripeWebhookController> logger)
+        ILogger<StripeWebhookController> logger,
+        SetupRequests.SetupRequestService? setupRequests = null)
     {
         _db       = db;
         _config   = config;
@@ -34,6 +36,7 @@ public class StripeWebhookController : ControllerBase
         _payments = payments;
         _env      = env;
         _logger   = logger;
+        _setupRequests = setupRequests;
     }
 
     [HttpPost]
@@ -126,6 +129,14 @@ public class StripeWebhookController : ControllerBase
         if (pi.Metadata.TryGetValue("donation", out var donationFlag) && donationFlag == "true")
         {
             await _payments.ApplyDonationPaymentAsync(pi, ct);
+            return;
+        }
+
+        // Paid setup service (SetupRequestService) — the webhook backs up the
+        // organizer's own confirm call.
+        if (pi.Metadata.TryGetValue("setup_request", out var setupFlag) && setupFlag == "true")
+        {
+            if (_setupRequests is not null) await _setupRequests.ApplyPaymentAsync(pi, ct);
             return;
         }
 
