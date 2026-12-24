@@ -32,8 +32,6 @@ P3 — PERFORMANCE BEFORE A REAL CROWD
      Tier clear (D18, PF1 done).
 
 P4 — FEATURES / POLISH
-     DOC1 help pages + README match the program — NEXT, queued 2026-12-24 to
-          start once the Super Admin console's PR 3 (paid setup service) merges
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
      AX6  device pass: VoiceOver, TalkBack, max text size on the scorer flow.
           ANDROID HALF DONE 2026-11-20 on an emulator (TalkBack speech log +
@@ -474,29 +472,6 @@ docs/completedFixes.txt; their standing decisions are in the section above.
           mobile and admin, dependency versions, and only for Expo patches still
           inside the repo's 72h cooldown (expo-router, expo-sqlite), which the
           weekly routine installs once they age out. TypeScript is not flagged.
-
-## Documentation refresh (2026-12-24)
-Asked for by the user 2026-12-24: the in-app help and the GitHub README have
-fallen behind the program. Queued to start right after the Super Admin console
-(PR 1 #251 and PR 2 #252 merged; PR 3, the paid setup service, in progress).
-Mark [x] when done.
-
-[ ] DOC1. HELP PAGES AND README MATCH THE PROGRAM
-        Help pages (walk each against the live screens, not the code alone):
-        - apps/admin/src/app/(app)/help.tsx — organizer help: events, leagues,
-          settings, staff, and the Super Admin console (Organizations and
-          support sessions, login help, Settings defaults, setup requests).
-        - apps/admin/src/app/(app)/events/[id]/help.tsx — every event tab
-          (helpCoverage.test.ts only checks that each tab is named, not that
-          the text is current: format-driven scoring, awards, checkout, entry
-          fees, test mode).
-        - apps/mobile/app/(scoring)/help.tsx — the golfer's help: join with
-          email code, scoring by format, offline sync, auction, pay at
-          registration.
-        README.md (last touched 2026-12-03): architecture, stack versions
-        (.NET 10, Expo SDK 58 / RN 0.88, Node 24, Next.js), setup and env vars
-        (incl. SUPER_ADMIN_*), ports, monorepo commands, e2e harness, the
-        Super Admin console, and links into docs/. Ship as a docs-only PR.
 
 ## Expo-skills & efficiency review (2026-10-24)
 Prompted by https://docs.expo.dev/skills/ — which Expo skills apply here, and

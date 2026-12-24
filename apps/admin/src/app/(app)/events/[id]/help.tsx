@@ -62,6 +62,7 @@ const TAB_REFERENCE = [
         tips: [
           'Two scoring options sit under the format in Edit: Max Score per Hole (no limit, double bogey, triple bogey or double par, so a golfer picks up and records the limit) and, for Best Ball, Balls Counted per Hole (the best ball, 2 or 3 best balls added up, or 1-2-3: one ball on holes 1, 4, 7…, two on 2, 5, 8…, three on 3, 6, 9…). The phones and the scoring desk stop at the limit.',
           'The format and its options lock once any score is entered, because scores already counted under them would no longer match.',
+          'The entry fee is per golfer. Golfers can pay it by card when they register (on the phone app or the public event page), or pay at check-in.',
           'The "Open Registration" button is disabled until a Start Date is set.',
           'Clicking "Go Active" without a Course attached shows a warning — add the course from there, then go Active.',
           '"Open Scoring" stays disabled until every team is checked in. "Open Scoring anyway →" lists who is missing and lets you start; they can still check in late.',
@@ -90,6 +91,7 @@ const TAB_REFERENCE = [
         when: 'Active and Scoring',
         desc: 'The check-in desk. Check in teams or individual golfers as they arrive, take entry fees ("Take Fee", or "Mark All Paid" for a team), and see who has a card on file for the auction. Use the filter to see who is still pending. Guests — non-golfers there for the auction — are listed separately.',
         tips: [
+          'Golfers who paid by card when they registered already show as paid. "Take Fee" records cash or a check for one golfer; "Mark All Paid" (organizers only) marks a whole team.',
           'Late arrivals can still be checked in after scoring opens.',
           'Checking in also lets a golfer without a saved card bid in the auction.',
           '"+ Walk-Up" registers a new team on the day once walk-ups are allowed (Settings tab).',
@@ -115,6 +117,9 @@ const TAB_REFERENCE = [
         when: 'Active through Scoring',
         desc: 'Manual score entry. Pick a team and enter strokes hole by hole — use it to transcribe paper cards, or when a phone is lost. Scores follow the event format. Resolve score conflicts and confirm holes-in-one here.',
         tips: [
+          'How the team score is counted follows the format. Scramble: one team ball, so you enter the team\'s strokes. Best Ball: each golfer\'s strokes, and the team takes the lowest (or the 2 or 3 best added up, as set on the Overview tab). Stableford: each golfer earns points against par and the team adds them up. Stroke Play: every golfer is scored on their own.',
+          'Outside a scramble you enter each golfer\'s strokes and the team total is worked out for you; it can\'t be typed in directly.',
+          'A max score per hole, if the event has one, stops the entry at the limit.',
           'Your scores win. If a golfer later changes a hole you entered, the change waits for your approval.',
           'Scores entered here appear on the Leaderboard after a refresh.',
         ],

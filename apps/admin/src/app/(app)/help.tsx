@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { useTheme, useClasses, Heading } from '@gfp/ui';
 import { useResponsive } from '@/lib/responsive';
+import { useAuth } from '@/lib/auth';
 import { fontSize, radius, spacing, status, toneText } from '@gfp/theme';
 
 // ── Content ───────────────────────────────────────────────────────────────────
@@ -14,7 +15,8 @@ const LIFECYCLE = [
     step: 1, status: 'Draft', tone: 'muted' as const,
     title: 'Draft — Set Up Your Event',
     items: [
-      'Create the event from the Events list (name, format, start type, holes).',
+      'Create the event from the Events list (name, format, start type, holes). The form starts from GFP\'s defaults for new events; change anything you like.',
+      'Short on time? When GFP offers it, the Events page shows "Have GFP set up your event": describe what you need, pay by card (or arrange payment with GFP), and the GFP team builds it in your account and emails you when it is ready. Its progress shows at the top of the Events page.',
       'On the Overview tab, set a Start Date & Time — this is required before golfers can register.',
       'Attach a Course (required before you go Active on event day), and set the entry fee if there is one.',
       'Pre-load teams and players via the Teams tab at any time.',
@@ -135,7 +137,8 @@ const PUBLIC_ITEMS = [
 ];
 
 const LEAGUE_ITEMS = [
-  'Create a League from the Leagues navigation item.',
+  'Create a League from the Leagues navigation item: name, format, handicap system and cap, how many flights it has, and dues. The form starts from GFP\'s defaults for new leagues.',
+  'Short on time? When GFP offers it, the Leagues page shows "Have GFP set up your league": tell us the format, members, flights, season and schedule, and the GFP team sets it up for you.',
   'Add Seasons to the league, then add members with their handicaps.',
   'Add Rounds to a season. For each round: Generate Pairings, Open Scoring, Enter Scores for each member, then Close Round. Set a skins pot when you close, or leave it blank for no skins.',
   'Create flights from the Roster tab with + Flight, then use the Flight button on each member to assign them.',
@@ -148,9 +151,17 @@ const SETTINGS_ITEMS = [
   'Update your organization profile — name, logo, and mission statement — and brand colors from the Settings nav item.',
   'The org-level theme is the default for all events; each event\'s Settings tab can override it.',
   'Invite other Organizers or Event Staff from Team Members on the Settings page.',
-  'Super Admins see every organization with a login under Organizations. Open one to work in its events and leagues (a purple banner shows whose account it is, and every change is logged), or help its organizers sign in: unlock, reset link, sign out everywhere.',
-  "The Super Admin's Settings page sets what new events and leagues start with. Organizers can still change any of it when they create one.",
-  'Short on time? When GFP offers it, the Events and Leagues pages show "Have GFP set up your event (or league)": describe what you need, pay by card, and the GFP team builds it and emails you once it is ready. Its progress shows at the top of the page.',
+];
+
+// Shown only to the Super Admin (GFP's own login).
+const SUPER_ADMIN_ITEMS = [
+  'Organizations lists every organization with at least one login: its logins, events, leagues and join date. Search by name or slug.',
+  '"Events & leagues" on a row lists the org\'s events (code, status, date) and leagues (format, current season). Pick one to open it; "Open organization" opens their Events list.',
+  'Opening an org starts a support session: you work in their account with the normal organizer screens for up to an hour. Add a reason if you like; it is saved in the log. A purple "Super Admin — helping …" banner stays at the top, every change you make is logged, and Exit takes you back to the console.',
+  'Logins (on each org row) shows each organizer and staff member: role, email confirmed, locked out, failed sign-ins and last active, plus pending invites. Unlock clears a lockout; Send reset email sends a password reset; Copy reset link gives you the link to read out when email is not arriving; Sign out everywhere ends all their sessions. Each is logged.',
+  'Setup requests is the paid setup queue. Record payment (check, cash or invoice) or Waive fee for an unpaid one. Start opens the org in a support session with Create Event or Create League already filled in from the request; build it, Exit, then Mark complete: pick what you built and the organizer is emailed. Cancel notes when a card payment needs refunding in Stripe. "+ New request" enters one taken by phone.',
+  'Settings sets what new events and leagues start with (format, start, holes, entry fee, team limit, minutes between tee times, max score per hole, Best Ball balls counted, walk-ups, free agents, Offline Event Mode; for leagues the format, handicap system and cap, flights and dues). Organizers can change any of it when they create one, and existing events are untouched.',
+  'Settings → Paid setup service turns the event and league offers on or off, with a price (at least $1.00) and what is included. A price change applies to new requests only.',
 ];
 
 const STAFF_ITEMS = [
@@ -243,6 +254,8 @@ export default function HelpScreen() {
   const theme = useTheme();
   const c = useClasses();
   const { pagePadding } = useResponsive();
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === 'SuperAdmin' && !user.support;
 
   return (
     <ScrollView style={c.page} contentContainerStyle={[styles.content, { padding: pagePadding }]}>
@@ -280,6 +293,12 @@ export default function HelpScreen() {
       <Section title="Event Staff" subtitle="What staff accounts can do" defaultOpen={false}>
         <BulletList items={STAFF_ITEMS} color={theme.colors.primary} />
       </Section>
+
+      {isSuperAdmin && (
+        <Section title="Super Admin Console" subtitle="Organizations, support sessions, setup requests and defaults">
+          <BulletList items={SUPER_ADMIN_ITEMS} color={theme.colors.primary} />
+        </Section>
+      )}
     </ScrollView>
   );
 }

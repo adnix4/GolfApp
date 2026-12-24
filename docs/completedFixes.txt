@@ -464,3 +464,16 @@ SA3. PAID SETUP SERVICE (2026-12-24) — an organizer short on time had no way
      setupForm (7). Driven in Edge on a throwaway API + admin: 34 checks.
      Also fixed while verifying: date-only request dates showed a day early
      (formatDateOnly), and the Complete dialog waits for a fresh list.
+DOC1. HELP PAGES AND README MATCH THE PROGRAM (2026-12-24) — walked against
+     the screens. Admin Help: create forms start from GFP's defaults; the
+     "Have GFP set up your event/league" offer under Draft and Leagues; league
+     create fields (format, handicap system and cap, flights, dues); a Super
+     Admin Console section, shown only to the Super Admin (Organizations,
+     support sessions, Logins help, Setup requests, Settings defaults and the
+     setup-service offer). Event Help: entry fee per golfer and card payment at
+     registration; Registration tab fee buttons; how each format counts the
+     team score and the per-hole cap. Scorer Help: the tab is "League Preview";
+     the per-hole cap; paying the entry fee at sign-up. README: who uses which
+     app, migrations to Phase24 and what Phase20-24 added, real clone URL,
+     SUPER_ADMIN_* and optional Stripe keys, a Super Admin console section,
+     storage, and a Documentation table linking docs/ and the in-app help.
