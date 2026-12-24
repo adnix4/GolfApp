@@ -56,6 +56,7 @@ export * from './useLiveLeaderboard';
 export * from './useLiveAuction';
 export * from './messageTiming';
 export * from './tournamentHubEvents';
+export * from './hubRetry';
 export * from './awards';
 export * from './wording';
 

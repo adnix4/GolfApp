@@ -1,4 +1,17 @@
 {
   "_comment": "Accepted high/critical advisories in PRODUCTION dependencies. Read by scripts/audit-prod.js, which runs in CI. Every entry needs a reason and a reviewBy date; the build fails once reviewBy passes, and again if the entry stops matching anything. Do not add an entry to silence a finding that has a patched version available - upgrade instead.",
-  "allow": []
+  "allow": [
+    {
+      "advisory": "GHSA-42h4-gpjh-8xhf",
+      "package": "domutils",
+      "reason": "Only path is @gfp/mobile > react-native-svg 15.16.0 > css-select 5.2.2 > domutils 3.2.2. Fixed only in domutils 4.1.0, which css-select 5 (^3) cannot take, and react-native-svg's newest release (15.16.2) still depends on css-select ^5, so no compatible patched version exists. Not reachable: css-select is only used by react-native-svg's SvgCss/inlineStyles, and rnsvg passes css-select its own DOM adapter (src/css/css.tsx) with its own removeSubsets, so domutils' removeSubsets never runs. Our only use is SvgXml with our own bundled logo markup (GfpLogo.tsx, shared-types logo.ts), never user input. Published 2026-12-22.",
+      "reviewBy": "2027-03-01"
+    },
+    {
+      "advisory": "GHSA-67qx-9g9r-35qr",
+      "package": "domutils",
+      "reason": "Same single path as GHSA-42h4-gpjh-8xhf (react-native-svg 15.16.0 > css-select 5.2.2 > domutils 3.2.2), fixed only in domutils 4.1.0 with no css-select 5 / react-native-svg release able to take it. getFeed() is the RSS/Atom feed parser: neither css-select nor react-native-svg calls it, and the app never parses feeds. Published 2026-12-22.",
+      "reviewBy": "2027-03-01"
+    }
+  ]
 }

@@ -389,3 +389,19 @@ T4b. TEST DATA CLEAR (2026-12-21) — "Clear registration & scoring" failed with
      wins), whatever its own is_test says. Reproduced and fixed on local
      Postgres. TestDataServiceTests (10) cover seed, both clears, scoping to
      one event and another org.
+HUB1. LIVE HUBS RETRY (2026-12-22) — found while fixing T9b's CI flake. A
+     SignalR hub whose first start() failed was never tried again, and
+     withAutomaticReconnect gives up ~42 s after a drop, so the web scores and
+     auction pages polled for as long as they stayed open and a phone that
+     lost signal on the course kept its event hub off for the rest of the
+     round (back on the PF1 status poll). keepHubStarted (shared-types
+     hubRetry.ts) now owns start/retry for useLiveLeaderboard, useLiveAuction
+     and the phone's useEventHub: backoff 2 s, 5 s, 15 s, 30 s, 60 s, then
+     every 2 min, each delay from its upper half (jitter) so a field of phones
+     doesn't return in one burst after an API restart; one timer, reset on
+     success; no attempt while the tab is hidden or the app backgrounded (a due
+     retry runs on return; returning never shortens a backoff). The phone
+     registers an AppState source (setHubForegroundSource). Unit tests (11);
+     driven on the dev web: hub refused 6 s → Live at 6.1 s; offline 110 s →
+     SignalR's own attempts, then 4 backed-off ones, Live 0.3 s after the
+     network returned; hidden 45 s → 0 attempts, one on show.

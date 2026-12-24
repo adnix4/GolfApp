@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as signalR from '@microsoft/signalr';
-import { silenceUnhandledHubEvents } from '@gfp/shared-types';
+import { keepHubStarted, silenceUnhandledHubEvents } from '@gfp/shared-types';
 
 /**
  * One SignalR connection per joined event, held by the session for as long as
@@ -104,18 +104,20 @@ export function useEventHub(
     hub.onreconnected(() => {
       hub.invoke('JoinEvent', eventCode).then(joined).catch(() => setConnected(false));
     });
-    hub.onclose(() => setConnected(false));
-
-    const started = hub.start()
-      .then(() => hub.invoke('JoinEvent', eventCode))
-      .then(joined)
-      .catch(() => setConnected(false));
+    // A failed first start (no signal at the clubhouse) or a drop the automatic
+    // reconnect gave up on (~42 s without signal on the course) is retried with
+    // backoff, never while the app is in the background (keepHubStarted). The
+    // status poll runs at full rate while the hub is down.
+    const keeper = keepHubStarted(hub, {
+      onStarted: () => hub.invoke('JoinEvent', eventCode).then(joined, () => setConnected(false)),
+      onDown:    () => setConnected(false),
+    });
 
     return () => {
       setConnected(false);
-      // Stopping mid-negotiation logs an error-level "stopped during
-      // negotiation"; wait for start() to settle first (it never rejects).
-      started.then(() => hub.stop().catch(() => {}));
+      // Waits for a start in flight first: stopping mid-negotiation logs an
+      // error-level "stopped during negotiation".
+      void keeper.stop();
     };
   }, [eventCode, enabled]);
 

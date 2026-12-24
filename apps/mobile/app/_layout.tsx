@@ -9,9 +9,15 @@ import { SessionProvider, useSession } from '@/lib/session';
 import { DialogHost } from '@/components/DialogHost';
 import { statusBarStyleOn } from '@/lib/statusBar';
 import { defineBackgroundSyncTask, registerBackgroundSync } from '@/lib/backgroundSync';
+import { appForeground } from '@/lib/foregroundPoll';
+import { setHubForegroundSource } from '@gfp/shared-types';
 
 // Must run synchronously at module initialisation — before any component renders
 defineBackgroundSyncTask();
+
+// Live-hub retries follow AppState (React Native has no document visibility),
+// so a backgrounded phone never retries the hub. Set before any hub starts.
+setHubForegroundSource(appForeground);
 
 // EAS Observe: launch + per-route timings, and unhandled JS errors (recorded
 // automatically on import). Release builds only; debug builds don't dispatch.
