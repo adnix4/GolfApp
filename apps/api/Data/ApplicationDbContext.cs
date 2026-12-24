@@ -115,6 +115,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     /// </summary>
     public DbSet<RefreshTokenRecord> RefreshTokens => Set<RefreshTokenRecord>();
     public DbSet<OrgInvite>          OrgInvites    => Set<OrgInvite>();
+    public DbSet<SupportSession>     SupportSessions => Set<SupportSession>();
+    public DbSet<SupportAction>      SupportActions  => Set<SupportAction>();
 
     // ── Phase 4: Payments + Auction ────────────────────────────────────────
     public DbSet<StripeCustomer> StripeCustomers => Set<StripeCustomer>();
@@ -425,6 +427,26 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             oi.HasIndex(i => i.TokenHash).IsUnique().HasDatabaseName("IX_org_invites_token_hash");
             oi.HasIndex(i => i.OrgId).HasDatabaseName("IX_org_invites_org_id");
             oi.HasOne(i => i.Organization).WithMany().HasForeignKey(i => i.OrgId)
+              .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── SUPER ADMIN SUPPORT SESSIONS + AUDIT ──────────────────────────
+        modelBuilder.Entity<SupportSession>(ss =>
+        {
+            ss.Property(s => s.Id).ValueGeneratedNever();
+            ss.HasIndex(s => s.OrgId).HasDatabaseName("IX_support_sessions_org_id");
+            ss.HasOne(s => s.Organization).WithMany().HasForeignKey(s => s.OrgId)
+              .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SupportAction>(sa =>
+        {
+            sa.Property(a => a.Id).ValueGeneratedNever();
+            sa.HasIndex(a => new { a.OrgId, a.At }).HasDatabaseName("IX_support_actions_org_id_at");
+            sa.HasIndex(a => a.SessionId).HasDatabaseName("IX_support_actions_session_id");
+            sa.HasOne(a => a.Organization).WithMany().HasForeignKey(a => a.OrgId)
+              .OnDelete(DeleteBehavior.Cascade);
+            sa.HasOne(a => a.Session).WithMany().HasForeignKey(a => a.SessionId)
               .OnDelete(DeleteBehavior.Cascade);
         });
 

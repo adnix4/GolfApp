@@ -258,6 +258,10 @@ app.UseRouting();
 // 6b. Authentication — validates JWT Bearer tokens, sets HttpContext.User
 app.UseAuthentication();
 
+// 6b'. Super Admin support sessions: refuse an ended session's token, and audit
+// every change made with one. Needs the validated claims, so after auth.
+app.UseMiddleware<SupportAuditMiddleware>();
+
 // 6c. Rate limiting — after routing so endpoint-specific [EnableRateLimiting]
 // policies resolve, and deliberately AFTER authentication so the global
 // limiter can partition on the caller's validated identity.

@@ -405,3 +405,23 @@ HUB1. LIVE HUBS RETRY (2026-12-22) — found while fixing T9b's CI flake. A
      driven on the dev web: hub refused 6 s → Live at 6.1 s; offline 110 s →
      SignalR's own attempts, then 4 backed-off ones, Live 0.3 s after the
      network returned; hidden 45 s → 0 attempts, one on show.
+SA1. SUPER ADMIN SUPPORT CONSOLE (2026-12-24) — the Super Admin could only
+     list orgs and events; every org endpoint refused it, so it couldn't help
+     an organizer with anything. The Organizations page now lists each org
+     with a login (logins/events/leagues counts, search) and opens into:
+     an Events & leagues dropdown, Open organization, the org's logins and
+     the latest Super Admin activity. Opening starts a support session: an
+     hour-long OrgAdmin token for that org (no refresh token) tagged with the
+     session id, so every organizer screen works unchanged; a purple banner
+     names the org with Exit. SupportAuditMiddleware refuses an ended
+     session's token (401 SUPPORT_SESSION_ENDED) and writes every write made
+     with one to support_actions (method, path, status; no bodies). Login
+     help: unlock, reset email, reset link (shown to read to the organizer),
+     sign out everywhere, each audited. Tables support_sessions /
+     support_actions (Phase22, cascade with the org). The session is per
+     browser tab (sessionStorage); when it ends on its own the app returns to
+     the console with a notice. Tests: SuperAdminServiceTests (10),
+     SupportAuditMiddlewareTests (6), admin storage/support (7). Driven in
+     Edge on a throwaway API + admin: 21 checks (lock/unlock, reset link,
+     dropdown event and league, audit row, cross-org 404, Exit, ended token,
+     notice, phone width).

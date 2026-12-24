@@ -220,6 +220,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<Features.Auth.TokenService>();
         services.AddScoped<Features.Auth.AuthService>();
         services.AddScoped<Features.Auth.AccountService>();   // invite accept + password reset (D20/D21)
+        services.AddScoped<Features.SuperAdmin.SuperAdminService>(); // directory, support sessions, login help
         services.AddScoped<Features.Events.EventService>();
         services.AddScoped<Features.Events.TestDataService>();
 
