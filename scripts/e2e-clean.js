@@ -1127,6 +1127,14 @@ async function liveScoresFallback(ctx, browser) {
       } catch {
         fail(`live scores (${name} tab) renders hole 1`, `${await rowOf(tab.page)}\n${tab.trace()}\n${tab.errors.join('\n')}`);
       }
+      // The row is server-rendered, so it can show before the page's effects
+      // run. A hidden page makes no hub attempt (keepHubStarted waits for the
+      // screen to come back), so keep the no-socket tab in front until it has
+      // tried the hub once; otherwise loading the live tab hides it first.
+      if (tab === blocked) {
+        const until = Date.now() + 30_000;
+        while (!hubTries && Date.now() < until) await new Promise(r => setTimeout(r, 100));
+      }
     }
     // The live tab says Live once the hub is up; the blocked one never gets there.
     await live.page.bringToFront();
