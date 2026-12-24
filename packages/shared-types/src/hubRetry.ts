@@ -43,14 +43,27 @@ export function jitteredDelay(base: number, random: () => number = Math.random):
   return Math.round(base / 2 + random() * (base / 2));
 }
 
+/**
+ * The slice of `document` used here, read off globalThis: packages built
+ * without the DOM lib (packages/ui) type-check this file too.
+ */
+interface VisibilityDocument {
+  visibilityState?: string;
+  addEventListener?(type: 'visibilitychange', listener: () => void): void;
+  removeEventListener?(type: 'visibilitychange', listener: () => void): void;
+}
+const visibilityDocument = (): VisibilityDocument | undefined =>
+  (globalThis as { document?: VisibilityDocument }).document;
+
 /** Browser visibility; on React Native (no document) always in front. */
 const documentForeground: ForegroundSource = {
-  isForeground: () => typeof document === 'undefined' || document.visibilityState !== 'hidden',
+  isForeground: () => visibilityDocument()?.visibilityState !== 'hidden',
   subscribe: callback => {
-    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return () => {};
-    const onChange = () => callback(document.visibilityState !== 'hidden');
-    document.addEventListener('visibilitychange', onChange);
-    return () => document.removeEventListener('visibilitychange', onChange);
+    const doc = visibilityDocument();
+    if (!doc?.addEventListener || !doc.removeEventListener) return () => {};
+    const onChange = () => callback(doc.visibilityState !== 'hidden');
+    doc.addEventListener('visibilitychange', onChange);
+    return () => doc.removeEventListener?.('visibilitychange', onChange);
   },
 };
 
