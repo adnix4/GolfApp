@@ -36,6 +36,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as signalR from '@microsoft/signalr';
 import { AUCTION_HUB_EVENTS, silenceUnhandledHubEvents } from './tournamentHubEvents';
+import { keepHubStarted } from './hubRetry';
 
 export interface UseLiveAuctionOptions<TData> {
   /** Base URL of the API, no trailing slash. */
@@ -163,21 +164,24 @@ export function useLiveAuction<TData>(
       // Catch up on anything missed while the socket was down.
       scheduleRefetch();
     });
-    hub.onclose(() => setLive(false));
-
-    const started = hub.start()
-      .then(() => {
+    // A failed first start, or a drop the automatic reconnect gave up on, is
+    // retried with backoff (keepHubStarted); the HTTP poll covers the gap.
+    const keeper = keepHubStarted(hub, {
+      onStarted: retry => {
         setLive(true);
+        // A retried start missed whatever was pushed while the hub was down.
+        if (retry) scheduleRefetch();
         return hub.invoke('JoinEvent', eventCode).catch(() => {});
-      })
-      .catch(() => setLive(false));
+      },
+      onDown: () => setLive(false),
+    });
 
     return () => {
       active = false;
       if (debounceId) clearTimeout(debounceId);
-      // See useLiveLeaderboard: stopping mid-negotiation logs a spurious
-      // console error under StrictMode's double-mount.
-      started.then(() => hub.stop().catch(() => {}));
+      // See useLiveLeaderboard: keeper.stop() waits out a start in flight, so
+      // StrictMode's double-mount doesn't log a spurious negotiation error.
+      void keeper.stop();
     };
   }, [baseUrl, eventCode, disabled, refetchDebounceMs, applyFetch]);
 

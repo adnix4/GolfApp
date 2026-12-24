@@ -31,6 +31,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as signalR from '@microsoft/signalr';
 import { AUCTION_HUB_EVENTS, silenceUnhandledHubEvents } from './tournamentHubEvents';
+import { keepHubStarted } from './hubRetry';
 
 export interface HoleInOneAlert {
   teamName:   string;
@@ -259,24 +260,25 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
       setLive(true);
       hub.invoke('JoinEvent', eventCode).catch(() => {});
     });
-    hub.onclose(() => setLive(false));
-
-    const started = hub.start()
-      .then(() => {
+    // A failed first start, or a drop the automatic reconnect gave up on, is
+    // retried with backoff (keepHubStarted); the HTTP poll covers the gap. A
+    // (re)start flips `connected`, which triggers the catch-up read below.
+    const keeper = keepHubStarted(hub, {
+      onStarted: () => {
         setLive(true);
         return hub.invoke('JoinEvent', eventCode).catch(() => {});
-      })
-      .catch(() => setLive(false));
+      },
+      onDown: () => setLive(false),
+    });
 
     return () => {
       active = false;
-      // Wait for start() to settle before tearing down. React StrictMode (dev)
-      // mounts -> unmounts -> remounts, and stopping a connection that is still
-      // negotiating makes SignalR log "The connection was stopped during
-      // negotiation" at error level — indistinguishable in the console from a
-      // real negotiation failure. `started` never rejects (both paths are
-      // handled above), so this always runs.
-      started.then(() => hub.stop().catch(() => {}));
+      // keeper.stop() waits for a start in flight to settle first: React
+      // StrictMode (dev) mounts -> unmounts -> remounts, and stopping a
+      // connection that is still negotiating makes SignalR log "The connection
+      // was stopped during negotiation" at error level — indistinguishable in
+      // the console from a real negotiation failure.
+      void keeper.stop();
     };
   }, [baseUrl, eventCode, disabled]);
 

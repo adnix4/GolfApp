@@ -1,4 +1,5 @@
 import { AppState, type AppStateStatus } from 'react-native';
+import type { ForegroundSource } from '@gfp/shared-types';
 
 /**
  * Foreground gating for recurring polls.
@@ -29,3 +30,18 @@ export function onForeground(fn: () => void): () => void {
   });
   return () => sub.remove();
 }
+
+/**
+ * The same rule as a @gfp/shared-types ForegroundSource, so the live hubs'
+ * retries (keepHubStarted) wait while the phone is in a pocket and try again
+ * the moment the app is back. Registered once in app/_layout.tsx.
+ */
+export const appForeground: ForegroundSource = {
+  isForeground,
+  subscribe: callback => {
+    const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
+      callback(next !== 'background' && next !== 'inactive');
+    });
+    return () => sub.remove();
+  },
+};
