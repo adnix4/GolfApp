@@ -1094,6 +1094,91 @@ export const superAdminApi = {
   /** Only events and leagues created afterwards use these. */
   saveDefaults: (defaults: PlatformDefaults) =>
     request<PlatformDefaults>('/api/v1/super-admin/settings/defaults', { method: 'PUT', body: defaults }),
+
+  getSetupService: () =>
+    request<SetupServiceSettings>('/api/v1/super-admin/settings/setup-service'),
+
+  saveSetupService: (settings: SetupServiceSettings) =>
+    request<SetupServiceSettings>('/api/v1/super-admin/settings/setup-service', { method: 'PUT', body: settings }),
+
+  listSetupRequests: () =>
+    request<SetupRequest[]>('/api/v1/super-admin/setup-requests'),
+
+  /** A request taken by phone or email. paidVia null = the organizer pays by card. */
+  createSetupRequest: (orgId: string, body: {
+    request: SetupRequestAsk; contactName: string; contactEmail: string;
+    paidVia: 'Offline' | 'Waived' | null; priceCents: number | null; note: string | null;
+  }) =>
+    request<SetupRequest>(`/api/v1/super-admin/organizations/${orgId}/setup-requests`, { method: 'POST', body }),
+
+  markSetupPaid: (id: string, via: 'Offline' | 'Waived', note?: string) =>
+    request<SetupRequest>(`/api/v1/super-admin/setup-requests/${id}/mark-paid`, { method: 'POST', body: { via, note: note || null } }),
+
+  startSetupRequest: (id: string) =>
+    request<SetupRequest>(`/api/v1/super-admin/setup-requests/${id}/start`, { method: 'POST' }),
+
+  completeSetupRequest: (id: string, body: { eventId?: string; leagueId?: string; message?: string }) =>
+    request<SetupRequest>(`/api/v1/super-admin/setup-requests/${id}/complete`, { method: 'POST', body }),
+
+  cancelSetupRequest: (id: string, note?: string) =>
+    request<SetupRequest>(`/api/v1/super-admin/setup-requests/${id}/cancel`, { method: 'POST', body: { note: note || null } }),
+};
+
+// ── Paid setup service ("Have GFP set this up") ──────────────────────────────
+
+export interface SetupOffer { priceCents: number; description: string | null }
+export interface SetupOfferResponse {
+  event:  SetupOffer | null;
+  league: SetupOffer | null;
+  /** False: requests are still taken and paid by arrangement. */
+  cardPaymentAvailable: boolean;
+}
+
+export interface SetupServiceSettings {
+  event:  { enabled: boolean; priceCents: number; description: string | null };
+  league: { enabled: boolean; priceCents: number; description: string | null };
+}
+
+export interface EventSetupDetails {
+  eventName: string; preferredDate?: string | null; format?: string | null;
+  courseName?: string | null; courseLocation?: string | null; expectedTeams?: number | null;
+  entryFeeCents?: number | null; notes?: string | null;
+}
+export interface LeagueSetupDetails {
+  leagueName: string; format?: string | null; handicapSystem?: string | null;
+  expectedMembers?: number | null; flights?: number | null;
+  seasonStart?: string | null; seasonEnd?: string | null; roundDay?: string | null;
+  holes?: number | null; duesCents?: number | null; notes?: string | null;
+}
+
+export type SetupKind = 'Event' | 'League';
+export type SetupStatus = 'AwaitingPayment' | 'Paid' | 'InProgress' | 'Completed' | 'Cancelled';
+
+export interface SetupRequestAsk {
+  kind: SetupKind; contactPhone: string | null;
+  event: EventSetupDetails | null; league: LeagueSetupDetails | null;
+}
+
+export interface SetupRequest {
+  id: string; orgId: string; orgName: string; kind: SetupKind; status: SetupStatus; title: string;
+  contactName: string; contactEmail: string; contactPhone: string | null;
+  event: EventSetupDetails | null; league: LeagueSetupDetails | null;
+  priceCents: number; paidVia: 'Card' | 'Offline' | 'Waived' | null;
+  eventId: string | null; leagueId: string | null; adminNotes: string | null;
+  createdAt: string; paidAt: string | null; startedAt: string | null; completedAt: string | null; cancelledAt: string | null;
+}
+
+export interface SetupPayment { request: SetupRequest; clientSecret: string | null }
+
+export const setupRequestsApi = {
+  offer:  () => request<SetupOfferResponse>('/api/v1/setup-requests/offer'),
+  list:   () => request<SetupRequest[]>('/api/v1/setup-requests'),
+  get:    (id: string) => request<SetupRequest>(`/api/v1/setup-requests/${id}`),
+  create: (ask: SetupRequestAsk) => request<SetupPayment>('/api/v1/setup-requests', { method: 'POST', body: ask }),
+  pay:    (id: string) => request<SetupPayment>(`/api/v1/setup-requests/${id}/pay`, { method: 'POST' }),
+  confirmPayment: (id: string, paymentIntentId: string) =>
+    request<SetupRequest>(`/api/v1/setup-requests/${id}/confirm-payment`, { method: 'POST', body: { paymentIntentId } }),
+  cancel: (id: string) => request<SetupRequest>(`/api/v1/setup-requests/${id}/cancel`, { method: 'POST' }),
 };
 
 /** Event options a new event starts with (a subset of the event's config). */

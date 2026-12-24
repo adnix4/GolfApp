@@ -118,6 +118,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<SupportSession>     SupportSessions => Set<SupportSession>();
     public DbSet<SupportAction>      SupportActions  => Set<SupportAction>();
     public DbSet<PlatformSetting>    PlatformSettings => Set<PlatformSetting>();
+    public DbSet<SetupRequest>       SetupRequests   => Set<SetupRequest>();
 
     // ── Phase 4: Payments + Auction ────────────────────────────────────────
     public DbSet<StripeCustomer> StripeCustomers => Set<StripeCustomer>();
@@ -449,6 +450,25 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
               .OnDelete(DeleteBehavior.Cascade);
             sa.HasOne(a => a.Session).WithMany().HasForeignKey(a => a.SessionId)
               .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── SETUP REQUESTS (paid setup service) ───────────────────────────
+        modelBuilder.Entity<SetupRequest>(sr =>
+        {
+            sr.Property(r => r.Id).ValueGeneratedNever();
+            sr.Property(r => r.Kind).HasConversion<string>().HasMaxLength(16);
+            sr.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            sr.Property(r => r.PaidVia).HasConversion<string>().HasMaxLength(16);
+            sr.HasIndex(r => new { r.OrgId, r.CreatedAt }).HasDatabaseName("IX_setup_requests_org_id_created_at");
+            sr.HasIndex(r => r.Status).HasDatabaseName("IX_setup_requests_status");
+            sr.HasIndex(r => r.StripePaymentIntentId).HasDatabaseName("IX_setup_requests_stripe_payment_intent_id");
+            sr.HasOne(r => r.Organization).WithMany().HasForeignKey(r => r.OrgId)
+              .OnDelete(DeleteBehavior.Cascade);
+            // Deleting what was built keeps the paid request (and its history).
+            sr.HasOne(r => r.Event).WithMany().HasForeignKey(r => r.EventId)
+              .OnDelete(DeleteBehavior.SetNull);
+            sr.HasOne(r => r.League).WithMany().HasForeignKey(r => r.LeagueId)
+              .OnDelete(DeleteBehavior.SetNull);
         });
 
         // ── STRIPE CUSTOMER ───────────────────────────────────────────────

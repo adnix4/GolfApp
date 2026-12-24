@@ -1934,3 +1934,78 @@ public class PlatformSetting
     [MaxLength(450)]
     public string? UpdatedByUserId { get; set; }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SetupRequest — an organization pays the GFP team to set up an event or a
+// league for it (Features/SetupRequests). The organizer fills in what they
+// want; the Super Admin builds it inside a support session and marks it done.
+// ─────────────────────────────────────────────────────────────────────────────
+[Table("setup_requests")]
+public class SetupRequest
+{
+    [Column("id")]
+    public Guid Id { get; set; }
+
+    [Column("org_id")]
+    public Guid OrgId { get; set; }
+
+    [Column("kind")]
+    public SetupRequestKind Kind { get; set; }
+
+    [Column("status")]
+    public SetupRequestStatus Status { get; set; } = SetupRequestStatus.AwaitingPayment;
+
+    /// <summary>The organizer who asked; null when the Super Admin entered it for them.</summary>
+    [Column("requested_by_user_id")]
+    [MaxLength(450)]
+    public string? RequestedByUserId { get; set; }
+
+    [Column("contact_name")]
+    [MaxLength(200)]
+    public string ContactName { get; set; } = string.Empty;
+
+    [Column("contact_email")]
+    [MaxLength(256)]
+    public string ContactEmail { get; set; } = string.Empty;
+
+    [Column("contact_phone")]
+    [MaxLength(40)]
+    public string? ContactPhone { get; set; }
+
+    /// <summary>What the organizer asked for (EventSetupDetails / LeagueSetupDetails).</summary>
+    [Column("details", TypeName = "jsonb")]
+    public string DetailsJson { get; set; } = "{}";
+
+    /// <summary>The price when it was requested; a later price change doesn't touch it.</summary>
+    [Column("price_cents")]
+    public int PriceCents { get; set; }
+
+    [Column("paid_via")]
+    public SetupPaymentMethod? PaidVia { get; set; }
+
+    [Column("stripe_payment_intent_id")]
+    [MaxLength(255)]
+    public string? StripePaymentIntentId { get; set; }
+
+    /// <summary>What was built, linked when the request is completed.</summary>
+    [Column("event_id")]
+    public Guid? EventId { get; set; }
+
+    [Column("league_id")]
+    public Guid? LeagueId { get; set; }
+
+    /// <summary>The Super Admin's notes (payment reference, refund, what was done).</summary>
+    [Column("admin_notes")]
+    [MaxLength(2000)]
+    public string? AdminNotes { get; set; }
+
+    [Column("created_at")]   public DateTime  CreatedAt   { get; set; } = DateTime.UtcNow;
+    [Column("paid_at")]      public DateTime? PaidAt      { get; set; }
+    [Column("started_at")]   public DateTime? StartedAt   { get; set; }
+    [Column("completed_at")] public DateTime? CompletedAt { get; set; }
+    [Column("cancelled_at")] public DateTime? CancelledAt { get; set; }
+
+    public Organization Organization { get; set; } = null!;
+    public Event?  Event  { get; set; }
+    public League? League { get; set; }
+}

@@ -16,12 +16,13 @@ import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
 import {
-  eventsApi, teamsApi, playersApi, challengesApi, awardsApi, sponsorsApi, auctionApi, checkoutApi, emailBuilderApi, leagueApi, superAdminApi, scoresApi, defaultsApi,
+  eventsApi, teamsApi, playersApi, challengesApi, awardsApi, sponsorsApi, auctionApi, checkoutApi, emailBuilderApi, leagueApi, superAdminApi, scoresApi, defaultsApi, setupRequestsApi,
   type LeaderboardEntry, type IndividualLeaderboardEntry, type Team, type Player,
   type HoleChallenge, type AwardsResponse, type Sponsor, type AuctionItem, type AuctionSession,
   type FundraisingTotals, type FailedCharge, type CheckoutDeskRow, type EmailBuilderData,
   type EventSummary, type LeagueSummary, type SeasonSummary, type SeasonDashboard,
   type OrgSummary, type AllEventSummary, type OrgDetail, type PlatformDefaults,
+  type SetupOfferResponse, type SetupRequest, type SetupServiceSettings,
 } from '@/lib/api';
 
 export const queryClient = new QueryClient({
@@ -81,6 +82,14 @@ export const superAdminKeys = {
   events: ['super-admin', 'events'] as const,
   org:    (orgId: string) => ['super-admin', 'orgs', orgId] as const,
   defaults: ['super-admin', 'defaults'] as const,
+  setupService:  ['super-admin', 'setup-service'] as const,
+  setupRequests: ['super-admin', 'setup-requests'] as const,
+};
+
+/** The organizer's view of the paid setup service. */
+export const setupKeys = {
+  offer:    ['setup', 'offer'] as const,
+  requests: ['setup', 'requests'] as const,
 };
 
 /** What the create forms open with (the Super Admin's defaults for new events and leagues). */
@@ -338,6 +347,44 @@ export function useSuperAdminDefaults() {
   return useQuery<PlatformDefaults>({
     queryKey:  superAdminKeys.defaults,
     queryFn:   () => superAdminApi.getDefaults(),
+    staleTime: 0,
+  });
+}
+
+/** What the org is offered ("Have GFP set this up"). Organizers only. */
+export function useSetupOffer(enabled: boolean) {
+  return useQuery<SetupOfferResponse>({
+    queryKey:  setupKeys.offer,
+    queryFn:   () => setupRequestsApi.offer(),
+    enabled,
+    staleTime: 60_000,
+    retry:     1,
+  });
+}
+
+/** The org's own setup requests. Organizers only. */
+export function useSetupRequests(enabled: boolean) {
+  return useQuery<SetupRequest[]>({
+    queryKey:  setupKeys.requests,
+    queryFn:   () => setupRequestsApi.list(),
+    enabled,
+    staleTime: 0,
+  });
+}
+
+/** The Super Admin's queue: every request, newest first. */
+export function useAllSetupRequests() {
+  return useQuery<SetupRequest[]>({
+    queryKey:  superAdminKeys.setupRequests,
+    queryFn:   () => superAdminApi.listSetupRequests(),
+    staleTime: 0,
+  });
+}
+
+export function useSetupServiceSettings() {
+  return useQuery<SetupServiceSettings>({
+    queryKey:  superAdminKeys.setupService,
+    queryFn:   () => superAdminApi.getSetupService(),
     staleTime: 0,
   });
 }
