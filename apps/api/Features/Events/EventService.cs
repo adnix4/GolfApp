@@ -63,7 +63,8 @@ public class EventService
         LeaderboardCache? leaderboardCache = null,
         Payments.PaymentsService? payments = null,
         RemoteLogoFetcher? remoteLogos = null,
-        RealTime.IRealTimeService? realTime = null)
+        RealTime.IRealTimeService? realTime = null,
+        Settings.PlatformSettingsService? platformSettings = null)
     {
         _db               = db;
         _logger           = logger;
@@ -72,7 +73,12 @@ public class EventService
         _payments         = payments;
         _remoteLogos      = remoteLogos;
         _realTime         = realTime;
+        _platformSettings = platformSettings;
     }
+
+    /// Optional like the others: without it a new event gets only the config
+    /// its request sends (the behaviour before platform defaults existed).
+    private readonly Settings.PlatformSettingsService? _platformSettings;
 
     /// Optional like the others above, so existing test constructions compile;
     /// without it a status or theme change is simply not pushed (devices still
@@ -120,6 +126,17 @@ public class EventService
 
         var eventCode = await GenerateUniqueEventCodeAsync(ct);
 
+        // The Super Admin's defaults for new events sit under the request's
+        // own config: any key the request sends wins.
+        var config = request.Config;
+        if (_platformSettings is not null)
+        {
+            var defaults = (await _platformSettings.GetDefaultsAsync(ct)).Event.Config;
+            defaults.ThemeOverride = null;
+            if (request.Config is not null) MergeConfig(defaults, request.Config);
+            config = defaults;
+        }
+
         var evt = new Event
         {
             Id         = Guid.NewGuid(),
@@ -131,9 +148,9 @@ public class EventService
             Holes      = request.Holes,
             Status     = EventStatus.Draft,
             StartAt    = request.StartAt,
-            ConfigJson = request.Config is null
+            ConfigJson = config is null
                 ? "{}"
-                : JsonSerializer.Serialize(request.Config,
+                : JsonSerializer.Serialize(config,
                     new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }),
         };
 

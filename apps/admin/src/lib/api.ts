@@ -1087,6 +1087,42 @@ export const superAdminApi = {
 
   signOutEverywhere: (orgId: string, userId: string) =>
     request<void>(`/api/v1/super-admin/organizations/${orgId}/users/${encodeURIComponent(userId)}/sign-out`, { method: 'POST' }),
+
+  getDefaults: () =>
+    request<PlatformDefaults>('/api/v1/super-admin/settings/defaults'),
+
+  /** Only events and leagues created afterwards use these. */
+  saveDefaults: (defaults: PlatformDefaults) =>
+    request<PlatformDefaults>('/api/v1/super-admin/settings/defaults', { method: 'PUT', body: defaults }),
+};
+
+/** Event options a new event starts with (a subset of the event's config). */
+export interface EventDefaultConfig {
+  entryFeeCents?:      number | null;
+  maxHoleScore?:       string | null;
+  bestBallRule?:       string | null;
+  allowWalkUps?:       boolean | null;
+  freeAgentEnabled?:   boolean | null;
+  offlineMode?:        boolean | null;
+  maxTeams?:           number | null;
+  teeIntervalMinutes?: number | null;
+}
+
+/** What new events and leagues start with, set by the Super Admin. */
+export interface PlatformDefaults {
+  event:  { format: string; startType: string; holes: number; config: EventDefaultConfig };
+  league: { format: string; handicapSystem: string; handicapCap: number; maxFlights: number; duesCents: number };
+}
+
+/** Today's built-in starting values: used until the defaults load, or if they can't. */
+export const BUILT_IN_DEFAULTS: PlatformDefaults = {
+  event:  { format: 'Scramble', startType: 'Shotgun', holes: 18, config: {} },
+  league: { format: 'Stableford', handicapSystem: 'Club', handicapCap: 36, maxFlights: 1, duesCents: 0 },
+};
+
+export const defaultsApi = {
+  /** What the Create Event and Create League forms open with. */
+  get: () => request<PlatformDefaults>('/api/v1/defaults'),
 };
 
 export interface CreateAuctionItemPayload {

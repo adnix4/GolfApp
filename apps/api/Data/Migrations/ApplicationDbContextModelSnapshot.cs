@@ -1223,6 +1223,32 @@ namespace GolfFundraiserPro.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GolfFundraiserPro.Api.Domain.Entities.PlatformSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.Property<string>("ValueJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("value");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("platform_settings");
+                });
+
             modelBuilder.Entity("GolfFundraiserPro.Api.Domain.Entities.Player", b =>
                 {
                     b.Property<Guid>("Id")

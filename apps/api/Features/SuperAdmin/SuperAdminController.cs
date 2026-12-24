@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using GolfFundraiserPro.Api.Common.Middleware;
 using GolfFundraiserPro.Api.Data;
+using GolfFundraiserPro.Api.Features.Settings;
 
 namespace GolfFundraiserPro.Api.Features.SuperAdmin;
 
@@ -13,12 +14,13 @@ namespace GolfFundraiserPro.Api.Features.SuperAdmin;
 [Tags("Super Admin")]
 public class SuperAdminController : ControllerBase
 {
-    private readonly ApplicationDbContext _db;
-    private readonly SuperAdminService    _service;
+    private readonly ApplicationDbContext    _db;
+    private readonly SuperAdminService       _service;
+    private readonly PlatformSettingsService _settings;
 
-    public SuperAdminController(ApplicationDbContext db, SuperAdminService service)
+    public SuperAdminController(ApplicationDbContext db, SuperAdminService service, PlatformSettingsService settings)
     {
-        _db = db; _service = service;
+        _db = db; _service = service; _settings = settings;
     }
 
     /// <summary>
@@ -117,6 +119,24 @@ public class SuperAdminController : ControllerBase
         await _service.SignOutEverywhereAsync(GetUserId(), orgId, userId, ct);
         return NoContent();
     }
+
+    // ── SETTINGS: DEFAULTS FOR NEW EVENTS AND LEAGUES ─────────────────────────
+
+    /// <summary>What new events and leagues start with.</summary>
+    [HttpGet("settings/defaults")]
+    [ProducesResponseType(typeof(PlatformDefaultsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PlatformDefaultsDto>> GetDefaults(CancellationToken ct)
+        => Ok(await _settings.GetDefaultsAsync(ct));
+
+    /// <summary>
+    /// Saves the defaults. Only events and leagues created afterwards use
+    /// them; existing ones are untouched.
+    /// </summary>
+    [HttpPut("settings/defaults")]
+    [ProducesResponseType(typeof(PlatformDefaultsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PlatformDefaultsDto>> SaveDefaults(
+        [FromBody] PlatformDefaultsDto request, CancellationToken ct)
+        => Ok(await _settings.SaveDefaultsAsync(request, GetUserId(), ct));
 
     private string GetUserId() =>
         User.FindFirstValue(ClaimTypes.NameIdentifier)

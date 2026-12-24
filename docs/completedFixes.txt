@@ -425,3 +425,19 @@ SA1. SUPER ADMIN SUPPORT CONSOLE (2026-12-24) — the Super Admin could only
      Edge on a throwaway API + admin: 21 checks (lock/unlock, reset link,
      dropdown event and league, audit row, cross-org 404, Exit, ended token,
      notice, phone width).
+SA2. DEFAULTS FOR NEW EVENTS AND LEAGUES (2026-12-24) — every new event
+     started as an 18-hole shotgun Scramble with no options, and every league
+     as a Stableford club league, hard-coded in the forms. The Super Admin's
+     new Settings page (console nav: Organizations, Settings, Help) sets what
+     new events start with (format, start, holes, entry fee, team limit, tee
+     interval, scoring cap, best-ball rule, free agents, walk-ups, offline
+     mode) and new leagues (format, handicap system, cap, flights, dues).
+     Stored in platform_settings (key "defaults", Phase23); built-in values
+     until saved. The organizer's Create Event / Create League forms open
+     with them (GET /api/v1/defaults) and can change anything; the league form
+     gained a Flights field. EventService.CreateAsync lays the default event
+     options under the request's own config (request wins key by key; a theme
+     is never a default); the event form sends a blank fee as 0 when the
+     defaults carry one, so "free" stays free. Existing events and leagues are
+     untouched. Tests: PlatformSettingsServiceTests (6), defaultsForm (5).
+     Driven in Edge on a throwaway API + admin: 22 checks.

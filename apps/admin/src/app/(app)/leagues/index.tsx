@@ -1,13 +1,13 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View, Text, FlatList, Pressable, TextInput, StyleSheet,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme, useClasses, AsyncSection, FormModal, PrimaryButton, MoneyInput, Heading } from '@gfp/ui';
-import { checkNumber, dollarsToCents, NUMBER_LIMITS } from '@gfp/shared-types';
+import { checkNumber, dollarsToCents, centsToDollarsInput, NUMBER_LIMITS } from '@gfp/shared-types';
 import { useQueryClient } from '@tanstack/react-query';
-import { leagueApi } from '@/lib/api';
-import { leagueKeys, useLeagueList } from '@/lib/queries';
+import { leagueApi, BUILT_IN_DEFAULTS, type PlatformDefaults } from '@/lib/api';
+import { leagueKeys, useLeagueList, usePlatformDefaults } from '@/lib/queries';
 import { useResponsive } from '@/lib/responsive';
 import { fontSize, radius, spacing, neutral } from '@gfp/theme';
 
@@ -34,9 +34,23 @@ export default function LeaguesScreen() {
   const [hcSystem, setHcSystem] = useState('Club');
   const [hcCap, setHcCap]       = useState('36');
   const [dues, setDues]         = useState('');
+  const [flights, setFlights]   = useState('1');
   const [saving, setSaving]     = useState(false);
   // Shown inside the form: the screen-level error sits behind the modal.
   const [formError, setFormError] = useState<string | null>(null);
+
+  // The form opens with the Super Admin's defaults for new leagues (or the
+  // built-in ones until they load, or if they can't).
+  const defaultsQuery = usePlatformDefaults(showCreate);
+  const loadedDefaults = defaultsQuery.data;
+  function applyDefaults(d: PlatformDefaults['league']) {
+    setFormat(d.format); setHcSystem(d.handicapSystem);
+    setHcCap(String(d.handicapCap)); setFlights(String(d.maxFlights));
+    setDues(d.duesCents > 0 ? centsToDollarsInput(d.duesCents) : '');
+  }
+  useEffect(() => {
+    if (showCreate) applyDefaults((loadedDefaults ?? BUILT_IN_DEFAULTS).league);
+  }, [showCreate, loadedDefaults]);
 
   const { refetch } = leagueList;
   const load = useCallback(() => {
@@ -49,6 +63,8 @@ export default function LeaguesScreen() {
     // Used to be parseFloat(hcCap) || 36: "abc" became 36 and 99 went to the API unchecked.
     const cap = checkNumber(hcCap, { label: 'Handicap cap', ...NUMBER_LIMITS.handicapIndex, required: true });
     if (cap.error) { setFormError(cap.error); return; }
+    const flightCount = checkNumber(flights, { label: 'Flights', ...NUMBER_LIMITS.leagueFlights, integer: true, required: true });
+    if (flightCount.error) { setFormError(flightCount.error); return; }
     setFormError(null);
     setSaving(true);
     try {
@@ -57,12 +73,12 @@ export default function LeaguesScreen() {
         format,
         handicapSystem: hcSystem,
         handicapCap: cap.value!,
+        maxFlights: flightCount.value!,
         duesCents: dollarsToCents(dues),
       });
       setShowCreate(false);
       setFormError(null);
-      setName(''); setFormat('Stableford'); setHcSystem('Club');
-      setHcCap('36'); setDues('');
+      setName('');
       await queryClient.invalidateQueries({ queryKey: leagueKeys.all });
     } catch (e: unknown) {
       setFormError((e as Error).message);
@@ -179,6 +195,18 @@ export default function LeaguesScreen() {
                   placeholderTextColor={neutral.placeholder}
                 />
               </View>
+              <View style={styles.half}>
+                <Text style={c.fieldLabel}>Flights</Text>
+                <TextInput
+                  accessibilityLabel="Flights"
+                  style={c.input}
+                  value={flights} onChangeText={setFlights} keyboardType="number-pad"
+                  placeholderTextColor={neutral.placeholder}
+                />
+              </View>
+            </View>
+
+            <View style={styles.row}>
               <View style={styles.half}>
                 <Text style={c.fieldLabel}>Dues ($)</Text>
                 <MoneyInput accessibilityLabel="Dues, dollars"

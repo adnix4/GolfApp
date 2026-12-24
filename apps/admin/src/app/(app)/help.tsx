@@ -148,7 +148,8 @@ const SETTINGS_ITEMS = [
   'Update your organization profile — name, logo, and mission statement — and brand colors from the Settings nav item.',
   'The org-level theme is the default for all events; each event\'s Settings tab can override it.',
   'Invite other Organizers or Event Staff from Team Members on the Settings page.',
-  'Super Admins see an Organizations panel listing every organization and its events.',
+  'Super Admins see every organization with a login under Organizations. Open one to work in its events and leagues (a purple banner shows whose account it is, and every change is logged), or help its organizers sign in: unlock, reset link, sign out everywhere.',
+  "The Super Admin's Settings page sets what new events and leagues start with. Organizers can still change any of it when they create one.",
 ];
 
 const STAFF_ITEMS = [

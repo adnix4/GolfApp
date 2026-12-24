@@ -117,6 +117,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<OrgInvite>          OrgInvites    => Set<OrgInvite>();
     public DbSet<SupportSession>     SupportSessions => Set<SupportSession>();
     public DbSet<SupportAction>      SupportActions  => Set<SupportAction>();
+    public DbSet<PlatformSetting>    PlatformSettings => Set<PlatformSetting>();
 
     // ── Phase 4: Payments + Auction ────────────────────────────────────────
     public DbSet<StripeCustomer> StripeCustomers => Set<StripeCustomer>();

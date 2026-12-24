@@ -1,4 +1,4 @@
-import { memo, useCallback, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import {
   View, Text, Pressable, FlatList, TextInput,
   StyleSheet, ActivityIndicator,
@@ -9,15 +9,15 @@ import {
   FORMAT_OPTIONS, FORMAT_LABELS, FORMAT_HINTS,
   START_OPTIONS, START_LABELS, START_HINTS,
   HOLES_OPTIONS,
-  formatDate,
+  formatDate, centsToDollarsInput,
 } from '@gfp/shared-types';
-import { eventsApi, type EventSummary, type CreateEventPayload } from '@/lib/api';
+import { eventsApi, BUILT_IN_DEFAULTS, type EventSummary, type CreateEventPayload, type PlatformDefaults } from '@/lib/api';
 import { pickerValuesToIso, toPickerDate, validatePickerDateTime } from '@/lib/dateTime';
 import { DateTimePairField } from '@/components/DateTimePairField';
 import { eventStatusColor } from '@/lib/eventStatus';
 import { friendlyApiError } from '@/lib/errors';
 import { useQueryClient } from '@tanstack/react-query';
-import { eventKeys, useEventList } from '@/lib/queries';
+import { eventKeys, useEventList, usePlatformDefaults } from '@/lib/queries';
 import { fontSize, neutral, radius, spacing, status } from '@gfp/theme';
 
 // ── Row component (memoized) ──────────────────────────────────────────────────
@@ -238,9 +238,30 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [touched,     setTouched]     = useState<Record<string, boolean>>({});
 
+  // The form opens with the Super Admin's defaults for new events (or the
+  // built-in ones until they load, or if they can't). Their other options —
+  // scoring cap, free agents, team limit… — are applied by the API on create.
+  const defaultsQuery = usePlatformDefaults(visible);
+  const eventDefaults = (defaultsQuery.data ?? BUILT_IN_DEFAULTS).event;
+  const defaultFeeCents = eventDefaults.config.entryFeeCents ?? 0;
+
+  function applyDefaults(d: PlatformDefaults['event']) {
+    setFormat(d.format);
+    setStartType(d.startType);
+    setHoles(d.holes === 9 ? 9 : 18);
+    const fee = d.config.entryFeeCents ?? 0;
+    setEntryFee(fee > 0 ? centsToDollarsInput(fee) : '');
+  }
+
+  // On open, and again if the defaults arrive after it opened.
+  const loadedDefaults = defaultsQuery.data;
+  useEffect(() => {
+    if (visible) applyDefaults((loadedDefaults ?? BUILT_IN_DEFAULTS).event);
+  }, [visible, loadedDefaults]);
+
   function reset() {
-    setName(''); setFormat('Scramble'); setStartType('Shotgun'); setHoles(18);
-    setStartDate(''); setStartTime(''); setEntryFee('');
+    setName(''); applyDefaults(eventDefaults);
+    setStartDate(''); setStartTime('');
     setSubmitError(null); setFieldErrors({}); setTouched({});
   }
 
@@ -287,7 +308,9 @@ function CreateEventModal({ visible, onClose, onCreated }: CreateEventModalProps
         startType,
         holes,
         ...(startAt ? { startAt } : {}),
-        ...(feeCents > 0 ? { config: { entryFeeCents: feeCents } } : {}),
+        // A blank fee is sent as 0 when the defaults carry one, or the API
+        // would lay the default fee back under the organizer's "free".
+        ...(feeCents > 0 || defaultFeeCents > 0 ? { config: { entryFeeCents: feeCents } } : {}),
       };
       const created = await eventsApi.create(payload);
       reset();

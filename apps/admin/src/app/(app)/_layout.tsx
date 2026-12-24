@@ -5,6 +5,7 @@ import { ErrorFallback, useTheme } from '@gfp/ui';
 import { GfpLogo } from '@/components/GfpLogo';
 import { useAuth } from '@/lib/auth';
 import { useResponsive } from '@/lib/responsive';
+import { activeNavSegment } from '@/lib/navActive';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { fontSize, minTouchTarget, radius, spacing } from '@gfp/theme';
 
@@ -31,13 +32,17 @@ const EVENT_STAFF_NAV = [
   { label: 'Help',   segment: 'help',   href: '/(app)/help'   as const },
 ];
 
+// A segment may be a path ('admin/settings'): the console's pages live under
+// /admin so they never share a route with an org's own pages.
 const SUPER_ADMIN_NAV = [
-  { label: 'Organizations', segment: 'admin', href: '/(app)/admin' as const },
-  { label: 'Help',          segment: 'help',  href: '/(app)/help'  as const },
+  { label: 'Organizations', segment: 'admin',          href: '/(app)/admin'          as const },
+  { label: 'Settings',      segment: 'admin/settings', href: '/(app)/admin/settings' as const },
+  { label: 'Help',          segment: 'help',           href: '/(app)/help'           as const },
 ];
 
 /** The top-level pages the Super Admin console itself has. */
-const SUPER_ADMIN_SEGMENTS = new Set(SUPER_ADMIN_NAV.map(item => item.segment));
+const SUPER_ADMIN_SEGMENTS = new Set(SUPER_ADMIN_NAV.map(item => item.segment.split('/')[0]));
+
 
 /**
  * Shown above every screen while the Super Admin works inside an org, so it
@@ -100,6 +105,7 @@ export default function AppLayout() {
   // The Super Admin outside a support session has only the console pages;
   // an org page left open when a session ends goes back to the console.
   const topRoute = segments.filter(seg => !String(seg).startsWith('('))[0] as string | undefined;
+  const activeSegment = activeNavSegment(navItems, routeSegments as string[]);
   useEffect(() => {
     if (isSuperAdmin && topRoute && !SUPER_ADMIN_SEGMENTS.has(topRoute)) router.replace('/(app)/admin' as any);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- expo-router's router is a module singleton
@@ -145,7 +151,7 @@ export default function AppLayout() {
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topNav}>
             {navItems.map(item => {
-              const isActive = segments.includes(item.segment as never);
+              const isActive = item.segment === activeSegment;
               return (
                 <Pressable
                   key={item.href}
@@ -185,7 +191,7 @@ export default function AppLayout() {
 
         <View style={styles.nav}>
           {navItems.map(item => {
-            const isActive = segments.includes(item.segment as never);
+            const isActive = item.segment === activeSegment;
             return (
               <Pressable
                 key={item.href}
