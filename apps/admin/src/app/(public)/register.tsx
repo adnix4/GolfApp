@@ -132,7 +132,10 @@ export default function RegisterScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Pressable accessibilityRole="link"
-          onPress={() => router.push('/(public)/' as any)} style={styles.backBtn}>
+          // "/" is the dashboard (app/index.tsx), which only bounced a signed-out
+          // visitor on to sign in; go back, or straight to sign in.
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/login'))}
+          style={styles.backBtn}>
           <Text style={[styles.backText, { color: theme.colors.primary }]}>← Back</Text>
         </Pressable>
         <View style={styles.logoRow}>

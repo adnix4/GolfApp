@@ -14,6 +14,7 @@ import {
 import { eventsApi, setupRequestsApi, BUILT_IN_DEFAULTS, type EventSummary, type CreateEventPayload, type PlatformDefaults } from '@/lib/api';
 import { eventPrefill } from '@/lib/setupForm';
 import { SetupServiceBar } from '@/components/SetupServiceBar';
+import { useAuth } from '@/lib/auth';
 import { pickerValuesToIso, toPickerDate, validatePickerDateTime } from '@/lib/dateTime';
 import { DateTimePairField } from '@/components/DateTimePairField';
 import { eventStatusColor } from '@/lib/eventStatus';
@@ -113,6 +114,9 @@ export default function EventsScreen() {
   const error = actionError
     ?? (eventList.error ? (eventList.error.message || 'Failed to load events.') : null);
   const [showCreate, setShowCreate] = useState(false);
+  // Creating events is OrgAdmin-only on the API; staff got a form that ended in an error.
+  const { user } = useAuth();
+  const canCreate = user?.role === 'OrgAdmin';
   const [openingReg, setOpeningReg] = useState<string | null>(null); // eventId being advanced
 
   // The Super Admin building a requested event arrives with ?setup=<request id>
@@ -186,12 +190,14 @@ export default function EventsScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Heading level={1} style={[styles.title, { color: theme.colors.primary }]}>Events</Heading>
-        <PrimaryButton
-          label="+ New Event"
-          size="sm"
-          onPress={() => setShowCreate(true)}
-          accessibilityLabel="Create new event"
-        />
+        {canCreate && (
+          <PrimaryButton
+            label="+ New Event"
+            size="sm"
+            onPress={() => setShowCreate(true)}
+            accessibilityLabel="Create new event"
+          />
+        )}
       </View>
 
       <SetupServiceBar kind="Event" />
@@ -199,7 +205,9 @@ export default function EventsScreen() {
       <AsyncSection
         loading={loading}
         error={error}
-        empty={events.length === 0 ? 'No events yet. Create your first event to get started.' : null}
+        empty={events.length === 0
+          ? (canCreate ? 'No events yet. Create your first event to get started.' : 'No events yet. Events your organization creates appear here.')
+          : null}
         onRetry={load}
       >
         <FlatList

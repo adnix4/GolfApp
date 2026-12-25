@@ -95,7 +95,10 @@ export default function JoinScreen() {
   function continueWithCode() {
     const code = eventCode.trim().toUpperCase();
     if (!code) { setError('Enter an event code first.'); return; }
-    setSelected(null);
+    // A typed code for a listed event selects it, so the event card and
+    // "Not registered yet? Sign up" show just as when it is picked from the
+    // list. Draft (test-mode) events are not listed and join by code alone.
+    setSelected(events.find(e => e.eventCode.toUpperCase() === code) ?? null);
     setError(null);
     setStep('join');
   }

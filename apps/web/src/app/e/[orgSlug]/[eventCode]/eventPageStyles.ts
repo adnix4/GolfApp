@@ -56,12 +56,15 @@ export function buildThemeCss(themeJson: string | null | undefined): string {
 export const gridCss = `
   .gfp-grid {
     display: grid;
-    grid-template-columns: 1fr 288px;
+    /* minmax(0, …): a plain 1fr never shrinks below its widest child, so the
+       leaderboard table pushed the page past a phone screen instead of
+       scrolling inside its own wrapper. */
+    grid-template-columns: minmax(0, 1fr) 288px;
     gap: 1.25rem;
     align-items: start;
   }
   @media (max-width: 740px) {
-    .gfp-grid { grid-template-columns: 1fr; }
+    .gfp-grid { grid-template-columns: minmax(0, 1fr); }
   }
   @keyframes gfp-live-pulse {
     0%, 100% { opacity: 1; transform: scale(1); }

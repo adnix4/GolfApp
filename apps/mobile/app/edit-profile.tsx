@@ -17,6 +17,8 @@ export default function EditProfileScreen() {
   const theme   = useTheme();
   const c       = useClasses();
   const router  = useRouter();
+  // With no history (a reload on the web build) go to the Team tab, where this opens from.
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/team'));
   const { session, setSession } = useSession();
   const player  = session?.player;
 
@@ -77,7 +79,7 @@ export default function EditProfileScreen() {
         await setSession(updatedSession);
       }
 
-      router.back();
+      goBack();
     } catch (e: unknown) {
       notifyFailure("Couldn't save your profile", e);
     } finally {
@@ -89,7 +91,7 @@ export default function EditProfileScreen() {
     <SafeAreaView style={c.screen}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: theme.colors.surface, borderBottomColor: '#e0e0e0' }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back">
+        <Pressable onPress={goBack} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={theme.colors.primary} />
         </Pressable>
         <Heading level={1} style={[styles.headerTitle, { color: theme.colors.primary }]}>Edit Profile</Heading>
