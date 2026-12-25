@@ -109,6 +109,8 @@ export default function LoginScreen() {
 
         {/* problemList D21: there was no way back in from a forgotten password. */}
         <AuthLink label="Forgot password?" onPress={() => router.push('/(auth)/forgot-password')} />
+        {/* An organizer who lands here without an account had no way to make one. */}
+        <AuthLink label="New organizer? Create an account" onPress={() => router.push('/(public)/register' as any)} />
       </KeyboardAvoidingView>
     </View>
   );

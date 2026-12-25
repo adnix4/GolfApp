@@ -40,7 +40,14 @@ export default function LeaderboardCard({
         <h2 style={s.cardTitle}>Leaderboard</h2>
         <div style={s.cardHeaderRight}>
           {status === 'completed' && (
-            <span style={s.completedBadge}>Final</span>
+            <>
+              <span style={s.completedBadge}>Final</span>
+              {/* The results board (and its TV mode, which shows the winners)
+                  stays useful at the banquet, after the live banner is gone. */}
+              <a href={`/e/${orgSlug}/${eventCode}/scores`} style={s.liveLink}>
+                Results board →
+              </a>
+            </>
           )}
           {['active', 'scoring'].includes(status) && (
             <a href={`/e/${orgSlug}/${eventCode}/scores`} style={s.liveLink}>

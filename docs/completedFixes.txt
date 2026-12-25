@@ -472,8 +472,23 @@ DOC1. HELP PAGES AND README MATCH THE PROGRAM (2026-12-24) — walked against
      support sessions, Logins help, Setup requests, Settings defaults and the
      setup-service offer). Event Help: entry fee per golfer and card payment at
      registration; Registration tab fee buttons; how each format counts the
-     team score and the per-hole cap. Scorer Help: the tab is "League Preview";
-     the per-hole cap; paying the entry fee at sign-up. README: who uses which
+     team score and the per-hole cap. Scorer Help: the per-hole cap;
+     paying the entry fee at sign-up. README: who uses which
      app, migrations to Phase24 and what Phase20-24 added, real clone URL,
      SUPER_ADMIN_* and optional Stripe keys, a Super Admin console section,
      storage, and a Documentation table linking docs/ and the in-app help.
+
+NAV1. NAVIGATION AUDIT: EVERY PAGE HAS A WAY BACK (2026-12-24) — crawled the
+     admin as organizer, event staff, league organizer, Super Admin and
+     signed out; the web app at desktop and phone width; the scorer app on
+     the Android emulator. Fixed: admin sign-in links to "Create an account",
+     and sign-up's Back goes to sign in (it bounced through the dashboard);
+     league and season "← Back" fall back to the parent page on a fresh load;
+     event staff no longer see "+ New Event" (OrgAdmin-only on the API).
+     Scorer: auction checkout has "← Back to Auction" and clears the status
+     bar; the Scorecard QR screen has a Back that records no handover; Edit
+     Profile falls back to the Team tab; typing a listed event's code selects
+     it, so "Not registered yet? Sign up" shows; the Help tab is "League"
+     again (the tab bar's label). Web: the event page no longer runs wider
+     than a phone (grid column minmax(0, 1fr)); a Completed event links to its
+     results board; the 404 says "Page Not Found" for any address.

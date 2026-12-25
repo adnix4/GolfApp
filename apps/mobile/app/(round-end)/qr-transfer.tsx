@@ -37,6 +37,12 @@ export default function QrTransferScreen() {
   // read-only card after the round). With nothing to go back to (the page was
   // reloaded here, or opened from a link) back() did nothing and logged
   // GO_BACK, leaving the golfer stuck on the QR, so land on the scorecard.
+  // Leaving without a scan: no handover is recorded (handleScanned records one).
+  function handleBack() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/scorecard');
+  }
+
   async function handleScanned() {
     if (handingOver) return;
     setHandingOver(true);
@@ -104,6 +110,9 @@ export default function QrTransferScreen() {
       <StatusBar style="light" />
       {/* ── HEADER ── */}
       <View style={styles.header}>
+        <Pressable onPress={handleBack} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
+          <Text style={styles.backText}>← Back</Text>
+        </Pressable>
         <Heading level={1} style={styles.headerTitle}>Scorecard QR</Heading>
         <Text style={styles.headerSub} numberOfLines={clamp(1)}>{session.team.name}</Text>
       </View>
@@ -202,6 +211,8 @@ const styles = StyleSheet.create({
     alignItems:        'center',
   },
   headerTitle: { fontSize: fontSize.xxl, fontWeight: '800', color: '#fff' },
+  backBtn:     { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  backText:    { fontSize: fontSize.md, fontWeight: '700', color: '#fff' },
   headerSub:   { fontSize: fontSize.sm, color: 'rgba(255,255,255,0.6)', marginTop: spacing[1] },
 
   qrContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },

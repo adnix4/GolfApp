@@ -99,7 +99,8 @@ export default function LeagueDetailScreen() {
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.surface }]}>
       <View style={[styles.header, { borderBottomColor: theme.colors.accent }]}>
-        <Pressable accessibilityRole="button" onPress={() => router.back()}>
+        {/* A bookmarked or reloaded page has no history: go to the league list. */}
+        <Pressable accessibilityRole="button" onPress={() => (router.canGoBack() ? router.back() : router.replace('/(app)/leagues'))}>
           <Text style={{ color: theme.actionText, fontSize: fontSize.lg }}>← Back</Text>
         </Pressable>
         <Heading level={1} style={[styles.title, { color: theme.colors.primary }]}>Seasons</Heading>

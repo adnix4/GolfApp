@@ -16,6 +16,7 @@ import {
   View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, useClasses, Heading, GlyphText } from '@gfp/ui';
 import { useSession } from '@/lib/session';
 import { fetchMyCheckout, confirmMyCheckout, type CheckoutCartDto } from '@/lib/api';
@@ -93,13 +94,22 @@ export default function AuctionCheckoutScreen() {
   );
 
   const won = cart?.lines ?? [];
+  // The stack hides headers, so the screen brings its own way out (an iPhone
+  // has no system Back button). With no history — opened from a notification
+  // or a reload — it goes to the Auction tab.
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/auction'));
 
   return (
+    // Safe area: the stack has no header, so without it the title ran under the status bar.
+    <SafeAreaView style={c.screen} edges={['top']}>
     <ScrollView
       style={c.screen}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
     >
+      <Pressable onPress={goBack} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back to Auction" hitSlop={8}>
+        <Text style={[styles.backText, { color: theme.colors.primary }]}>← Back to Auction</Text>
+      </Pressable>
       <Heading level={1} style={[c.title, styles.title]}>
         {won.length === 0 ? 'Auction checkout' : `${checkoutHeadline(won)}!`}
       </Heading>
@@ -174,12 +184,15 @@ export default function AuctionCheckoutScreen() {
         </>
       )}
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   content: { padding: spacing[5], paddingBottom: spacing[12] },
   title:   { marginBottom: spacing[4] },   // over c.title
+  backBtn: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginBottom: spacing[2] },
+  backText: { fontSize: fontSize.md, fontWeight: '700' },
   empty:   { fontSize: fontSize.lg, lineHeight: 21 },
 
   line:       { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[3], borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.08)' },

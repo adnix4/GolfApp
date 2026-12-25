@@ -392,7 +392,8 @@ export default function SeasonDashboardScreen() {
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.surface }]}>
       <View style={[styles.header, { borderBottomColor: theme.colors.accent }]}>
-        <Pressable accessibilityRole="button" onPress={() => router.back()}>
+        {/* With no history (bookmark, reload) go up to the league's seasons. */}
+        <Pressable accessibilityRole="button" onPress={() => (router.canGoBack() ? router.back() : router.replace(`/(app)/leagues/${id}` as any))}>
           <Text style={{ color: theme.actionText }}>← Back</Text>
         </Pressable>
         <Heading level={1} style={[styles.title, { color: theme.colors.primary }]} numberOfLines={1}>
