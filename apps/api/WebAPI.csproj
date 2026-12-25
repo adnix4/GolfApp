@@ -83,9 +83,9 @@
 
   <ItemGroup>
     <!-- ── SWAGGER ── -->
-    <PackageReference Include="AWSSDK.S3" Version="4.1.4.4" />
+    <PackageReference Include="AWSSDK.S3" Version="4.1.100.2" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.16" />
-    <PackageReference Include="StackExchange.Redis" Version="2.13.23" />
+    <PackageReference Include="StackExchange.Redis" Version="2.13.26" />
     <PackageReference Include="Stripe.net" Version="45.14.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="9.0.6" />
 
@@ -128,7 +128,7 @@
     <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.1" />
 
     <!-- ── QR CODES ── -->
-    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="QRCoder" Version="1.10.0" />
 
     <!-- ── PDF GENERATION ── -->
     <PackageReference Include="QuestPDF" Version="2024.12.3" />
