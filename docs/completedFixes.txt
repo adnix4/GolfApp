@@ -491,4 +491,6 @@ NAV1. NAVIGATION AUDIT: EVERY PAGE HAS A WAY BACK (2026-12-24) — crawled the
      it, so "Not registered yet? Sign up" shows; the Help tab is "League"
      again (the tab bar's label). Web: the event page no longer runs wider
      than a phone (grid column minmax(0, 1fr)); a Completed event links to its
-     results board; the 404 says "Page Not Found" for any address.
+     results board; the 404 says "Page Not Found" for any address. Follow-up:
+     deleted the admin's old landing page, (public)/index.tsx, which no link
+     reached because the root address redirects to Events.
