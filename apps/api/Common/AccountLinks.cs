@@ -23,14 +23,19 @@ public static class AccountLinks
     }
 
     /// <summary>
-    /// Base URL of the public Next.js site, for links golfers open: the join
-    /// nudge, reminders and team invite links. WEB_BASE_URL when set; otherwise
-    /// the local dev server, so a dev environment still produces clickable links.
+    /// Base URL of the public Next.js site, for every link golfers open: the
+    /// join nudge, reminders, team invites, QR codes and email ads. APP_BASE_URL
+    /// when set, then WEB_BASE_URL (its older name; appsettings.Development.json
+    /// points it at the local web app), then the planned domain, so a deployed
+    /// API with neither set never sends a golfer to localhost.
     /// </summary>
-    public static string WebBaseUrl(IConfiguration config) =>
-        config["WEB_BASE_URL"] is { Length: > 0 } configured
-            ? configured.TrimEnd('/')
-            : "http://localhost:3000";
+    public static string WebBaseUrl(IConfiguration config)
+    {
+        foreach (var key in new[] { "APP_BASE_URL", "WEB_BASE_URL" })
+            if (!string.IsNullOrWhiteSpace(config[key]))
+                return config[key]!.Trim().TrimEnd('/');
+        return "https://golffundraiser.pro";
+    }
 
     /// <summary>A new unguessable link token: 32 random bytes, base64url.</summary>
     public static string NewToken() =>

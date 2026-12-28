@@ -98,7 +98,7 @@ public class TeamServiceTests
         {
             TeamName = "Local", MaxPlayers = 4, Players = new() { P("Capt") },
         });
-        Assert.StartsWith("http://localhost:3000/e/acme/GALA0001/join?token=", res.InviteUrl);
+        Assert.StartsWith("https://golffundraiser.pro/e/acme/GALA0001/join?token=", res.InviteUrl);
     }
 
     [Fact]

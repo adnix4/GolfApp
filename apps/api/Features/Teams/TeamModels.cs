@@ -24,7 +24,7 @@
 //
 // INVITE TOKEN FLOW:
 //   1. Captain registers (Mode 1) → team created with InviteToken + InviteExpiresAt
-//   2. Captain shares the invite link: {WEB_BASE_URL}/e/{slug}/{code}/join?token={InviteToken}
+//   2. Captain shares the invite link: {APP_BASE_URL}/e/{slug}/{code}/join?token={InviteToken}
 //      (valid until the event starts)
 //   3. Teammate opens link → web opens "Join a Team" and calls
 //      GET /events/{id}/invite?token= to preview the team

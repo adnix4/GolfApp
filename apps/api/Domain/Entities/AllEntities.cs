@@ -1744,7 +1744,7 @@ public class QrCode
     /// Signed token encoded in the QR. Format depends on qr_type:
     ///   player_checkin → HMAC-signed JSON { type, player_id, event_id }
     ///   event_join     → just the event_code (public, no signature needed)
-    ///   donation        → just the event_code
+    ///   other event QRs → event_code-QrType, e.g. GALA0001-Donation
     /// Max 128 chars — QR codes degrade in density above this.
     /// </summary>
     [Column("token")]

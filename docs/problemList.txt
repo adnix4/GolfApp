@@ -45,8 +45,10 @@ P5 — BLOCKED OR DEFERRED (no action available yet)
      D19  dev-loop fixes landed; three follow-ups, one gated on D6
      D7   app-store links — blocked until the listings exist
      D10  card-on-file at check-in — blocked on D1 Stripe activation
-     T4   thin-service tests — TestDataService done 2026-12-21 (T4b);
-          QrService scan/generate and EmailService templates left, low ROI
+     T4   EventService orchestration tests — the thin services are done
+          (T4b, T4c); what's left is low ROI
+     QR1  check-in QR opens a page that doesn't exist — needs a decision on
+          who scans it; no screen generates one yet
 
 ## Standing rules (extracted 2026-08-15)
 These are the durable decisions that came out of completed entries (see
@@ -137,6 +139,13 @@ pilot; each is a decision or a small task.
   (auction checkout, Scorecard QR, Edit Profile, sign-up) were checked on the
   Android emulator only. iPhones have no hardware Back, so they matter most
   there; not seen on iOS (D5).
+- QR1 (found 2026-12-27 while testing QrService): a player check-in QR encodes
+  {web app}/api/v1/pub/qr/scan?token=…, but that route is on the API, so a
+  phone camera gets the web app's 404. Pointing it at API_PUBLIC_URL would
+  show raw JSON, and since the scan is a GET, a link preview could check a
+  golfer in. Decide who scans: staff in the admin (spec Phase 1 §6, no scanner
+  screen exists) or the golfer, on a web page with a button that POSTs. No
+  screen or email produces these QRs today.
 
 ## Deployment path — real-world pilot (2026-07-09)
 Goal: deploy Golf Fundraiser Pro for a real-world test event. Ordered phases;
@@ -587,17 +596,10 @@ AX6. DEVICE PASS (MCAG 4.1.1, 3.3.2, 2.1.1, 3.1.2-3.1.5, 3.5, 1.1.6, 1.4.4, 2.1.
 ## Test coverage & performance (2026-06-24)
 Captured while filling API test-coverage holes. Mark [x] when done.
 
-[ ] T4. (COVERAGE, low ROI) Thin services. Status 2026-12-21:
-        - TestDataService: covered (TestDataServiceTests, 10) — writing them
-          found the Restrict FK bug fixed as T4b.
-        - PushNotificationService (11 tests, chunking and payload) and
-          EmailBuilderService (5, builder data) have tests; this list was stale.
-        - EmailService: only IsConfigured is tested; template upsert / get /
-          delete and SendTestAsync are not.
-        - QrService: GetAll and the check-in token are covered since 2026-10-24
-          (#125); GenerateAsync and ScanAsync are not. It runs on InMemory,
-          which ignores MaxLength — see D23 for what that hid.
-        Mostly IO / formatting / orchestration — low payoff; defer.
+[ ] T4. (COVERAGE, low ROI) Thin services are covered: TestDataService (T4b),
+        PushNotificationService, EmailBuilderService, and since 2026-12-27
+        QrService and EmailService's templates (T4c). A successful SendGrid
+        send has no test: EmailService builds its own client.
         EventService: partially covered — EventServiceTests now exercises the
         public sponsor read path (GetPublicSponsorsAsync: tier/name ordering,
         hole-number extraction, version pass-through, Draft/Cancelled/unknown →

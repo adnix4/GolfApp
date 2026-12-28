@@ -44,10 +44,9 @@ public class EmailBuilderService
         var org = evt.Organization;
 
         // Web app base for golfer-facing links; API base for images the email
-        // must fetch from us (QR PNG, locally-stored "/uploads/…" logos). In
-        // dev neither is set, so links point at the prod domain placeholder and
-        // images at the local API. See .env.example.
-        var webBase = (_config["APP_BASE_URL"]  ?? "https://golffundraiser.pro").TrimEnd('/');
+        // must fetch from us (QR PNG, locally-stored "/uploads/…" logos). In dev
+        // both point at the local apps. See .env.example.
+        var webBase = Common.AccountLinks.WebBaseUrl(_config);
         var apiBase = (_config["API_PUBLIC_URL"] ?? "http://localhost:5000").TrimEnd('/');
 
         var registrationUrl = $"{webBase}/e/{org.Slug}/{evt.EventCode}";
