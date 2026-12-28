@@ -494,3 +494,9 @@ NAV1. NAVIGATION AUDIT: EVERY PAGE HAS A WAY BACK (2026-12-24) — crawled the
      results board; the 404 says "Page Not Found" for any address. Follow-up:
      deleted the admin's old landing page, (public)/index.tsx, which no link
      reached because the root address redirects to Events.
+
+NAV1a. EVENT STAFF TYPING /leagues SAW "HTTP 403" (2026-12-27) — a new
+     leagues/_layout.tsx tells staff "Only organizers can see and manage
+     leagues" on the list, league and season pages, without calling the API.
+     A failed league list is worded by friendlyApiError. Driven in Edge as
+     staff (no league requests) and as an organizer (unchanged).

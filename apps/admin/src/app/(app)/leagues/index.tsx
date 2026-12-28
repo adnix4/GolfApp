@@ -29,7 +29,7 @@ export default function LeaguesScreen() {
   const loading     = leagueList.isPending;
   const [actionError, setError]     = useState<string | null>(null);
   const error = actionError
-    ?? (leagueList.error ? (leagueList.error.message || 'Failed to load leagues.') : null);
+    ?? (leagueList.error ? friendlyApiError(leagueList.error) : null);
   const [showCreate, setShowCreate] = useState(false);
 
   const [name, setName]         = useState('');
