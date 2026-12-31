@@ -33,7 +33,7 @@ public record QrCodeResponse
     public Guid     Id        { get; init; }
     public Guid     EventId   { get; init; }
     public string   QrType    { get; init; } = string.Empty;
-    /// <summary>The encoded token — event_code for event QRs, HMAC token for player QRs.</summary>
+    /// <summary>The scan token — event_code for join QRs, event_code-QrType for other event QRs, HMAC token for player QRs.</summary>
     public string   Token     { get; init; } = string.Empty;
     public string   SvgData   { get; init; } = string.Empty;
     public DateTime CreatedAt { get; init; }

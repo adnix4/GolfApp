@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using QRCoder;
+using GolfFundraiserPro.Api.Common;
 using GolfFundraiserPro.Api.Common.Middleware;
 using GolfFundraiserPro.Api.Data;
 using GolfFundraiserPro.Api.Domain.Entities;
@@ -44,7 +45,7 @@ public class QrService
         if (evt is null)
             throw new NotFoundException("Event", eventId);
 
-        var baseUrl  = _config["APP_BASE_URL"] ?? "https://golffundraiser.pro";
+        var baseUrl  = AccountLinks.WebBaseUrl(_config);
         var orgSlug  = evt.Organization.Slug;
         var eventCode = evt.EventCode;
 
@@ -57,8 +58,8 @@ public class QrService
         {
             if (type == QrType.PlayerCheckin) continue; // handled separately below
 
-            var (token, url) = BuildEventQrPayload(type, orgSlug, eventCode, baseUrl);
-            var svg = GenerateSvg(url);
+            var token = BuildEventQrToken(type, eventCode);
+            var svg   = GenerateSvg(BuildEventQrUrl(type, orgSlug, eventCode, baseUrl));
 
             // Remove any existing QR of the same type for this event (regenerate)
             var existing = await _db.QrCodes
@@ -114,7 +115,7 @@ public class QrService
         Event evt, Domain.Entities.Player player, CancellationToken ct = default)
     {
         var token = BuildPlayerCheckinToken(player.Id, evt.Id);
-        var url   = $"{_config["APP_BASE_URL"] ?? "https://golffundraiser.pro"}" +
+        var url   = AccountLinks.WebBaseUrl(_config) +
                     $"/api/v1/pub/qr/scan?token={Uri.EscapeDataString(token)}";
         var svg   = GenerateSvg(url);
 
@@ -161,7 +162,7 @@ public class QrService
             .FirstOrDefaultAsync(e => e.EventCode == eventCode.ToUpperInvariant(), ct)
             ?? throw new NotFoundException($"No event found with code '{eventCode}'.");
 
-        var baseUrl = _config["APP_BASE_URL"] ?? "https://golffundraiser.pro";
+        var baseUrl = AccountLinks.WebBaseUrl(_config);
         var url     = $"{baseUrl}/e/{evt.Organization.Slug}/{evt.EventCode}/join";
 
         using var generator = new QRCodeGenerator();
@@ -241,11 +242,15 @@ public class QrService
         if (string.IsNullOrWhiteSpace(token))
             throw new ValidationException("QR token is required.");
 
-        // Try to classify the token by looking it up in the database first
+        // Try to classify the token by looking it up in the database first.
+        // Rows generated before each type had its own token all hold the bare
+        // event code, which means "join".
         var qrCode = await _db.QrCodes
             .Include(q => q.Event)
                 .ThenInclude(e => e.Organization)
-            .FirstOrDefaultAsync(q => q.Token == token, ct);
+            .Where(q => q.Token == token)
+            .OrderByDescending(q => q.QrType == QrType.EventJoin)
+            .FirstOrDefaultAsync(ct);
 
         if (qrCode is null)
         {
@@ -257,65 +262,26 @@ public class QrService
             throw new ValidationException("This QR code is not recognised or has expired.");
         }
 
-        var baseUrl = _config["APP_BASE_URL"] ?? "https://golffundraiser.pro";
-        var slug    = qrCode.Event.Organization.Slug;
-        var code    = qrCode.Event.EventCode;
+        if (qrCode.QrType == QrType.PlayerCheckin)
+            return await HandlePlayerCheckinAsync(token, qrCode.Event, ct);
 
-        return qrCode.QrType switch
+        var baseUrl = AccountLinks.WebBaseUrl(_config);
+        return new QrScanResponse
         {
-            QrType.PlayerCheckin =>
-                await HandlePlayerCheckinAsync(token, qrCode.Event, ct),
-
-            QrType.EventJoin =>
-                new QrScanResponse
-                {
-                    Action      = "redirect",
-                    Success     = true,
-                    Message     = "Redirecting to event registration.",
-                    RedirectUrl = $"{baseUrl}/e/{slug}/{code}",
-                    EventName   = qrCode.Event.Name,
-                },
-
-            QrType.Leaderboard =>
-                new QrScanResponse
-                {
-                    Action      = "redirect",
-                    Success     = true,
-                    Message     = "Redirecting to leaderboard.",
-                    RedirectUrl = $"{baseUrl}/e/{slug}/{code}/leaderboard",
-                    EventName   = qrCode.Event.Name,
-                },
-
-            QrType.Donation =>
-                new QrScanResponse
-                {
-                    Action      = "redirect",
-                    Success     = true,
-                    Message     = "Redirecting to donation page.",
-                    RedirectUrl = $"{baseUrl}/e/{slug}/{code}/donate",
-                    EventName   = qrCode.Event.Name,
-                },
-
-            QrType.HoleChallenge =>
-                new QrScanResponse
-                {
-                    Action      = "redirect",
-                    Success     = true,
-                    Message     = "Redirecting to hole challenge.",
-                    RedirectUrl = $"{baseUrl}/e/{slug}/{code}/challenge/{qrCode.Token}",
-                    EventName   = qrCode.Event.Name,
-                },
-
-            QrType.AppDownload =>
-                new QrScanResponse
-                {
-                    Action      = "redirect",
-                    Success     = true,
-                    Message     = "Redirecting to app download.",
-                    RedirectUrl = "https://golffundraiser.pro/app",
-                },
-
-            _ => throw new ValidationException($"Unknown QR type: {qrCode.QrType}"),
+            Action      = "redirect",
+            Success     = true,
+            Message     = qrCode.QrType switch
+            {
+                QrType.EventJoin     => "Redirecting to event registration.",
+                QrType.Leaderboard   => "Redirecting to leaderboard.",
+                QrType.Donation      => "Redirecting to donation page.",
+                QrType.HoleChallenge => "Redirecting to hole challenge.",
+                QrType.AppDownload   => "Redirecting to app download.",
+                _ => throw new ValidationException($"Unknown QR type: {qrCode.QrType}"),
+            },
+            RedirectUrl = BuildEventQrUrl(
+                qrCode.QrType, qrCode.Event.Organization.Slug, qrCode.Event.EventCode, baseUrl),
+            EventName   = qrCode.Event.Name,
         };
     }
 
@@ -353,40 +319,31 @@ public class QrService
         };
     }
 
+    /// <summary>
+    /// Checks in from a validly signed token that has no stored row. Null when
+    /// the token isn't ours or its golfer is gone. Only the parse is caught: a
+    /// refused check-in ("only available while the event is Active or Scoring")
+    /// must reach the caller, not turn into "not recognised".
+    /// </summary>
     private async Task<QrScanResponse?> TryHandlePlayerCheckinAsync(
         string token, CancellationToken ct)
     {
+        Guid playerId, eventId;
         try
         {
-            var (playerId, eventId) = ParsePlayerCheckinToken(token);
-
-            var player = await _db.Players
-                .Include(p => p.Team)
-                .Include(p => p.Event)
-                .FirstOrDefaultAsync(p => p.Id == playerId && p.EventId == eventId, ct);
-
-            if (player is null) return null;
-
-            var alreadyIn = player.CheckInStatus == Domain.Enums.CheckInStatus.CheckedIn;
-            await _playerService.CheckInByPlayerIdAsync(playerId, eventId, ct);
-
-            return new QrScanResponse
-            {
-                Action     = alreadyIn ? "already_in" : "checked_in",
-                Success    = true,
-                Message    = alreadyIn
-                    ? $"{player.FirstName} {player.LastName} is already checked in."
-                    : $"{player.FirstName} {player.LastName} checked in successfully!",
-                PlayerId   = player.Id,
-                PlayerName = $"{player.FirstName} {player.LastName}",
-                TeamName   = player.Team?.Name,
-                EventName  = player.Event.Name,
-            };
+            (playerId, eventId) = ParsePlayerCheckinToken(token);
         }
-        catch
+        catch (ValidationException)
         {
             return null;
         }
+
+        var evt = await _db.Players
+            .Where(p => p.Id == playerId && p.EventId == eventId)
+            .Select(p => p.Event)
+            .FirstOrDefaultAsync(ct);
+
+        return evt is null ? null : await HandlePlayerCheckinAsync(token, evt, ct);
     }
 
     /// <summary>
@@ -457,19 +414,28 @@ public class QrService
         }
     }
 
-    private static (string token, string url) BuildEventQrPayload(
+    /// <summary>
+    /// The join QR's token is the bare event code; every other type adds its
+    /// name, so a scan can tell a donation QR from a leaderboard one.
+    /// </summary>
+    private static string BuildEventQrToken(QrType type, string eventCode) =>
+        type == QrType.EventJoin ? eventCode : $"{eventCode}-{type}";
+
+    /// <summary>
+    /// The page a QR opens. Each must be a real apps/web route: these get
+    /// printed. Donations and hole contests live on the event page itself, and
+    /// /join offers a phone the app or its store.
+    /// </summary>
+    private static string BuildEventQrUrl(
         QrType type, string orgSlug, string eventCode, string baseUrl)
     {
-        var url = type switch
+        var eventPage = $"{baseUrl}/e/{orgSlug}/{eventCode}";
+        return type switch
         {
-            QrType.EventJoin   => $"{baseUrl}/e/{orgSlug}/{eventCode}",
-            QrType.Leaderboard => $"{baseUrl}/e/{orgSlug}/{eventCode}/leaderboard",
-            QrType.Donation    => $"{baseUrl}/e/{orgSlug}/{eventCode}/donate",
-            QrType.AppDownload => $"{baseUrl}/app",
-            _                  => $"{baseUrl}/e/{orgSlug}/{eventCode}",
+            QrType.Leaderboard => $"{eventPage}/scores",
+            QrType.AppDownload => $"{eventPage}/join",
+            _                  => eventPage,
         };
-
-        return (eventCode, url);
     }
 
     private static string GenerateSvg(string content)

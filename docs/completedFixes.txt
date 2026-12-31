@@ -494,3 +494,25 @@ NAV1. NAVIGATION AUDIT: EVERY PAGE HAS A WAY BACK (2026-12-24) — crawled the
      results board; the 404 says "Page Not Found" for any address. Follow-up:
      deleted the admin's old landing page, (public)/index.tsx, which no link
      reached because the root address redirects to Events.
+
+NAV1a. EVENT STAFF TYPING /leagues SAW "HTTP 403" (2026-12-27) — a new
+     leagues/_layout.tsx tells staff "Only organizers can see and manage
+     leagues" on the list, league and season pages, without calling the API.
+     A failed league list is worded by friendlyApiError. Driven in Edge as
+     staff (no league requests) and as an organizer (unchanged).
+T4c. QR AND EMAIL TEMPLATE TESTS, AND WHAT THEY FOUND (2026-12-27) — tests for
+     QrService generate/scan and EmailService's templates. Fixed: every
+     event-level QR shared the event code as its token, so all but one scanned
+     as another type (now code-Type; old rows read as join); the leaderboard,
+     donation, hole-challenge and app QRs opened web pages that don't exist
+     (now /scores, the event page, and /join); and a check-in refused because
+     the event isn't Active said "not recognised". Scanned on Postgres.
+     Left open: QR1.
+URL1. PRODUCTION EMAILS COULD LINK GOLFERS TO LOCALHOST (2026-12-27) — join
+     and reminder emails and team invites used WEB_BASE_URL, which no deploy
+     doc listed and which fell back to http://localhost:3000 everywhere, while
+     QR codes and email ads used APP_BASE_URL. AccountLinks.WebBaseUrl now
+     serves all of them: APP_BASE_URL, then WEB_BASE_URL, then
+     https://golffundraiser.pro. appsettings.Development.json keeps local
+     links local. DEPLOYMENT.md lists APP_BASE_URL, ADMIN_BASE_URL and
+     API_PUBLIC_URL (still localhost when unset: set it, D3).

@@ -232,7 +232,7 @@ public class EmailService
         _logger.LogInformation("Email '{Subject}' sent to {Email}", subject, toEmail);
     }
 
-    private static string ApplyTokens(string template, Dictionary<string, string> data)
+    internal static string ApplyTokens(string template, Dictionary<string, string> data)
     {
         foreach (var (key, value) in data)
             template = template.Replace($"{{{{{key}}}}}", value, StringComparison.OrdinalIgnoreCase);
