@@ -52,10 +52,11 @@
  * if it fails, no grace is given.
  *
  * Inherited drift: `--assert-pins --base=<ref>` (what CI passes on a pull
- * request) fails only on drift the branch INTRODUCES. Drift already on <ref>,
+ * request, and on a push to main with the commit it replaced) fails only on
+ * drift the change INTRODUCES. Drift already on <ref>,
  * unchanged, is a warning, so Expo publishing a release does not block every
- * unrelated PR until the weekly routine installs it. Without --base (push to
- * main, the daily pin check) every divergence fails. See inheritedFrom().
+ * unrelated PR until the weekly routine installs it. Without --base (the
+ * daily pin check, local runs) every divergence fails. See inheritedFrom().
  * If <ref> cannot be read, every divergence counts as introduced.
  *
  * Network: SDK data comes from api.expo.dev. If it is unreachable the SDK and
@@ -580,7 +581,7 @@ async function main() {
   // With --base, drift that was already on the base branch, unchanged, warns
   // instead of failing (see inheritedFrom in lib/pins.js): a PR should not be
   // blocked by what Expo published since main last moved. Without --base
-  // (push to main, the scheduled pin check, local runs) every divergence counts.
+  // (the scheduled pin check, local runs) every divergence counts.
   let baseError = null;
   if (BASE_REF && divergences.length > 0) {
     let base = null;

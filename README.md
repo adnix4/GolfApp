@@ -298,8 +298,8 @@ cd ../apps/api && dotnet ef database update
 
 | Workflow | Trigger | Action |
 |---|---|---|
-| `ci.yml` | Every PR + push to main | Lint, type-check, JS unit tests, .NET build + tests, Metro web-bundle builds, e2e harness, production npm + NuGet audits, dependency-pin check (Expo SDK pins and exact platform pins) |
-| `pin-drift.yml` | Daily, on main | Strict Expo SDK pin check, because Expo can change its targets with no commit here |
+| `ci.yml` | Every PR + push to main | Lint, type-check, JS unit tests, .NET build + tests, Metro web-bundle builds, e2e harness (API and browser halves), production npm + NuGet audits (a PR only warns about high npm advisories main already has), dependency-pin check (Expo SDK pins and exact platform pins) |
+| `pin-drift.yml` | Daily, on main | Strict Expo SDK pin check and strict npm + NuGet audits, because Expo targets and security advisories change with no commit here |
 | `deploy-api.yml` | Merge to main (apps/api changed) | Docker build → ghcr.io, then Railway redeploy |
 | `deploy-admin.yml` | Merge to main (apps/admin changed) | EAS Hosting deploy |
 | `eas-build.yml` | Manual or version tag | EAS Build iOS + Android |
