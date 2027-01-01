@@ -28,7 +28,8 @@ export interface QrPayloadInput {
   eventCode: string;
   teamId:    string;
   teamName:  string;
-  deviceId:  string;
+  /** store.getCardId(), never the device ID: a QR can be photographed. */
+  cardId?:   string;
   scores:    QrScore[];
   /** Unix seconds; the screen passes "now". */
   ts:        number;
@@ -39,7 +40,7 @@ export const SPLIT_THRESHOLD = 1200;
 
 function payloadJson(input: QrPayloadInput, scores: QrScore[], part?: number, total?: number): string {
   return JSON.stringify({
-    v: 1, ec: input.eventCode, tid: input.teamId, tn: input.teamName, did: input.deviceId,
+    v: 1, ec: input.eventCode, tid: input.teamId, tn: input.teamName, did: input.cardId,
     ts: input.ts,
     ...(part !== undefined ? { part, total } : {}),
     scores,

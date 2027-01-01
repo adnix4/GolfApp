@@ -61,6 +61,14 @@ public record BatchSyncRequest
     [MaxLength(100)]
     public string DeviceId { get; init; } = "mobile-app";
 
+    /// <summary>
+    /// The ID this phone puts on its scorecard QR. A hole the desk imported from
+    /// that QR is stored under it, so this is how the phone can still correct one.
+    /// Null when the phone couldn't read its storage.
+    /// </summary>
+    [MaxLength(100)]
+    public string? CardId { get; init; }
+
     [Required]
     [MinLength(1)]
     [MaxLength(BatchSyncLimits.MaxScores, ErrorMessage = "Too many scores in one sync; send at most 100.")]

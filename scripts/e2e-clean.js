@@ -555,9 +555,9 @@ async function setupScoringEvent(ctx, format, players) {
            deviceId, sessionToken: join.sessionToken, playerIds: players.map(n => byName[n]), join };
 }
 
-function syncAs(e, scores) {
+function syncAs(e, scores, extra = {}) {
   return api('POST', '/sync/scores', { body: {
-    eventId: e.eventId, teamId: e.teamId, sessionToken: e.sessionToken, deviceId: e.deviceId,
+    eventId: e.eventId, teamId: e.teamId, sessionToken: e.sessionToken, deviceId: e.deviceId, ...extra,
     scores: scores.map((s, i) => ({ putts: 2, clientTimestampMs: Date.now() + i, ...s })),
   }});
 }
@@ -661,7 +661,11 @@ async function phaseQrTransfer(ctx) {
   if (!row || row.holesComplete !== 6 || row.grossTotal !== 26 || row.toPar !== 3) {
     fail('QR import on the board', `expected +3 · 26 · thru 6, got ${JSON.stringify(row)}`);
   }
-  pass("phone's two-part QR card imports and scores", c.dim('6 holes · +3 · 26'));
+  // The phone that showed the card can still correct a hole after the import.
+  const cardId = JSON.parse(Buffer.from(fixture[0], 'base64').toString('utf8')).did;
+  const fix = await syncAs(e, [{ holeNumber: 1, grossScore: 5 }], { cardId });
+  if (fix.accepted !== 1 || fix.conflicts !== 0) fail('QR card corrected by its phone', JSON.stringify(fix));
+  pass("phone's two-part QR card imports, scores and can be corrected", c.dim('6 holes · +3 · 26'));
 }
 
 // D23: the 142-char check-in token 500'd on Postgres's varchar(128) while EF
