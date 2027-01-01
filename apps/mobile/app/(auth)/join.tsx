@@ -28,6 +28,11 @@ function formatEventDate(iso: string | null): string {
   return formatDate(iso, { weekday: 'short', year: undefined });
 }
 
+function resendWaitText(seconds: number): string {
+  const wait = seconds < 90 ? `${seconds} seconds` : `${Math.ceil(seconds / 60)} minutes`;
+  return `The last code we sent still works. Check your spam folder too. You can ask for a new one in ${wait}.`;
+}
+
 export default function JoinScreen() {
   const clamp = useLineClamp();
   const theme  = useTheme();
@@ -51,6 +56,8 @@ export default function JoinScreen() {
   // the first time this device joins with a given email.
   const [verifyCode, setVerifyCode] = useState('');
   const [resent,     setResent]     = useState(false);
+  // Set when the server declined to send another code yet (EA7).
+  const [resendWait, setResendWait] = useState<number | null>(null);
 
   // Free-agent waiting state — stored so "Check Again" can re-poll with same credentials
   const [waitingEventCode, setWaitingEventCode] = useState('');
@@ -143,6 +150,7 @@ export default function JoinScreen() {
         // First join from this device — the server emailed a one-time code.
         setVerifyCode('');
         setResent(false);
+        setResendWait(null);
         setStep('verify');
         return;
       }
@@ -175,10 +183,15 @@ export default function JoinScreen() {
   async function handleResend() {
     setError(null);
     setResent(false);
+    setResendWait(null);
     setJoining(true);
     try {
-      // A join call without a code always issues (and emails) a fresh one.
-      await joinEvent(eventCode.trim().toUpperCase(), email.trim().toLowerCase(), deviceId);
+      // A join call without a code emails a fresh one, unless one just went out.
+      const data = await joinEvent(eventCode.trim().toUpperCase(), email.trim().toLowerCase(), deviceId);
+      if (data.verificationResendSeconds) {
+        setResendWait(data.verificationResendSeconds);
+        return;
+      }
       setVerifyCode('');
       setResent(true);
     } catch (e: unknown) {
@@ -347,11 +360,19 @@ export default function JoinScreen() {
               </View>
             )}
 
+            <LiveRegion message={resendWait && !error ? resendWaitText(resendWait) : null}>
+              {resendWait && !error && (
+                <View style={styles.resentBox}>
+                  <Text style={styles.resentText}>{resendWaitText(resendWait)}</Text>
+                </View>
+              )}
+            </LiveRegion>
+
             <Text style={c.fieldLabel} nativeID="join-verify-code-label">Verification Code</Text>
             <TextInput accessibilityLabel="Verification Code" accessibilityLabelledBy="join-verify-code-label"
               style={[c.inputLg, styles.codeInput]}
               value={verifyCode}
-              onChangeText={v => { setVerifyCode(v.replace(/[^0-9]/g, '')); setResent(false); }}
+              onChangeText={v => { setVerifyCode(v.replace(/[^0-9]/g, '')); setResent(false); setResendWait(null); }}
               placeholder="••••••"
               placeholderTextColor={neutral.placeholder}
               keyboardType="number-pad"

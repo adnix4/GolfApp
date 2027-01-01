@@ -1,4 +1,7 @@
+import { Platform } from 'react-native';
+import { uuid } from 'expo';
 import { getDb } from './db';
+import { clearSessionToken, readSessionToken, writeSessionToken } from './sessionToken';
 import type { JoinEventResponse, PendingScore, PlayerShotEntry, TeamHoleScore } from './api';
 
 const DEVICE_KEY  = 'gfp:deviceId';
@@ -6,13 +9,23 @@ const SESSION_KEY = 'gfp:session';
 
 // ── Device ID ──────────────────────────────────────────────────────────────
 
+// The device ID lets a verified phone rejoin without a new email code, so it has
+// to be unguessable (EA9; it used Math.random). Phones that already have an ID
+// keep it, or every golfer would have to verify again.
+function newDeviceId(): string {
+  if (Platform.OS !== 'web') return `mob-${uuid.v4()}`;
+  // Not crypto.randomUUID: browsers hide it on plain-http pages (a LAN address).
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  return `mob-${Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')}`;
+}
+
 export async function getDeviceId(): Promise<string> {
   const db  = await getDb();
   const row = await db.getFirstAsync<{ value: string }>(
     'SELECT value FROM event_cache WHERE key = ?', [DEVICE_KEY],
   );
   if (row) return row.value;
-  const id = `mob-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const id = newDeviceId();
   await db.runAsync(
     'INSERT INTO event_cache (key, value) VALUES (?, ?)', [DEVICE_KEY, id],
   );
@@ -21,11 +34,15 @@ export async function getDeviceId(): Promise<string> {
 
 // ── Session ────────────────────────────────────────────────────────────────
 
+// The token goes to the secure store and the rest to SQLite (EA10). If the secure
+// store refuses it (or on web), it stays in the row: losing it would sign the
+// golfer out mid-round.
 export async function saveSession(data: JoinEventResponse): Promise<void> {
+  const secured = !!data.sessionToken && await writeSessionToken(data.sessionToken);
   const db = await getDb();
   await db.runAsync(
     'INSERT OR REPLACE INTO event_cache (key, value) VALUES (?, ?)',
-    [SESSION_KEY, JSON.stringify(data)],
+    [SESSION_KEY, JSON.stringify(secured ? { ...data, sessionToken: '' } : data)],
   );
 }
 
@@ -34,12 +51,22 @@ export async function loadSession(): Promise<JoinEventResponse | null> {
   const row = await db.getFirstAsync<{ value: string }>(
     'SELECT value FROM event_cache WHERE key = ?', [SESSION_KEY],
   );
-  return row ? JSON.parse(row.value) : null;
+  if (!row) return null;
+  const saved = JSON.parse(row.value) as JoinEventResponse;
+  if (!saved.sessionToken) {
+    return { ...saved, sessionToken: await readSessionToken() ?? '' };
+  }
+  // Saved by a build that kept the token in the row: move it, keep the session.
+  if (Platform.OS !== 'web') {
+    try { await saveSession(saved); } catch { /* still in the row; next load tries again */ }
+  }
+  return saved;
 }
 
 export async function clearSession(): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM event_cache WHERE key = ?', [SESSION_KEY]);
+  await clearSessionToken();
 }
 
 // ── Pending Scores ─────────────────────────────────────────────────────────
@@ -70,6 +97,62 @@ export async function upsertPendingScore(
       new Date(score.clientTimestampMs).toISOString(),
     ],
   );
+}
+
+// Score writes run one at a time: a retry of an older tap must not land on top of
+// a newer one, and Hole Complete must see every tap before it.
+let scoreWrites: Promise<unknown> = Promise.resolve();
+function inOrder<T>(write: () => Promise<T>): Promise<T> {
+  const run = scoreWrites.then(write);
+  scoreWrites = run.catch(() => {});
+  return run;
+}
+
+// Holes whose latest score never reached SQLite. The row, if there is one, holds
+// an OLDER score, so completing it as it stands would send the wrong number.
+const unsavedHoles = new Set<string>();
+const SAVE_RETRY_MS = 150;
+
+/** Saves a score, retrying once. False: it is only on screen — tell the golfer (EA6). */
+export function saveScore(eventId: string, teamId: string, score: PendingScore): Promise<boolean> {
+  const id = `${teamId}:${score.holeNumber}`;
+  return inOrder(async () => {
+    try {
+      try {
+        await upsertPendingScore(eventId, teamId, score);
+      } catch {
+        await new Promise(r => setTimeout(r, SAVE_RETRY_MS));
+        await upsertPendingScore(eventId, teamId, score);
+      }
+      unsavedHoles.delete(id);
+      return true;
+    } catch {
+      unsavedHoles.add(id);
+      return false;
+    }
+  });
+}
+
+/**
+ * Hole Complete: marks the hole ready to send. `shown` is the score on screen; it
+ * is saved first when the stored row is missing or behind it. False means nothing
+ * will be sent, so the hole must not look done.
+ */
+export function completeStoredHole(
+  eventId: string, teamId: string, holeNumber: number, shown: PendingScore | undefined,
+): Promise<boolean> {
+  const id = `${teamId}:${holeNumber}`;
+  return inOrder(async () => {
+    try {
+      if (!unsavedHoles.has(id) && await markHoleComplete(eventId, teamId, holeNumber)) return true;
+      if (!shown) return false;
+      await upsertPendingScore(eventId, teamId, shown);
+      unsavedHoles.delete(id);
+      return await markHoleComplete(eventId, teamId, holeNumber);
+    } catch {
+      return false;
+    }
+  });
 }
 
 export async function loadPendingScores(
@@ -153,17 +236,19 @@ export async function incrementSyncAttempts(
 }
 
 // Marks a single hole as complete, making it eligible for sync and leaderboard release.
+// False when the hole has no row to mark.
 export async function markHoleComplete(
   eventId:    string,
   teamId:     string,
   holeNumber: number,
-): Promise<void> {
+): Promise<boolean> {
   const db = await getDb();
-  await db.runAsync(
+  const { changes } = await db.runAsync(
     `UPDATE pending_scores SET completed_at = ?
       WHERE event_id = ? AND team_id = ? AND hole_number = ?`,
     [new Date().toISOString(), eventId, teamId, holeNumber],
   );
+  return changes > 0;
 }
 
 // Reopens a completed hole for editing. synced_at is left as is: the server
@@ -341,6 +426,7 @@ export async function clearPendingScores(
     'DELETE FROM pending_scores WHERE event_id = ? AND team_id = ?',
     [eventId, teamId],
   );
+  for (const id of [...unsavedHoles]) if (id.startsWith(`${teamId}:`)) unsavedHoles.delete(id);
 }
 
 // ── Flags (popup "don't show again") ─────────────────────────────────────────

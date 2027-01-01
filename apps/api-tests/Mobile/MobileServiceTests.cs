@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Xunit;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using GolfFundraiserPro.Api.Common;
 using GolfFundraiserPro.Api.Common.Middleware;
 using GolfFundraiserPro.Api.Data;
 using GolfFundraiserPro.Api.Domain.Entities;
@@ -34,8 +36,22 @@ public class MobileServiceTests
         }
     }
 
+    /// <summary>Delivers to a list, so a test can count what reached the golfer.</summary>
+    private sealed class InboxEmail(ApplicationDbContext db, IConfiguration config)
+        : EmailService(db, config, NullLogger<EmailService>.Instance)
+    {
+        public List<string> Sent { get; } = [];
+        public override Task SendTransactionalAsync(
+            string toEmail, string toName, string subject, string htmlBody, CancellationToken ct = default)
+        {
+            Sent.Add(toEmail);
+            return Task.CompletedTask;
+        }
+    }
+
     private sealed class World
     {
+        public InboxEmail? Inbox;
         public ApplicationDbContext Db = null!;
         public MobileService Svc = null!;
         public CapturingRealTime Rt = null!;
@@ -60,7 +76,8 @@ public class MobileServiceTests
         EventStatus status = EventStatus.Scoring,
         bool mintToken = true,
         bool verifiedDevice = true,
-        string? bypassCode = null)
+        string? bypassCode = null,
+        bool emailWorks = false)
     {
         var db = InMemoryDbFactory.Create();
         var rt = new CapturingRealTime();
@@ -73,12 +90,16 @@ public class MobileServiceTests
             .Build();
         // Real EmailService with no SENDGRID_API_KEY — sends throw and MobileService
         // swallows/logs them, which is exactly the dev-environment behavior.
-        var email = new EmailService(db, config, NullLogger<EmailService>.Instance);
+        // emailWorks: true records them instead.
+        var inbox = emailWorks ? new InboxEmail(db, config) : null;
+        var email = inbox ?? new EmailService(db, config, NullLogger<EmailService>.Instance);
         var w = new World
         {
             Db = db, Rt = rt,
             EventId = Guid.NewGuid(), TeamId = Guid.NewGuid(), PlayerId = Guid.NewGuid(),
-            Svc = new MobileService(db, rt, email, config, NullLogger<MobileService>.Instance),
+            Inbox = inbox,
+            Svc = new MobileService(db, rt, email, config, NullLogger<MobileService>.Instance,
+                emailCap: new EmailCapLimiter(new ServiceCollection().BuildServiceProvider(), NullLogger<EmailCapLimiter>.Instance)),
         };
 
         db.Organizations.Add(new Organization { Id = Guid.NewGuid(), Name = "Test Org", Slug = "test" });
@@ -628,6 +649,106 @@ public class MobileServiceTests
                 Email = w.PlayerEmail, VerificationCode = realCode,
             }));
         Assert.Null(w.Db.Players.Single(p => p.Id == w.PlayerId).VerificationCode);
+    }
+
+    // ── EA7: code emails can't be used to flood an inbox ──────────────────────────
+
+    private static Player Golfer(World w) => w.Db.Players.Single(p => p.Id == w.PlayerId);
+
+    /// <summary>Moves the last code email into the past, as waiting does.</summary>
+    private static void LetTimePass(World w, TimeSpan by)
+    {
+        Golfer(w).VerificationExpiresAt -= by;
+        w.Db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task Join_sends_one_code_however_often_it_is_asked_within_a_minute()
+    {
+        var w   = Seed(verifiedDevice: false, emailWorks: true);
+        var ask = new JoinEventRequest { Email = w.PlayerEmail };
+        var first = await w.Svc.JoinAsync(World.Code, ask);
+        var code  = Golfer(w).VerificationCode!;
+        Golfer(w).VerificationAttempts = 3;
+
+        for (var i = 0; i < 5; i++)
+        {
+            var again = await w.Svc.JoinAsync(World.Code, ask);
+            Assert.True(again.VerificationRequired);
+            Assert.InRange(again.VerificationResendSeconds!.Value, 1, 60);
+        }
+
+        Assert.Null(first.VerificationResendSeconds);
+        Assert.Single(w.Inbox!.Sent);
+        Assert.Equal((short)3, Golfer(w).VerificationAttempts); // no fresh guesses
+        var joined = await w.Svc.JoinAsync(World.Code, ask with { VerificationCode = code });
+        Assert.False(joined.VerificationRequired);              // the emailed code still works
+    }
+
+    [Fact]
+    public async Task Join_sends_a_new_code_once_the_minute_has_passed()
+    {
+        var w   = Seed(verifiedDevice: false, emailWorks: true);
+        var ask = new JoinEventRequest { Email = w.PlayerEmail };
+        await w.Svc.JoinAsync(World.Code, ask);
+        LetTimePass(w, TimeSpan.FromSeconds(61));
+
+        var again = await w.Svc.JoinAsync(World.Code, ask);
+
+        Assert.Null(again.VerificationResendSeconds);
+        Assert.Equal(2, w.Inbox!.Sent.Count);
+    }
+
+    [Fact]
+    public async Task Join_makes_a_guesser_wait_for_the_next_code()
+    {
+        var w   = Seed(verifiedDevice: false, emailWorks: true);
+        var ask = new JoinEventRequest { Email = w.PlayerEmail };
+        await w.Svc.JoinAsync(World.Code, ask);
+        var wrong = ask with { VerificationCode = Golfer(w).VerificationCode == "000001" ? "000002" : "000001" };
+        for (var i = 0; i < 6; i++)
+            await Assert.ThrowsAsync<ValidationException>(() => w.Svc.JoinAsync(World.Code, wrong));
+
+        await Assert.ThrowsAsync<ValidationException>(() => w.Svc.JoinAsync(World.Code, ask));
+        Assert.Single(w.Inbox!.Sent);
+
+        LetTimePass(w, TimeSpan.FromSeconds(61));
+        Assert.True((await w.Svc.JoinAsync(World.Code, ask)).VerificationRequired);
+        Assert.Equal(2, w.Inbox!.Sent.Count);
+    }
+
+    [Fact]
+    public async Task Join_stops_emailing_an_address_after_the_hourly_cap()
+    {
+        var w   = Seed(verifiedDevice: false, emailWorks: true);
+        var ask = new JoinEventRequest { Email = w.PlayerEmail };
+        for (var i = 0; i < EmailCapLimiter.JoinCodesPerHour; i++)
+        {
+            await w.Svc.JoinAsync(World.Code, ask);
+            LetTimePass(w, TimeSpan.FromSeconds(61));
+        }
+
+        // The last code is still live, so the golfer can go on and type it.
+        var capped = await w.Svc.JoinAsync(World.Code, ask);
+        Assert.True(capped.VerificationResendSeconds > 60);
+
+        LetTimePass(w, TimeSpan.FromMinutes(10));
+        await Assert.ThrowsAsync<ValidationException>(() => w.Svc.JoinAsync(World.Code, ask));
+        Assert.Equal(EmailCapLimiter.JoinCodesPerHour, w.Inbox!.Sent.Count);
+    }
+
+    [Fact]
+    public async Task Join_allows_an_immediate_resend_when_the_email_failed()
+    {
+        var w   = Seed(verifiedDevice: false); // no SendGrid key: every send throws
+        var ask = new JoinEventRequest { Email = w.PlayerEmail };
+        await w.Svc.JoinAsync(World.Code, ask);
+        var first = Golfer(w).VerificationCode;
+
+        var again = await w.Svc.JoinAsync(World.Code, ask);
+
+        Assert.Null(again.VerificationResendSeconds);
+        Assert.NotEqual(first, Golfer(w).VerificationCode);
     }
 
     [Fact]

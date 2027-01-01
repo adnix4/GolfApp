@@ -266,6 +266,7 @@ public static class ServiceCollectionExtensions
         // Failed-join budget. Singleton because the in-memory fallback (no Redis)
         // must be shared across requests to count anything at all.
         services.AddSingleton<JoinAttemptLimiter>();
+        services.AddSingleton<EmailCapLimiter>(); // same reason
 
         // Leaderboard infra — singletons own per-event coalescing state and the
         // Redis read-through cache. See Features/Events/Leaderboard/.
@@ -623,6 +624,21 @@ public static class ServiceCollectionExtensions
                         PermitLimit = 30,
                         Window      = TimeSpan.FromMinutes(1),
                         QueueLimit  = 0,
+                    }));
+
+            // Public sign-up (EA7) — each call writes players and can email all of
+            // them. Sized for a walk-up desk behind one venue IP: 30 sign-ups a
+            // minute is a full shotgun field in about a minute. A single inbox is
+            // protected by EmailCapLimiter, not by this.
+            options.AddPolicy("register", http =>
+                RateLimitPartition.GetSlidingWindowLimiter(
+                    RateLimitKeys.IpKey(http),
+                    _ => new SlidingWindowRateLimiterOptions
+                    {
+                        PermitLimit       = 30,
+                        Window            = TimeSpan.FromMinutes(1),
+                        SegmentsPerWindow = 6,
+                        QueueLimit        = 0,
                     }));
 
             // Brand-from-website extraction — bounds outbound-fetch abuse (SSRF

@@ -57,6 +57,16 @@ public class MobileService
     /// <summary>How long an emailed join verification code stays valid.</summary>
     private static readonly TimeSpan VerificationCodeTtl = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// Least time between two code emails to one golfer (EA7). Anyone with the
+    /// event code can name a golfer's address here, so an unlimited resend was a
+    /// way to flood an inbox, and each one also gave five fresh guesses.
+    /// </summary>
+    private static readonly TimeSpan VerificationResendCooldown = TimeSpan.FromSeconds(60);
+
+    /// <summary>Per-address ceiling on code emails. Optional, like the limiter above.</summary>
+    private readonly Common.EmailCapLimiter? _emailCap;
+
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -68,7 +78,8 @@ public class MobileService
         EmailService email,
         IConfiguration config,
         ILogger<MobileService> logger,
-        Common.JoinAttemptLimiter? joinLimiter = null)
+        Common.JoinAttemptLimiter? joinLimiter = null,
+        Common.EmailCapLimiter? emailCap = null)
     {
         _db          = db;
         _realTime    = realTime;
@@ -76,6 +87,7 @@ public class MobileService
         _config      = config;
         _logger      = logger;
         _joinLimiter = joinLimiter;
+        _emailCap    = emailCap;
     }
 
     // ── ACTIVE EVENTS LIST ────────────────────────────────────────────────────
@@ -568,7 +580,6 @@ public class MobileService
                         HoleNumber       = pending.HoleNumber,
                         ExistingScore    = current.GrossScore,
                         SubmittedScore   = gross,
-                        ExistingDeviceId = current.DeviceId,
                     });
                     _logger.LogWarning(
                         "Sync conflict: event {EventId} team {TeamId} hole {Hole} " +
@@ -769,7 +780,7 @@ public class MobileService
 
         // This device already proved ownership of the registered email — rejoins
         // and free-agent "Check Again" polling shouldn't re-prompt. (DeviceIds are
-        // app-generated UUIDs held on-device; proportionate, not cryptographic.)
+        // random and held on-device; never return one to another client, EA9.)
         if (!string.IsNullOrEmpty(player.VerifiedDeviceId)
             && player.VerifiedDeviceId == request.DeviceId)
             return null;
@@ -800,11 +811,11 @@ public class MobileService
 
             if (player.VerificationAttempts >= MaxVerificationAttempts)
             {
-                player.VerificationCode      = null;
-                player.VerificationExpiresAt = null;
+                // The expiry stays: it is what times the resend cooldown below.
+                player.VerificationCode = null;
                 await _db.SaveChangesAsync(ct);
                 throw new ValidationException(
-                    "Too many incorrect attempts. Tap Resend to get a new code.");
+                    "Too many incorrect attempts. Wait a minute, then tap Resend to get a new code.");
             }
 
             if (!TokenMatches(player.VerificationCode, provided))
@@ -822,11 +833,36 @@ public class MobileService
             return null;
         }
 
-        // No code supplied — issue a fresh challenge. Always regenerate so
-        // "Resend" invalidates any earlier email.
+        // No code supplied. Within the cooldown nothing is sent and the attempt
+        // count stands; the code already in the golfer's inbox keeps working.
+        var now      = DateTime.UtcNow;
+        var codeLive = !string.IsNullOrEmpty(player.VerificationCode)
+                       && player.VerificationExpiresAt > now
+                       && player.VerificationAttempts < MaxVerificationAttempts;
+        var resendAt = player.VerificationExpiresAt - VerificationCodeTtl + VerificationResendCooldown;
+        if (resendAt > now)
+        {
+            if (!codeLive)
+                throw new ValidationException(
+                    "Too many incorrect attempts. Wait a minute, then tap Resend to get a new code.");
+            return StillWaiting(resendAt.Value - now);
+        }
+
+        if (_emailCap is not null && !await _emailCap.TryTakeAsync(
+                "join-code", player.Email, Common.EmailCapLimiter.JoinCodesPerHour, TimeSpan.FromHours(1)))
+        {
+            _logger.LogWarning(
+                "Join code email cap reached for '{Email}' on event '{Code}'", player.Email, evt.EventCode);
+            if (codeLive) return StillWaiting(player.VerificationExpiresAt!.Value - now);
+            throw new ValidationException(
+                "Several codes were already sent to this email. Please try again in an hour, " +
+                "or ask your event organizer for help.");
+        }
+
+        // Always regenerate so "Resend" invalidates any earlier email.
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
         player.VerificationCode      = code;
-        player.VerificationExpiresAt = DateTime.UtcNow.Add(VerificationCodeTtl);
+        player.VerificationExpiresAt = now.Add(VerificationCodeTtl);
         player.VerificationAttempts  = 0;
         await _db.SaveChangesAsync(ct);
 
@@ -847,6 +883,10 @@ public class MobileService
             _logger.LogError(ex,
                 "Failed to send join verification email to '{Email}' for event '{Code}'",
                 player.Email, evt.EventCode);
+
+            // Nothing reached the inbox, so Resend must work straight away.
+            player.VerificationExpiresAt -= VerificationResendCooldown;
+            await _db.SaveChangesAsync(CancellationToken.None);
         }
 
         _logger.LogInformation(
@@ -867,6 +907,12 @@ public class MobileService
         try { await _joinLimiter.RecordFailureAsync(clientIp); }
         catch (Exception ex) { _logger.LogWarning(ex, "Failed to record join failure for {Ip}", clientIp); }
     }
+
+    private static JoinEventResponse StillWaiting(TimeSpan wait) => new()
+    {
+        VerificationRequired      = true,
+        VerificationResendSeconds = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)),
+    };
 
     private async Task MarkEmailVerifiedAsync(Player player, string deviceId, CancellationToken ct)
     {

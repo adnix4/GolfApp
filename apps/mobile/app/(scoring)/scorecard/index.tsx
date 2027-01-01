@@ -285,7 +285,7 @@ export default function ScorecardScreen() {
     if (!hasShots || isCurrentHoleDone || completing) return;
     setCompleting(true);
     try {
-      await completeHole(currentHoleNumber);
+      if (!await completeHole(currentHoleNumber)) return;
       holeCompleteHaptic();
       // Scramble: the team ball in one. Every other format: any golfer's own
       // ball in one — the aggregate row can't show it (U8).
