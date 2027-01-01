@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# .github/workflows/pin-drift.yml — Daily SDK pin check on main
+# .github/workflows/pin-drift.yml — Daily SDK pin check and audit on main
 # ─────────────────────────────────────────────────────────────────────────────
 #
 # Expo moves SDK targets on its own schedule, with no commit in this repo, so
@@ -11,6 +11,9 @@
 # Drift still inside the 72h cooldown is a warning here too; this fails only
 # once a fix is installable. The weekly routine (Fridays) installs it, or run
 # the fix by hand: see the check's output for the exact targets.
+#
+# The strict production dependency audit runs here too, for the same reason:
+# advisories are published with no commit in this repo.
 # ─────────────────────────────────────────────────────────────────────────────
 
 name: Pin Drift (main)
@@ -38,6 +41,38 @@ jobs:
         uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .node-version
+          package-manager-cache: false   # installs nothing; see ci.yml, dependency-audit
 
       - name: Assert pins strictly (no --base)
         run: npm run check-updates -- --assert-pins
+
+  # Pull requests only WARN about a high advisory main already has (ci.yml,
+  # dependency-audit), so this is what keeps it loud until main has the fix.
+  dependency-audit:
+    name: Dependency Audit on main
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: npm audit, strictly (no --base)
+        run: npm run audit:prod
+
+      - name: Set up .NET 10 SDK
+        if: always()
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: NuGet audit
+        if: always()
+        run: npm run audit:nuget
