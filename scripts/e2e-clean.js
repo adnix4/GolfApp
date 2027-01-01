@@ -391,7 +391,11 @@ function summarise(name, out) {
 
 async function phaseBoot() {
   phase('Boot services');
-  startService('api', 'dotnet', ['run', '--no-build', '--project', 'apps/api/WebAPI.csproj'], ROOT, {
+  // Development logs SQL at Warning, which hides the "Executed DbCommand" lines
+  // phaseJoinCost counts. An argument, not an env var: the key has dots in it,
+  // and a POSIX sh may drop env names like that.
+  startService('api', 'dotnet', ['run', '--no-build', '--project', 'apps/api/WebAPI.csproj',
+    '--', '--Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command=Information'], ROOT, {
     DATABASE_URL: E2E_PG_URL,
     REDIS_URL:    E2E_REDIS_URL,
     STRIPE_WEBHOOK_SECRET: E2E_WHSEC,
@@ -1682,6 +1686,9 @@ async function phaseJoinCost(ctx) {
   // plus the session-token write. A cartesian Include would show far fewer
   // statements but move orders of magnitude more rows, so the ceiling is a
   // regression guard on the OTHER direction — an N+1 creeping in.
+  // A join always reads the event and the player, so 0 means the log is not
+  // showing SQL, not that the join is free. This passed on 0 for weeks.
+  if (used === 0) fail('join cost', 'no SQL statements in the api log — is EF command logging still at Information?');
   if (used > 15) fail('join cost', `${used} SQL statements for one join (expected ≤ 15)`);
   pass('join stays a handful of narrow reads', c.dim(`${used} statements`));
 }
