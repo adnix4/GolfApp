@@ -223,6 +223,25 @@ EA4. A NETWORK DROP SIGNED THE ORGANIZER OUT (2027-01-01) — only a refresh the
 EA5. NO TIMEOUT ON MOBILE REQUESTS (2027-01-01) — reads give up after 20 s,
      writes after 45 s, and background sync always releases its lock. Covered
      by unit tests; not yet seen on a real phone with a weak signal (D5).
+EA6. A FAILED SCORE SAVE WAS HIDDEN (2027-01-01) — saves retry once, then a
+     popup tells the golfer (once per run of failures). Complete Hole saves the
+     score on screen first when the stored one is missing or older, and never
+     shows a hole as done unless it is stored. Score writes run in order.
+     Driven in a browser with storage refusing writes.
+EA7. PUBLIC ENDPOINTS COULD FLOOD INBOXES (2027-01-01) — a join code goes out at
+     most once a minute and 10 times an hour per golfer, and asking again no
+     longer resets the wrong-code count; the app says when to retry and that
+     the last code still works. Public sign-up is limited to 30 a minute per
+     IP, and one address gets at most 5 welcome emails a day (the sign-up
+     itself still succeeds). Common/EmailCapLimiter.cs.
+EA9. DEVICE ID ACTED AS PROOF BUT WAS SHARED (2027-01-01) — gone from the sync
+     conflict response, and new IDs are random (expo's uuid on phones). Existing
+     IDs are kept. The scorecard QR still carries it: see Follow-ups.
+EA10. SESSION TOKEN IN PLAIN STORAGE (2027-01-01) — on phones the token lives in
+     expo-secure-store, readable from the first unlock so background sync works
+     while locked; older sessions move over on first load. If the store
+     refuses it, it stays in SQLite rather than sign the golfer out. Android
+     backup is off. Unit-tested only; needs a real phone (D5).
 
 ## Accessibility audit (2026-11-18 to 11-19)
 

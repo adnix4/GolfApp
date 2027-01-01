@@ -14,6 +14,7 @@ const { mockDb } = vi.hoisted(() => {
 
     runAsync: vi.fn().mockImplementation(async (sql: string, params: unknown[]) => {
       const s = sql.toUpperCase();
+      let changes = 0;
 
       if (s.includes('EVENT_CACHE') && s.includes('INSERT')) {
         kv.set(params[0] as string, params[1] as string);
@@ -40,8 +41,10 @@ const { mockDb } = vi.hoisted(() => {
       } else if (s.includes('PENDING_SCORES') && s.includes('SET COMPLETED_AT')) {
         const [ts, eid, tid, holeNum] = params as [string, string, string, number];
         for (const row of scores.values()) {
-          if (row.event_id === eid && row.team_id === tid && row.hole_number === holeNum)
+          if (row.event_id === eid && row.team_id === tid && row.hole_number === holeNum) {
             (row as Record<string, unknown>).completed_at = ts;
+            changes++;
+          }
         }
 
       } else if (s.includes('PENDING_SCORES') && s.includes('SYNC_ATTEMPTS')) {
@@ -64,6 +67,7 @@ const { mockDb } = vi.hoisted(() => {
           if (row.event_id === eid && row.team_id === tid) scores.delete(k);
         }
       }
+      return { changes };
     }),
 
     getFirstAsync: vi.fn().mockImplementation(async (sql: string, params: unknown[]) => {
@@ -98,6 +102,20 @@ const { mockDb } = vi.hoisted(() => {
   return { mockDb };
 });
 
+const { secure } = vi.hoisted(() => ({
+  secure: { items: new Map<string, string>(), options: [] as unknown[], broken: false },
+}));
+vi.mock('expo-secure-store', () => ({
+  AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 'after-first-unlock',
+  setItemAsync: async (k: string, v: string, o: unknown) => {
+    if (secure.broken) throw new Error('keystore');
+    secure.options.push(o);
+    secure.items.set(k, v);
+  },
+  getItemAsync:    async (k: string) => secure.items.get(k) ?? null,
+  deleteItemAsync: async (k: string) => { secure.items.delete(k); },
+}));
+
 vi.mock('../lib/db', () => ({
   getDb: vi.fn().mockResolvedValue(mockDb),
 }));
@@ -107,7 +125,9 @@ import {
   upsertPendingScore, loadPendingScores, loadUnsyncedScores,
   markHoleComplete, reopenHole, loadCompletedHoleNumbers,
   markScoresSynced, incrementSyncAttempts, clearPendingScores,
+  saveScore, completeStoredHole,
 } from '../lib/store';
+import { __resetSessionTokenCache } from '../lib/sessionToken';
 
 import type { JoinEventResponse } from '../lib/api';
 
@@ -131,6 +151,10 @@ const SCORE = {
 beforeEach(() => {
   mockDb._kv.clear();
   mockDb._scores.clear();
+  secure.items.clear();
+  secure.options.length = 0;
+  secure.broken = false;
+  __resetSessionTokenCache();
   vi.clearAllMocks();
 });
 
@@ -139,7 +163,7 @@ beforeEach(() => {
 describe('getDeviceId', () => {
   it('generates and stores a device ID on first call', async () => {
     const id = await getDeviceId();
-    expect(id).toMatch(/^mob-/);
+    expect(id).toMatch(/^mob-[0-9a-f]{8}-[0-9a-f-]{27}$/);
     expect(mockDb._kv.has('gfp:deviceId')).toBe(true);
   });
 
@@ -147,6 +171,108 @@ describe('getDeviceId', () => {
     const id1 = await getDeviceId();
     const id2 = await getDeviceId();
     expect(id1).toBe(id2);
+  });
+});
+
+describe('getDeviceId on an existing install', () => {
+  it('keeps the old-style ID, so nobody has to verify again (EA9)', async () => {
+    mockDb._kv.set('gfp:deviceId', 'mob-1700000000000-abc123');
+    expect(await getDeviceId()).toBe('mob-1700000000000-abc123');
+  });
+});
+
+// ── Session token storage (EA10) ──────────────────────────────────────────────
+
+describe('session token', () => {
+  const row = () => mockDb._kv.get('gfp:session')!;
+
+  it('is kept out of SQLite and comes back after a restart', async () => {
+    await saveSession(SESSION);
+    expect(row()).not.toContain('tok-1');
+    __resetSessionTokenCache();
+    expect((await loadSession())?.sessionToken).toBe('tok-1');
+  });
+
+  it('can be read while the phone is locked, for background sync', async () => {
+    await saveSession(SESSION);
+    expect(secure.options).toEqual([{ keychainAccessible: 'after-first-unlock' }]);
+  });
+
+  it('moves out of a row saved by an older build without signing out', async () => {
+    mockDb._kv.set('gfp:session', JSON.stringify(SESSION));
+    expect((await loadSession())?.sessionToken).toBe('tok-1');
+    expect(row()).not.toContain('tok-1');
+    __resetSessionTokenCache();
+    expect((await loadSession())?.sessionToken).toBe('tok-1');
+  });
+
+  it('stays in the row when the secure store refuses it', async () => {
+    secure.broken = true;
+    await saveSession(SESSION);
+    __resetSessionTokenCache();
+    expect((await loadSession())?.sessionToken).toBe('tok-1');
+  });
+
+  it('survives a save that carries no token', async () => {
+    await saveSession(SESSION);
+    await saveSession({ ...SESSION, sessionToken: '' });
+    expect((await loadSession())?.sessionToken).toBe('tok-1');
+  });
+
+  it('is deleted with the session', async () => {
+    await saveSession(SESSION);
+    await clearSession();
+    expect(secure.items.size).toBe(0);
+  });
+});
+
+// ── Failed score saves (EA6) ──────────────────────────────────────────────────
+
+describe('when SQLite refuses a score', () => {
+  const fail = (times: number) => {
+    for (let i = 0; i < times; i++) mockDb.runAsync.mockRejectedValueOnce(new Error('disk full'));
+  };
+  const queued = async () => (await loadUnsyncedScores('ev1', 'tm1')).map(s => s.grossScore);
+
+  it('retries once by itself', async () => {
+    fail(1);
+    expect(await saveScore('ev1', 'tm1', SCORE)).toBe(true);
+    expect(await loadPendingScores('ev1', 'tm1')).toHaveLength(1);
+  });
+
+  it('reports the failure, and Hole Complete saves and queues the hole', async () => {
+    fail(2);
+    expect(await saveScore('ev1', 'tm1', SCORE)).toBe(false);
+    expect(await completeStoredHole('ev1', 'tm1', 1, SCORE)).toBe(true);
+    expect(await queued()).toEqual([4]);
+  });
+
+  it('sends the score on screen, not the older one still in the row', async () => {
+    await saveScore('ev1', 'tm1', SCORE);
+    const edited = { ...SCORE, grossScore: 6 };
+    fail(2);
+    expect(await saveScore('ev1', 'tm1', edited)).toBe(false);
+    expect(await completeStoredHole('ev1', 'tm1', 1, edited)).toBe(true);
+    expect(await queued()).toEqual([6]);
+  });
+
+  it('does not report a hole complete when nothing was stored', async () => {
+    expect(await completeStoredHole('ev1', 'tm1', 1, undefined)).toBe(false);
+    fail(2);
+    await saveScore('ev1', 'tm1', SCORE);
+    fail(1);
+    expect(await completeStoredHole('ev1', 'tm1', 1, SCORE)).toBe(false);
+    expect(await queued()).toEqual([]);
+    await completeStoredHole('ev1', 'tm1', 1, SCORE); // leave no unsaved hole for the next test
+  });
+
+  it('keeps the newest of two quick taps when the first has to retry', async () => {
+    fail(1);
+    await Promise.all([
+      saveScore('ev1', 'tm1', SCORE),
+      saveScore('ev1', 'tm1', { ...SCORE, grossScore: 5 }),
+    ]);
+    expect((await loadPendingScores('ev1', 'tm1'))[0].grossScore).toBe(5);
   });
 });
 

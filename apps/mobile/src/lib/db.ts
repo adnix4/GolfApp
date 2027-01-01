@@ -50,7 +50,8 @@ function parseWhere(sql: string, params: unknown[], paramOffset: number) {
   return { test: (r: WebScoreRow) => tests.every(t => t(r)) };
 }
 
-function runScoresSql(sql: string, params: unknown[]): void {
+/** Returns how many rows changed, as expo-sqlite's runAsync does. */
+function runScoresSql(sql: string, params: unknown[]): number {
   const s = sql.trim();
 
   if (/^INSERT(\s+OR\s+REPLACE)?\s+INTO\s+pending_scores/i.test(s)) {
@@ -71,7 +72,7 @@ function runScoresSql(sql: string, params: unknown[]): void {
     const rows = readScoreRows().filter(r => r.id !== row.id); // OR REPLACE
     rows.push(row);
     writeScoreRows(rows);
-    return;
+    return 1;
   }
 
   if (/^UPDATE\s+pending_scores\s+SET\s+/i.test(s)) {
@@ -93,15 +94,18 @@ function runScoresSql(sql: string, params: unknown[]): void {
     });
     const where = parseWhere(s, params, i);
     const rows = readScoreRows();
-    for (const r of rows) if (where.test(r)) sets.forEach(set => set(r));
+    const hits = rows.filter(r => where.test(r));
+    for (const r of hits) sets.forEach(set => set(r));
     writeScoreRows(rows);
-    return;
+    return hits.length;
   }
 
   if (/^DELETE\s+FROM\s+pending_scores/i.test(s)) {
     const where = parseWhere(s, params, 0);
-    writeScoreRows(readScoreRows().filter(r => !where.test(r)));
-    return;
+    const rows = readScoreRows();
+    const kept = rows.filter(r => !where.test(r));
+    writeScoreRows(kept);
+    return rows.length - kept.length;
   }
 
   throw new Error(`webDb: unsupported pending_scores statement on web: ${s}`);
@@ -147,7 +151,7 @@ const webDb = {
     throw new Error(`webDb: unsupported query on web: ${sql}`);
   },
 
-  async runAsync(sql: string, params: unknown[]) {
+  async runAsync(sql: string, params: unknown[]): Promise<{ changes: number }> {
     if (sql.includes('event_cache')) {
       if (sql.trimStart().toUpperCase().startsWith('DELETE')) {
         localStorage.removeItem(`gfp:${params[0]}`);
@@ -155,11 +159,10 @@ const webDb = {
         // INSERT / INSERT OR REPLACE — key is params[0], value is params[1]
         localStorage.setItem(`gfp:${params[0]}`, params[1] as string);
       }
-      return;
+      return { changes: 1 };
     }
     if (sql.includes('pending_scores')) {
-      runScoresSql(sql, params);
-      return;
+      return { changes: runScoresSql(sql, params) };
     }
     throw new Error(`webDb: unsupported statement on web: ${sql}`);
   },

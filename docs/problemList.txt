@@ -28,11 +28,7 @@ P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
      EA8  security headers — before D3 goes public; has a cookie decision
 
 P2 — CORRECTNESS THE ORGANIZER WILL HIT ON THE DAY
-     EA6  a failed score save is hidden from the golfer
-     EA7  public registration and /join can flood inboxes
-     EA9  the device ID skips email verification but is shared
-     EA10 the golfer's session token sits in plain storage
-     Earlier items done (U5, D11).
+     Tier clear (U5, D11, EA6, EA7, EA9, EA10 done).
 
 P3 — PERFORMANCE BEFORE A REAL CROWD
      EA12 bundle size: unused zod, 19 icon fonts, one-file admin
@@ -147,6 +143,13 @@ pilot; each is a decision or a small task.
 [ ] EA2 follow-up, at D3: set TRUST_FORWARDED_HEADERS=true and count the
         proxies in front of the API. Common/TrustedProxy.cs assumes one; with
         two, every golfer looks like one address and shares one rate limit.
+[ ] EA9 follow-up: the scorecard QR (qrPayload.ts) carries the phone's device
+        ID so the desk's import counts as the same phone. Someone who copies it
+        and knows the golfer's email could rejoin as them. Send a hash instead,
+        or stop using the device ID to skip email verification.
+[ ] EA10 follow-up, at D5: on a real iPhone and Android phone, update from the
+        current build and check the golfer stays signed in and that scores
+        still sync with the phone locked.
 
 ## Deployment path — real-world pilot (2026-07-09)
 Goal: deploy Golf Fundraiser Pro for a real-world test event. Ordered phases;
@@ -508,33 +511,7 @@ Work in the batch order below; each batch is one PR with its own tests.
 
 BATCH 1 - P0: done 2027-01-01 (EA1-EA5, see completedFixes.txt)
 
-BATCH 2 - P2, scoring and abuse
-[ ] EA6. A FAILED SCORE SAVE IS HIDDEN (from code)
-        upsertScore in session.tsx swallows a SQLite error and its comment
-        promises a retry that does not exist. Hole Complete then updates no
-        row, shows the hole as done, and never sends it.
-        FIX: retry once, then warn through notify() (never Alert, D12).
-        completeHole re-saves the hole if the update changed no row.
-[ ] EA7. PUBLIC ENDPOINTS CAN FLOOD INBOXES (from code)
-        register/* has only the global limit and team sign-up emails every
-        address. /join sends a new code, and resets the wrong-code count, on
-        every call.
-        FIX: a cooldown per player on resending codes (about 60 s) that keeps
-        the attempt count, plus a registration policy per IP and a cap per
-        address. Size it for a venue sharing one IP.
-[ ] EA9. DEVICE ID ACTS AS PROOF BUT IS SHARED (from code)
-        A matching device ID skips email verification at /join. Sync
-        conflicts return it (ExistingDeviceId) to teammates, and the phone
-        makes it with Math.random.
-        FIX: drop ExistingDeviceId from the response (the app never shows it);
-        create new IDs with expo-crypto randomUUID. Keep existing IDs so
-        nobody has to verify again.
-[ ] EA10. SESSION TOKEN IN PLAIN STORAGE (from code)
-        store.ts keeps the golfer's token in SQLite, and Android backup is on
-        by default.
-        FIX: keep only the token in expo-secure-store and move existing ones
-        on first launch without signing anyone out; web keeps localStorage.
-        Set android.allowBackup false. Pending scores stay in SQLite.
+BATCH 2 - P2: done 2027-01-01 (EA6, EA7, EA9, EA10, see completedFixes.txt)
 
 BATCH 3 - P1, before anything is public
 [ ] EA8. NO SECURITY HEADERS

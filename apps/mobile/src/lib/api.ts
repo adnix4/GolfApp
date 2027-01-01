@@ -136,13 +136,17 @@ export interface JoinEventResponse {
    * Devices that already verified once are remembered and skip this.
    */
   verificationRequired?: boolean;
+  /**
+   * Set when no new code was emailed because one just went out: seconds until
+   * another can be asked for. The last code still works.
+   */
+  verificationResendSeconds?: number | null;
 }
 
 export interface SyncConflictDto {
   holeNumber:      number;
   existingScore:   number;
   submittedScore:  number;
-  existingDeviceId: string;
 }
 
 export interface BatchSyncResponse {

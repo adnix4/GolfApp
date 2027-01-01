@@ -1,6 +1,8 @@
 using Xunit;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using GolfFundraiserPro.Api.Common;
 using GolfFundraiserPro.Api.Common.Middleware;
 using GolfFundraiserPro.Api.Data;
 using GolfFundraiserPro.Api.Domain.Entities;
@@ -54,6 +56,48 @@ public class TeamServiceTests
 
     private static PlayerInput P(string last, string? email = null) =>
         new() { FirstName = "P", LastName = last, Email = email ?? $"{last.ToLower()}@x.com" };
+
+    // ── Welcome email cap (EA7) ─────────────────────────────────────────────────
+
+    private sealed class InboxEmail(ApplicationDbContext db, IConfiguration config)
+        : GolfFundraiserPro.Api.Features.Emails.EmailService(
+            db, config, NullLogger<GolfFundraiserPro.Api.Features.Emails.EmailService>.Instance)
+    {
+        public List<string> Sent { get; } = [];
+        public override bool IsConfigured => true;
+        public override Task SendTransactionalAsync(
+            string toEmail, string toName, string subject, string htmlBody, CancellationToken ct = default)
+        {
+            Sent.Add(toEmail);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task Welcome_emails_to_one_address_stop_at_the_daily_cap()
+    {
+        var c      = Build(status: EventStatus.Registration);
+        var config = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["JWT_SECRET"] = "test-secret" }).Build();
+        var inbox  = new InboxEmail(c.Db, config);
+        var cap    = new EmailCapLimiter(
+            new Microsoft.Extensions.DependencyInjection.ServiceCollection().BuildServiceProvider(),
+            NullLogger<EmailCapLimiter>.Instance);
+        var svc    = new TeamService(c.Db, config,
+            new PaymentsService(c.Db, config, NullLogger<PaymentsService>.Instance),
+            new NullRealTimeService(), NullLogger<TeamService>.Instance, inbox, cap);
+        var evt    = c.Db.Events.Single();
+        var victim = new Player { Id = Guid.NewGuid(), EventId = evt.Id, FirstName = "V", LastName = "V", Email = "victim@x.com" };
+
+        for (var i = 0; i < EmailCapLimiter.WelcomesPerDay + 3; i++)
+            await svc.SendJoinWelcomeAsync(evt, [victim], CancellationToken.None);
+        await svc.SendJoinWelcomeAsync(evt,
+            [new Player { Id = Guid.NewGuid(), EventId = evt.Id, FirstName = "O", LastName = "O", Email = "other@x.com" }],
+            CancellationToken.None);
+
+        Assert.Equal(EmailCapLimiter.WelcomesPerDay, inbox.Sent.Count(e => e == "victim@x.com"));
+        Assert.Contains("other@x.com", inbox.Sent); // one address's cap is its own
+    }
 
     // ── Register full team ──────────────────────────────────────────────────────
 

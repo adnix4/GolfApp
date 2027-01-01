@@ -3,9 +3,9 @@ import React, {
   useEffect, useMemo, useState, type ReactNode,
 } from 'react';
 import type { JoinEventResponse, PendingScore, BatchSyncResponse, SponsorCacheDto } from './api';
-import { batchSync, fetchTeamScores, fetchEventStatus, fetchPublicSponsors, EventNotFoundError } from './api';
+import { batchSync, fetchTeamScores, fetchEventStatus, fetchPublicSponsors, joinEvent, EventNotFoundError } from './api';
 import { useRouter } from 'expo-router';
-import { loadSession, saveSession, clearSession, loadPendingScores, loadUnsyncedScores, upsertPendingScore, markScoresSynced, markHoleComplete, reopenHole as reopenStoredHole, loadCompletedHoleNumbers, loadSyncedHoleNumbers, clearPendingScores, mergeServerScores, getDeviceId } from './store';
+import { loadSession, saveSession, clearSession, loadPendingScores, loadUnsyncedScores, saveScore, markScoresSynced, completeStoredHole, reopenHole as reopenStoredHole, loadCompletedHoleNumbers, loadSyncedHoleNumbers, clearPendingScores, mergeServerScores, getDeviceId } from './store';
 import { attemptSync } from './backgroundSync';
 import { useNetworkTier, POLL_INTERVAL_MS, type NetworkTier } from './useNetworkTier';
 import { isForeground, onForeground } from './foregroundPoll';
@@ -15,6 +15,28 @@ import { describeFlushResults } from './bidMessages';
 import { notify } from './notify';
 
 const SCORES_PULL_FRESH_MS = 10_000;
+const TOKEN_RECOVERY_MS    = 5_000;
+
+/**
+ * A session whose token the phone can no longer read (Android drops it if the
+ * Keystore key is lost). This phone is already verified, so joining again returns
+ * the same token without an email code; otherwise scores could never sync, and
+ * leaving the event to rejoin would delete the unsent ones.
+ */
+async function recoverToken(saved: JoinEventResponse, deviceId: string): Promise<JoinEventResponse> {
+  try {
+    const fresh = await Promise.race([
+      joinEvent(saved.event.eventCode, saved.player.email, deviceId),
+      new Promise<null>(r => setTimeout(() => r(null), TOKEN_RECOVERY_MS)),
+    ]);
+    if (!fresh?.sessionToken) return saved;
+    const recovered = { ...saved, sessionToken: fresh.sessionToken };
+    await saveSession(recovered);
+    return recovered;
+  } catch {
+    return saved;
+  }
+}
 
 interface SessionContextValue {
   session:            JoinEventResponse | null;
@@ -29,7 +51,8 @@ interface SessionContextValue {
   setSession:         (data: JoinEventResponse) => Promise<void>;
   clearSession:       () => Promise<void>;
   upsertScore:        (score: PendingScore) => Promise<void>;
-  completeHole:       (holeNumber: number) => Promise<void>;
+  /** False when the hole couldn't be saved (the golfer has been told). */
+  completeHole:       (holeNumber: number) => Promise<boolean>;
   /** Unlock a submitted hole for editing; Hole Complete resubmits it. */
   reopenHole:         (holeNumber: number) => Promise<void>;
   syncScores:         () => Promise<BatchSyncResponse | null>;
@@ -78,6 +101,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // When the team scorecard was last pulled from the server (poll or focus), so
   // a scorecard focus right after a poll doesn't fetch the same card again.
   const lastScoresPullMs = useRef(0);
+  // The golfer has been told scores aren't saving; cleared by the next good save.
+  const saveWarned = useRef(false);
   // PF1: while the event hub is connected the status poll only fetches every
   // HUB_FALLBACK_POLL_MS (eventHub.ts); pushes cover the rest. The poll sets
   // refreshStatus so a push nudge or a (re)connect can run it at once.
@@ -89,7 +114,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     async function init() {
       try {
-        const [id, saved] = await Promise.all([getDeviceId(), loadSession()]);
+        const [id, stored] = await Promise.all([getDeviceId(), loadSession()]);
+        const saved = stored && !stored.sessionToken ? await recoverToken(stored, id) : stored;
         // Bids queued offline before the app closed — the auction banner reads these.
         await loadQueuedBids().catch(() => {});
         setDeviceId(id);
@@ -349,10 +375,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (syncedHoles.has(score.holeNumber)) {
       setSyncedHoles(prev => { const n = new Set(prev); n.delete(score.holeNumber); return n; });
     }
-    try {
-      await upsertPendingScore(session.event.id, session.team!.id, score);
-    } catch {
-      // Score stays in-memory; backgroundSync will retry DB write on next poll
+    if (await saveScore(session.event.id, session.team.id, score)) {
+      saveWarned.current = false;
+    } else if (!saveWarned.current) {
+      // Once per run of failures: every tap on a stepper saves, and a popup per
+      // tap would bury the scorecard.
+      saveWarned.current = true;
+      notify('Score not saved',
+        `Hole ${score.holeNumber} is on the screen but couldn't be saved on this phone. ` +
+        'Keep the app open and tap Complete Hole to try again. ' +
+        'If it keeps happening, write the score down and tell the event desk.',
+        undefined, { kind: 'error' });
     }
   }, [session, pendingScores, completedHoles, syncedHoles]);
 
@@ -516,12 +549,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSyncedHoles(new Set(syncedNums));
   }, [session]);
 
-  const completeHole = useCallback(async (holeNumber: number): Promise<void> => {
-    if (!session?.team) return;
-    await markHoleComplete(session.event.id, session.team.id, holeNumber);
+  const completeHole = useCallback(async (holeNumber: number): Promise<boolean> => {
+    if (!session?.team) return false;
+    const shown = pendingScores.find(s => s.holeNumber === holeNumber);
+    if (!await completeStoredHole(session.event.id, session.team.id, holeNumber, shown)) {
+      notify('Hole not submitted',
+        `Hole ${holeNumber} couldn't be saved on this phone, so it hasn't been sent. ` +
+        'Tap Complete Hole to try again. ' +
+        'If it keeps happening, write the score down and tell the event desk.',
+        undefined, { kind: 'error' });
+      return false;
+    }
+    saveWarned.current = false;
     setCompletedHoles(prev => new Set([...prev, holeNumber]));
     syncScores(); // release to leaderboard immediately
-  }, [session, syncScores]);
+    return true;
+  }, [session, syncScores, pendingScores]);
 
   const reopenHole = useCallback(async (holeNumber: number): Promise<void> => {
     if (!session?.team) return;

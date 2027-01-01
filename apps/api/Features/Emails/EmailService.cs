@@ -33,7 +33,7 @@ public class EmailService
     /// one-offs (a verification code) can skip the check — there the attempt is
     /// worth making and the failure is worth logging.
     /// </summary>
-    public bool IsConfigured =>
+    public virtual bool IsConfigured =>
         !string.IsNullOrWhiteSpace(_config["SENDGRID_API_KEY"]);
 
     // ── TEMPLATE CRUD ──────────────────────────────────────────────────────────
@@ -190,7 +190,7 @@ public class EmailService
     /// Sends a transactional email with a hardcoded subject and HTML body.
     /// Used for outbid notices and auction receipts where no DB template exists.
     /// </summary>
-    public async Task SendTransactionalAsync(
+    public virtual async Task SendTransactionalAsync(
         string toEmail,
         string toName,
         string subject,

@@ -52,6 +52,7 @@
     },
     "android": {
       "package": "pro.golffundraiser.scorer",
+      "allowBackup": false,
       "predictiveBackGestureEnabled": true,
       "adaptiveIcon": {
         "backgroundColor": "#31572c"

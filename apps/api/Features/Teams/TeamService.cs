@@ -54,6 +54,9 @@ public class TeamService
     /// </summary>
     private readonly Emails.EmailService? _email;
 
+    /// <summary>Per-address ceiling on that welcome (EA7). Optional likewise.</summary>
+    private readonly EmailCapLimiter? _emailCap;
+
     /// <summary>
     /// How long an invite lasts when the event has no future start time yet
     /// (a Draft with no date). See <see cref="InviteExpiry"/>.
@@ -66,7 +69,8 @@ public class TeamService
         PaymentsService payments,
         IRealTimeService realTime,
         ILogger<TeamService> logger,
-        Emails.EmailService? email = null)
+        Emails.EmailService? email = null,
+        EmailCapLimiter? emailCap = null)
     {
         _db       = db;
         _config   = config;
@@ -74,6 +78,7 @@ public class TeamService
         _realTime = realTime;
         _logger   = logger;
         _email    = email;
+        _emailCap = emailCap;
     }
 
     // ── MODE 1: REGISTER FULL TEAM ────────────────────────────────────────────
@@ -1026,7 +1031,7 @@ public class TeamService
     ///
     /// Never throws: called fire-and-forget off the registration path.
     /// </summary>
-    private async Task SendJoinWelcomeAsync(
+    internal async Task SendJoinWelcomeAsync(
         Event evt, List<Player> players, CancellationToken ct)
     {
         if (_email is null || !_email.IsConfigured) return;
@@ -1042,6 +1047,13 @@ public class TeamService
         foreach (var player in players)
         {
             if (string.IsNullOrWhiteSpace(player.Email)) continue;
+            // The registration itself stands; only the email is skipped.
+            if (_emailCap is not null && !await _emailCap.TryTakeAsync(
+                    "welcome", player.Email, EmailCapLimiter.WelcomesPerDay, TimeSpan.FromDays(1)))
+            {
+                _logger.LogWarning("Welcome email cap reached for '{Email}'", player.Email);
+                continue;
+            }
             try
             {
                 await _email.SendTransactionalAsync(

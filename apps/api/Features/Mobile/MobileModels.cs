@@ -160,6 +160,13 @@ public record JoinEventResponse
     /// step and re-call join with VerificationCode set. Check this FIRST.
     /// </summary>
     public bool VerificationRequired { get; init; } = false;
+
+    /// <summary>
+    /// Set with VerificationRequired when no new code was emailed because one just
+    /// went out (EA7): seconds until another can be requested. The last code is
+    /// still good.
+    /// </summary>
+    public int? VerificationResendSeconds { get; init; }
 }
 
 public record EventCacheDto
@@ -334,7 +341,6 @@ public record SyncConflictDto
     public short  HoleNumber      { get; init; }
     public short  ExistingScore   { get; init; }
     public short  SubmittedScore  { get; init; }
-    public string ExistingDeviceId { get; init; } = string.Empty;
 }
 
 /// <summary>
