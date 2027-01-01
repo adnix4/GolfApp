@@ -18,7 +18,15 @@
  *   node scripts/e2e-clean.js              # full: clean, build, gates, drive
  *   node scripts/e2e-clean.js --fast       # skip the clean+reinstall
  *   node scripts/e2e-clean.js --keep       # leave services running at the end
- *   node scripts/e2e-clean.js --fast --skip-gates   # CI: other jobs run the gates
+ *   node scripts/e2e-clean.js --fast --skip-gates   # no lint, type-check or unit tests
+ *   node scripts/e2e-clean.js --ci         # a CI runner's fresh checkout: --fast
+ *                                          # --skip-gates, plus install, containers and
+ *                                          # API build side by side
+ *   node scripts/e2e-clean.js --only=api       # everything except the browser UI
+ *   node scripts/e2e-clean.js --only=browser   # just the browser UI and its setup
+ *
+ * CI runs the two --only halves as separate jobs so they overlap. Together they
+ * cover every check a run without --only does.
  *
  * The browser UI smoke drives an installed Chromium-family browser (Edge or
  * Chrome are found automatically); point GFP_E2E_BROWSER at the executable to
@@ -52,11 +60,17 @@ const E2E_WHSEC = 'whsec_e2e_harness_only_not_a_real_secret';
 const LOG_DIR = path.join(os.tmpdir(), 'gfp-e2e');
 
 const ARGS = process.argv.slice(2);
-const FAST = ARGS.includes('--fast');
+const CI   = ARGS.includes('--ci');
+const FAST = CI || ARGS.includes('--fast');
 const KEEP = ARGS.includes('--keep');
 // CI already runs lint/type-check/vitest/dotnet test as separate jobs, so the
 // e2e job skips them. The API build stays: boot runs `dotnet run --no-build`.
-const SKIP_GATES = ARGS.includes('--skip-gates');
+const SKIP_GATES = CI || ARGS.includes('--skip-gates');
+const ONLY = (ARGS.find(a => a.startsWith('--only')) ?? '').split('=')[1] ?? null;
+if (ARGS.some(a => a.startsWith('--only')) && !['api', 'browser'].includes(ONLY)) {
+  console.error('--only takes "api" or "browser"');   // a typo must not run (and pass) nothing
+  process.exit(2);
+}
 
 const started = [];           // child processes we own and must stop
 const results = [];
@@ -74,8 +88,8 @@ function phase(name) {
 // this one. It used to run from the phase start, so later steps carried the
 // earlier ones ("dotnet clean 150.8s" was mostly npm ci) and the "durations
 // must look like real work" check could not be read off the log (T11).
-function pass(name, detail = '') {
-  const ms = Date.now() - phaseStart;
+// Work that overlapped something else passes its own `ms`; a lap would be wrong.
+function pass(name, detail = '', ms = Date.now() - phaseStart) {
   results.push({ name, ok: true, ms });
   console.log(`  ${c.ok('✓')} ${name} ${c.dim(`${(ms / 1000).toFixed(1)}s`)} ${detail}`);
   phaseStart = Date.now();
@@ -104,7 +118,7 @@ async function waitFor(label, check, timeoutMs = 180_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try { if (await check()) return; } catch { /* not up yet */ }
-    await sleep(2000);
+    await sleep(500);
   }
   throw new Error(`timed out waiting for ${label} after ${timeoutMs / 1000}s`);
 }
@@ -148,6 +162,23 @@ function startService(name, cmd, args, cwd, env = {}) {
   started.push({ name, child, logPath });
   return logPath;
 }
+
+// Runs a command to its end in the background. Never rejects: the caller decides
+// when to report a failure. Teardown stops it if the run ends first.
+async function runTask(name, cmd, args, env) {
+  const t0 = Date.now();
+  const logPath = startService(name, cmd, args, ROOT, env);
+  const svc = started.find(s => s.name === name);
+  const code = await new Promise(resolve => {
+    svc.child.once('exit', c => resolve(c ?? 1));
+    svc.child.once('error', () => resolve(1));
+  });
+  const i = started.indexOf(svc);
+  if (i !== -1) started.splice(i, 1);   // gone: teardown must not kill a reused pid
+  return { ok: code === 0, ms: Date.now() - t0, logPath };
+}
+
+const logTail = logPath => fs.readFileSync(logPath, 'utf8').trim().split('\n').slice(-40).join('\n');
 
 function stopAll() {
   for (const { name, child } of started) {
@@ -248,12 +279,35 @@ async function waitForOwn(name, logLine, httpCheck, timeoutMs) {
     if (ownServiceReady(name, logLine)) {
       try { if (await httpCheck()) return; } catch { /* not answering yet */ }
     }
-    await sleep(2000);
+    await sleep(500);
   }
   throw new Error(`timed out waiting for ${name} after ${timeoutMs / 1000}s`);
 }
 
 // ── phases ────────────────────────────────────────────────────────────────────
+
+// --ci only. The three are independent, and the web exports need nothing but
+// node_modules, so the browser half starts them the moment npm ci is done rather
+// than after the API build: they are the longest thing in that job.
+async function phaseSetup() {
+  phase('Set up (side by side)');
+  let uiPrep = null;
+  const report = async (name, task) => {
+    const { ok, ms, logPath } = await task;
+    if (!ok) fail(name, logTail(logPath));
+    pass(name, '', ms);
+  };
+  await Promise.all([
+    report('npm ci', runTask('npm-ci', 'npm', ['ci', '--legacy-peer-deps']).then(r => {
+      if (r.ok && ONLY === 'browser') uiPrep = startUiPrep();
+      return r;
+    })),
+    report('containers started', runTask('docker-up', 'docker',
+      ['compose', '-f', 'infra/docker-compose.yml', 'up', '-d', 'postgres', 'redis'])),
+    report('dotnet build', runTask('dotnet-build', 'dotnet', ['build', 'apps/api/WebAPI.csproj'])),
+  ]);
+  return uiPrep;
+}
 
 async function phaseClean() {
   phase('Clean slate');
@@ -294,6 +348,7 @@ async function phaseClean() {
 }
 
 async function phaseGates() {
+  if (CI) return;   // phaseSetup built the API; other jobs run the rest
   phase('Static gates');
   if (SKIP_GATES) console.log(`  ${c.dim('--skip-gates: only the API build runs (CI runs the rest as separate jobs)')}`);
   // --force defeats the turbo cache: on a clean run these must actually
@@ -342,19 +397,27 @@ async function phaseBoot() {
     STRIPE_WEBHOOK_SECRET: E2E_WHSEC,
     ASPNETCORE_ENVIRONMENT: 'Development',
   });
-  try {
-    await waitForOwn('api', /Now listening on: http:\/\/localhost:5000\b/,
-      async () => (await http(`${API}/pub/events/ZZZZZZZZ`)).status === 404, 240_000);
-  } catch (e) { fail('API on :5000', e.message); }
-  pass('API on :5000');
-
   startService('web', 'npm', ['run', 'dev'], path.join(ROOT, 'apps/web'));
-  // Next silently moves to :3001 when :3000 is taken, so require the exact port.
-  try {
-    await waitForOwn('web', /Local:\s+http:\/\/localhost:3000\b/,
-      async () => (await http(WEB)).status === 200, 180_000);
-  } catch (e) { fail('web on :3000', e.message); }
-  pass('web on :3000');
+
+  // Neither needs the other to start, so wait for both at once. Each promise
+  // settles to a result: a rejection while the other is awaited would be
+  // unhandled and kill the run without a summary.
+  const timed = async (ready) => {
+    const t0 = Date.now();
+    try { await ready; return { ms: Date.now() - t0 }; } catch (e) { return { err: e.message }; }
+  };
+  const boots = [
+    ['API on :5000', timed(waitForOwn('api', /Now listening on: http:\/\/localhost:5000\b/,
+      async () => (await http(`${API}/pub/events/ZZZZZZZZ`)).status === 404, 240_000))],
+    // Next silently moves to :3001 when :3000 is taken, so require the exact port.
+    ['web on :3000', timed(waitForOwn('web', /Local:\s+http:\/\/localhost:3000\b/,
+      async () => (await http(WEB)).status === 200, 180_000))],
+  ];
+  for (const [name, boot] of boots) {
+    const { ms, err } = await boot;
+    if (err) fail(name, err);
+    pass(name, '', ms);
+  }
 }
 
 async function phaseTournament() {
@@ -1324,6 +1387,36 @@ async function launchBrowser(exe) {
   return require('puppeteer-core').connect({ browserURL: `http://127.0.0.1:${port}` });
 }
 
+// Exports one web app through startService, so its output lands in LOG_DIR and
+// teardown kills it if another phase fails first. Resolves with the outcome and
+// never rejects: it may finish long before phaseUi looks at it.
+async function exportApp(app) {
+  return { app, ...await runTask(`${app}-export`, 'npm', ['run', 'build', '-w', `@gfp/${app}`],
+    { EXPO_PUBLIC_API_URL: 'http://localhost:5000' }) };
+}
+
+// One after the other: both are CPU-bound and share Metro's transform cache,
+// so the second is much faster after the first than beside it.
+async function exportApps() {
+  const done = [];
+  for (const app of ['admin', 'mobile']) {
+    done.push(await exportApp(app));
+    if (!done.at(-1).ok) break;
+  }
+  return done;
+}
+
+// --only=browser starts the slow, independent work here, while the services
+// boot and the test data is created. A run with the API checks does not: they
+// time live pushes and bursts, and an export would compete with them for CPU.
+function startUiPrep() {
+  const exe = findBrowser();
+  return {
+    exports: exportApps(),
+    browser: exe ? launchBrowser(exe).then(browser => ({ browser }), err => ({ err })) : null,
+  };
+}
+
 // A page whose uncaught errors and console.error lines are recorded.
 async function watchedPage(browser) {
   const page = await browser.newPage();
@@ -1347,16 +1440,14 @@ async function watchedPage(browser) {
   return { page, errors, trace };
 }
 
-async function phaseUi(ctx) {
+async function phaseUi(ctx, prep = null) {
   phase('Browser UI smoke');
   const exe = findBrowser();
   if (!exe) fail('browser', 'no Chromium-family browser found; set GFP_E2E_BROWSER to its executable');
 
-  for (const app of ['admin', 'mobile']) {
-    phaseStart = Date.now();
-    try { run(`npm run build -w @gfp/${app}`, { env: { ...process.env, EXPO_PUBLIC_API_URL: 'http://localhost:5000' } }); }
-    catch (e) { fail(`${app} web export`, (e.stdout || '') + (e.stderr || '')); }
-    pass(`${app} web export`);
+  for (const { app, ok, ms, logPath } of await (prep?.exports ?? exportApps())) {
+    if (!ok) fail(`${app} web export`, logTail(logPath));
+    pass(`${app} web export`, prep ? c.dim('in the background') : '', ms);
   }
 
   const servers = [await serveStatic(path.join(ROOT, 'apps/admin/dist'), 8081),
@@ -1364,7 +1455,11 @@ async function phaseUi(ctx) {
   let browser;
   try {
     phaseStart = Date.now();
-    browser = await launchBrowser(exe);
+    if (prep) {
+      const launched = await prep.browser;
+      if (launched.err) fail('browser', launched.err.message);
+      browser = launched.browser;
+    } else browser = await launchBrowser(exe);
 
     // Mobile scorer: seed the session /join returned, exactly where the web
     // db shim keeps it, then expect the scorecard to show the 9 synced holes.
@@ -1866,29 +1961,36 @@ async function checkBidQuoteCharges(ctx) {
 // ── main ──────────────────────────────────────────────────────────────────────
 (async () => {
   const t0 = Date.now();
-  console.log(c.hd(`\nGolf Fundraiser Pro — end-to-end on a clean build${FAST ? ' (--fast)' : ''}`));
+  console.log(c.hd(`\nGolf Fundraiser Pro — end-to-end on a clean build${FAST ? ' (--fast)' : ''}${ONLY ? ` (${ONLY} only)` : ''}`));
   try {
     await phasePorts();
+    let uiPrep = CI ? await phaseSetup() : null;
     await phaseClean();
     await phaseGates();
+    if (ONLY === 'browser') uiPrep ??= startUiPrep();
     await phaseBoot();
     const ctx = await phaseTournament();
-    await phaseLogos(ctx);
-    await phaseWeb(ctx);
-    await phaseTeamInvite(ctx);
-    await phaseJoinCost(ctx);
-    await phaseTransactions(ctx);
-    await phaseBidQuotes(ctx);
-    await phaseWebhooks(ctx);
-    await phaseFormats(ctx);
-    await phaseConflict(ctx);
-    await phaseSignalR(ctx);
-    await phaseLeague(ctx);
-    await phaseQrTransfer(ctx);
-    await phaseCheckinQr(ctx);
-    await phaseAccounts(ctx);
-    await phaseUi(ctx);
-    await phaseVenueNat(ctx);
+    if (ONLY === 'browser') {
+      await phaseTeamInvite(ctx);   // phaseUi opens the invite link this creates
+      await phaseUi(ctx, uiPrep);
+    } else {
+      await phaseLogos(ctx);
+      await phaseWeb(ctx);
+      await phaseTeamInvite(ctx);
+      await phaseJoinCost(ctx);
+      await phaseTransactions(ctx);
+      await phaseBidQuotes(ctx);
+      await phaseWebhooks(ctx);
+      await phaseFormats(ctx);
+      await phaseConflict(ctx);
+      await phaseSignalR(ctx);
+      await phaseLeague(ctx);
+      await phaseQrTransfer(ctx);
+      await phaseCheckinQr(ctx);
+      await phaseAccounts(ctx);
+      if (ONLY !== 'api') await phaseUi(ctx);
+      await phaseVenueNat(ctx);
+    }
   } catch (e) {
     // fail() prints and records its own detail; anything else lands here and
     // must be recorded, or the summary reports a pass that never happened.
