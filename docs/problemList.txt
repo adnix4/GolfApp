@@ -9,7 +9,13 @@ Completed items are summarised in docs/completedFixes.txt (consolidated
 2026-12-11; full write-ups in git history before that date).
 
 P0 — BREAKS A LIVE EVENT, SMALL FIX, DO FIRST
-     Tier clear (D14, D15, D16, D17, U1, U8 done).
+     From the 2027-01-01 Expo / React audit (repair plan below, batch 1):
+     EA1  organizer sign-up form loses focus after one letter
+     EA2  per-IP rate limits can be bypassed with a request header
+     EA3  script injection on the public event page (JSON-LD)
+     EA4  a network drop signs the organizer out
+     EA5  a stalled request blocks background score sync
+     Earlier items done (D14, D15, D16, D17, U1, U8).
 
 P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
      D1   accounts / domain / Apple / Stripe / email — start now, rest waits
@@ -24,12 +30,19 @@ P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
           task, SQLite migrations). D4 needs a build from here, so D5 gates it.
      D6   pilot ops — runbook drafted 2026-10-04 (docs/PilotRunbook.md); backups,
           error monitoring, uptime still need accounts/hosting
+     EA11 app icon and splash screen — before the first D5 build; needs artwork
+     EA8  security headers — before D3 goes public; has a cookie decision
 
 P2 — CORRECTNESS THE ORGANIZER WILL HIT ON THE DAY
-     Tier clear (U5, D11 done).
+     EA6  a failed score save is hidden from the golfer
+     EA7  public registration and /join can flood inboxes — after EA2
+     EA9  the device ID skips email verification but is shared
+     EA10 the golfer's session token sits in plain storage
+     Earlier items done (U5, D11).
 
 P3 — PERFORMANCE BEFORE A REAL CROWD
-     Tier clear (D18, PF1 done).
+     EA12 bundle size: unused zod, 19 icon fonts, one-file admin
+     Earlier items done (D18, PF1).
 
 P4 — FEATURES / POLISH
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
@@ -40,6 +53,8 @@ P4 — FEATURES / POLISH
           (needs a build — see D5)
      Player awards follow-ups: tier clear (AW1, AW2 done 2026-12-11; AW3 done
      2026-12-14).
+     EA13 React hooks lint rules are off
+     EA14 small items: code autofill, player IDs in live auction messages
 
 P5 — BLOCKED OR DEFERRED (no action available yet)
      D19  dev-loop fixes landed; three follow-ups, one gated on D6
@@ -487,6 +502,116 @@ docs/completedFixes.txt.
         (D5, bundle pro.golffundraiser.scorer), an apple-app-site-association
         file on the web domain (D3), and a scoped-down join + scorecard target.
         The expo-app-clip skill covers it. Not before the pilot.
+
+## Expo / React audit - repair plan (2027-01-01)
+Audit of all four apps for efficiency, security and usability. "Reproduced"
+means it was seen happening; "from code" means it was read, not run. Not
+covered: real phones, a deployed server, load, expo-doctor (not installed).
+Work in the batch order below; each batch is one PR with its own tests.
+
+BATCH 1 - P0, no decisions needed
+[ ] EA1. ORGANIZER SIGN-UP LOSES FOCUS AFTER ONE LETTER (reproduced)
+        Field is declared inside the screen in apps/admin/src/app/(public)/
+        register.tsx, so every keystroke remounts the inputs. Typing "Jane
+        Smith" in the web export left "J".
+        FIX: move Field to module scope; pass error, disabled and onClearError
+        as props. Turn on react-hooks/static-components as an error in
+        eslint.config.mjs (these are its only 6 reports).
+        DONE WHEN: a browser types a full name into every field.
+[ ] EA2. RATE LIMITS TRUST THE CALLER'S X-FORWARDED-FOR (from code)
+        RateLimitKeys.IpKey reads the header's first value even when
+        TRUST_FORWARDED_HEADERS is off, and infra/nginx.conf appends to what
+        the caller sent. Rotating it avoids the auth, join, donate,
+        brandExtract and failed-join limits.
+        FIX: use Connection.RemoteIpAddress only; UseForwardedHeaders already
+        sets it when opted in. RateLimitKeysTests asserts the old behaviour
+        and must change too. Check the host's proxy hop count at D3: a wrong
+        count puts every golfer in one bucket.
+        DONE WHEN: a test rotating the header still gets a 429.
+[ ] EA3. SCRIPT INJECTION THROUGH JSON-LD (serialization reproduced)
+        The public event page puts JSON.stringify(jsonLd) in a script tag. An
+        event, org or course name containing </script> breaks out of it.
+        FIX: one helper in apps/web/src/lib that escapes < as \u003c; use it
+        in the event page and the home page.
+        DONE WHEN: a unit test covers </script>, and the page shows no alert.
+[ ] EA4. A NETWORK DROP SIGNS THE ORGANIZER OUT (reproduced)
+        tryRefresh in packages/shared-types/src/apiClient.ts treats a dropped
+        connection, 429 and 503 like a rejected token and clears the login.
+        FIX: return refreshed / rejected / unavailable. Clear tokens only on
+        rejected (400, 401, 403, or no refresh token, which support sessions
+        rely on). On unavailable throw a retryable error and keep the tokens.
+        DONE WHEN: apiClient.test.ts covers each case.
+[ ] EA5. NO TIMEOUT ON MOBILE REQUESTS (from code)
+        Only the connectivity check has one, and Android's default is none. A
+        stalled upload keeps isSyncing true in backgroundSync.ts, so
+        background sync stops until the app restarts.
+        FIX: default AbortSignal.timeout in gfpFetch (about 20 s, longer for
+        score sync), combined with any caller signal; release isSyncing in a
+        finally.
+        DONE WHEN: a hung fetch times out and the next sync runs.
+
+BATCH 2 - P2, scoring and abuse
+[ ] EA6. A FAILED SCORE SAVE IS HIDDEN (from code)
+        upsertScore in session.tsx swallows a SQLite error and its comment
+        promises a retry that does not exist. Hole Complete then updates no
+        row, shows the hole as done, and never sends it.
+        FIX: retry once, then warn through notify() (never Alert, D12).
+        completeHole re-saves the hole if the update changed no row.
+[ ] EA7. PUBLIC ENDPOINTS CAN FLOOD INBOXES (from code)
+        register/* has only the global limit and team sign-up emails every
+        address. /join sends a new code, and resets the wrong-code count, on
+        every call.
+        FIX: a cooldown per player on resending codes (about 60 s) that keeps
+        the attempt count, plus a registration policy per IP and a cap per
+        address. Size it for a venue sharing one IP. Needs EA2 first.
+[ ] EA9. DEVICE ID ACTS AS PROOF BUT IS SHARED (from code)
+        A matching device ID skips email verification at /join. Sync
+        conflicts return it (ExistingDeviceId) to teammates, and the phone
+        makes it with Math.random.
+        FIX: drop ExistingDeviceId from the response (the app never shows it);
+        create new IDs with expo-crypto randomUUID. Keep existing IDs so
+        nobody has to verify again.
+[ ] EA10. SESSION TOKEN IN PLAIN STORAGE (from code)
+        store.ts keeps the golfer's token in SQLite, and Android backup is on
+        by default.
+        FIX: keep only the token in expo-secure-store and move existing ones
+        on first launch without signing anyone out; web keeps localStorage.
+        Set android.allowBackup false. Pending scores stay in SQLite.
+
+BATCH 3 - P1, before anything is public
+[ ] EA8. NO SECURITY HEADERS
+        Nothing sets CSP, frame-ancestors, nosniff, Referrer-Policy or HSTS,
+        and the admin keeps its 30-day refresh token in localStorage.
+        FIX: headers in apps/web/next.config.ts, the admin's static host and
+        the API (HSTS outside Development). Start CSP as report-only; allow
+        Stripe, the API and SignalR, and external logos.
+        DECIDE: move the admin to the httpOnly refresh cookie AuthController
+        already partly supports. Depends on the D1/D3 domains.
+[ ] EA11. NO APP ICON OR SPLASH SCREEN - BLOCKS THE FIRST STORE BUILD (D5)
+        apps/mobile/app.json has neither, and the Android adaptive icon has
+        only a background colour. NEEDS FROM YOU: approved 1024x1024 artwork.
+        FIX: icon, adaptive foreground and monochrome, notification icon,
+        expo-splash-screen. Same build: EA9 and EA10 add native changes.
+
+BATCH 4 - P3/P4, efficiency and polish
+[ ] EA12. BUNDLE SIZE (measured on the web exports)
+        - zod is 497 KB, about 20% of admin and mobile, and no app uses it at
+          runtime: move the schemas out of the shared-types main entry.
+        - Mobile ships 19 icon fonts (4.1 MB) and uses Ionicons (390 KB):
+          import @expo/vector-icons/Ionicons, and lint against the barrel.
+        - Admin is one 2.6 MB file (652 KB gzipped): try asyncRoutes for web
+          and keep it only if every route still loads from the static export.
+        DONE WHEN: before and after sizes are recorded here.
+[ ] EA13. REACT HOOKS LINT RULES ARE OFF
+        After EA1, triage set-state-in-effect (46), refs (10) and
+        immutability (6), then enable rule by rule. React Compiler itself:
+        later; 109 reports are syntax it skips, mostly try/finally.
+[ ] EA14. SMALL ITEMS
+        - Verification code field: autoComplete="one-time-code" and
+          textContentType="oneTimeCode".
+        - Live bid, pledge and item-closed messages broadcast player IDs,
+          which Stroke Play boards link to names. Clients only use them as a
+          refresh signal, so drop the IDs.
 
 ## Accessibility audit (2026-11-18)
 Code-level audit of apps/mobile, apps/admin, packages/ui and apps/web against
