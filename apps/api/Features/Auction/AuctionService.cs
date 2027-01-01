@@ -432,7 +432,7 @@ public class AuctionService
             // Broadcast the PUBLIC price, never the submitted amount: under proxy
             // bidding that amount is the bidder's private ceiling, and the hub
             // fans this payload out to every client joined to the event.
-            await _realTime.SendBidPlacedAsync(evt.EventCode, itemId, req.PlayerId,
+            await _realTime.SendBidPlacedAsync(evt.EventCode, itemId,
                 usesProxy ? item.CurrentHighBidCents : bid.AmountCents, isDonation, ct);
 
             if (isDonation)
@@ -445,7 +445,7 @@ public class AuctionService
 
             if (closedByBuyNow)
                 await _realTime.SendItemClosedAsync(
-                    evt.EventCode, itemId, req.PlayerId, item.CurrentHighBidCents, ct);
+                    evt.EventCode, itemId, item.CurrentHighBidCents, ct);
         }
 
         // Send outbid notification to the previous high bidder (fire-and-forget).
@@ -742,7 +742,7 @@ public class AuctionService
         _db.AuctionWinners.Add(winner);
         await _db.SaveChangesAsync(ct);
 
-        await _realTime.SendItemClosedAsync(item.Event.EventCode, itemId, req.PlayerId, req.AmountCents, ct);
+        await _realTime.SendItemClosedAsync(item.Event.EventCode, itemId, req.AmountCents, ct);
 
         // Awarded on stage, paid at the checkout desk — same as every other
         // competitive lot. See CloseItemInternalAsync for why closing no longer
@@ -983,8 +983,7 @@ public class AuctionService
                 .FirstOrDefaultAsync(ct);
 
             await _realTime.SendItemClosedAsync(
-                item.Event.EventCode, item.Id,
-                winner?.PlayerId, winner?.AmountCents ?? 0, ct);
+                item.Event.EventCode, item.Id, winner?.AmountCents ?? 0, ct);
         }
 
         // Everyone pays at checkout, so tell them — a winner what they won, a

@@ -25,15 +25,18 @@ public interface IRealTimeService
     Task SendCheckInUpdatedAsync(
         string eventCode, Guid eventId, IReadOnlyCollection<Guid> playerIds, CancellationToken ct = default);
 
+    // The auction messages carry no player id: every client in the event gets
+    // them, and they only mean "refetch". Who bid or won is answered by the
+    // authorized endpoints (EA14).
     Task SendBidPlacedAsync(
-        string eventCode, Guid itemId, Guid playerId, int amountCents,
+        string eventCode, Guid itemId, int amountCents,
         bool isDonation, CancellationToken ct = default);
 
     Task SendAuctionExtendedAsync(
         string eventCode, Guid itemId, DateTime newClosesAt, CancellationToken ct = default);
 
     Task SendItemClosedAsync(
-        string eventCode, Guid itemId, Guid? winnerId, int finalAmountCents,
+        string eventCode, Guid itemId, int finalAmountCents,
         CancellationToken ct = default);
 
     Task SendLiveAuctionStartedAsync(
@@ -43,7 +46,7 @@ public interface IRealTimeService
         string eventCode, Guid? itemId, CancellationToken ct = default);
 
     Task SendPledgeReceivedAsync(
-        string eventCode, Guid itemId, Guid playerId, int amountCents,
+        string eventCode, Guid itemId, int amountCents,
         CancellationToken ct = default);
 
     Task SendAuctionTotalUpdatedAsync(

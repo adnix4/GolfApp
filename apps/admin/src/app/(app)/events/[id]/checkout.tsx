@@ -10,7 +10,7 @@
  * takes the item now and settles on the way out.
  */
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useLayoutEffect } from 'react';
 import {
   View, Text, Pressable, StyleSheet, FlatList, TextInput, ActivityIndicator, ScrollView,
 } from 'react-native';
@@ -67,7 +67,7 @@ export default function AuctionCheckoutScreen() {
 
   // toggleCart reads the open row after an await, when its closure is stale.
   const openRef = useRef<string | null>(null);
-  openRef.current = openPlayerId;
+  useLayoutEffect(() => { openRef.current = openPlayerId; }, [openPlayerId]);
 
   /**
    * Re-pulls the queue after a change in the open cart — quietly (no

@@ -239,6 +239,7 @@ export default function ScorecardScreen() {
       grossScore:        gross > 0 ? gross : par,
       putts:             totalPutts > 0 ? totalPutts : null,
       playerShots:       Object.keys(cleaned).length > 0 ? cleaned : undefined,
+      // eslint-disable-next-line react-hooks/purity -- runs on a tap (the steppers and Edit), never while rendering
       clientTimestampMs: Date.now(),
     });
     // HIO is only shown on explicit hole completion, not on shot entry

@@ -111,6 +111,104 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refreshStatus     = useRef<(() => Promise<void>) | null>(null);
   const statusListeners   = useRef(new Set<(push: EventStatusPush) => void>());
 
+  // The saved event no longer exists on the server. Forget the session but keep
+  // any unsynced scores: they're filed by event/team, so if the 404 came from a
+  // misconfigured server rather than a deleted event, rejoining brings them back.
+  const forgetMissingEvent = useCallback(async () => {
+    lastSponsorsVersion.current = null;
+    // One session at a time, so whatever is queued belongs to the vanished event.
+    await clearQueuedBids().catch(() => {});
+    try { await clearSession(); } catch { /* still reset in-memory state */ }
+    setSessionState(null);
+    setPendingScores([]);
+    setCompletedHoles(new Set());
+    setSyncedHoles(new Set());
+    setSyncStatus('idle');
+    setEndedNotice('The event saved on this device is no longer available. Join an event to continue.');
+    router.replace('/join');
+  }, [router]);
+
+  // Swap the cached sponsor list (in-memory + SQLite) after a mid-event change.
+  // The scorecard reads session.sponsors directly, so this repaints it; saving
+  // keeps the new list across app restarts until the next join overwrites it.
+  const updateSponsors = useCallback(async (sponsors: SponsorCacheDto[]) => {
+    let toSave: JoinEventResponse | null = null;
+    setSessionState(prev => {
+      if (!prev) return prev;
+      toSave = { ...prev, sponsors };
+      return toSave;
+    });
+    if (toSave) {
+      try { await saveSession(toSave); } catch { /* keep in-memory update on DB failure */ }
+    }
+  }, []);
+
+  // Merge the golfer's own server-side state (check-in / saved card) from the
+  // status poll. Both are set AFTER join — an organizer checks the golfer in at
+  // the desk, and a card can be added on another device — so the cached join
+  // payload goes stale on its own. Guarded on change so an unchanged tick
+  // triggers no re-render and no SQLite write; persisted so a restart doesn't
+  // briefly re-lock the auction's bid button.
+  const updatePlayer = useCallback(async (
+    patch: { isCheckedIn: boolean; hasPaymentMethod: boolean },
+  ) => {
+    let toSave: JoinEventResponse | null = null;
+    setSessionState(prev => {
+      if (!prev) return prev;
+      if (prev.player.isCheckedIn      === patch.isCheckedIn &&
+          prev.player.hasPaymentMethod === patch.hasPaymentMethod) return prev;
+      toSave = { ...prev, player: { ...prev.player, ...patch } };
+      return toSave;
+    });
+    if (toSave) {
+      try { await saveSession(toSave); } catch { /* keep in-memory update on DB failure */ }
+    }
+  }, []);
+
+  // Merge a polled status and/or theme into the session. Each arg is guarded on
+  // change so an unchanged poll tick returns the same object and triggers no
+  // re-render. `undefined` for either means "not provided" (leave as-is); an
+  // explicit null theme is a real value (branding cleared → org default).
+  //
+  // Status used to be withheld mid-round, because Completed once swapped the
+  // whole scoring area for an "Event Ended" wall. Completed now keeps the tabs
+  // and turns the card read-only (shouldShowTabs), and holding the status back
+  // left golfers editing a card the server had stopped accepting: their
+  // changes queued, failed to sync, and never reached the organizer.
+  const updateEventStatus = useCallback((status?: string, themeJson?: string | null) => {
+    setSessionState(prev => {
+      if (!prev) return null;
+      const statusChanged = status !== undefined && status !== prev.event.status;
+      const themeChanged  = themeJson !== undefined && themeJson !== prev.event.themeJson;
+      if (!statusChanged && !themeChanged) return prev;
+      return {
+        ...prev,
+        event: {
+          ...prev.event,
+          status:    statusChanged ? status    : prev.event.status,
+          themeJson: themeChanged  ? themeJson! : prev.event.themeJson,
+        },
+      };
+    });
+  }, []);
+
+  const updateEventRules = useCallback((maxHoleScore?: string, bestBallRule?: string) => {
+    setSessionState(prev => {
+      if (!prev) return null;
+      const capChanged   = maxHoleScore !== undefined && maxHoleScore !== prev.event.maxHoleScore;
+      const ballsChanged = bestBallRule !== undefined && bestBallRule !== prev.event.bestBallRule;
+      if (!capChanged && !ballsChanged) return prev;
+      return {
+        ...prev,
+        event: {
+          ...prev.event,
+          maxHoleScore: capChanged   ? maxHoleScore : prev.event.maxHoleScore,
+          bestBallRule: ballsChanged ? bestBallRule : prev.event.bestBallRule,
+        },
+      };
+    });
+  }, []);
+
   useEffect(() => {
     async function init() {
       try {
@@ -289,23 +387,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // The saved event no longer exists on the server. Forget the session but keep
-  // any unsynced scores: they're filed by event/team, so if the 404 came from a
-  // misconfigured server rather than a deleted event, rejoining brings them back.
-  const forgetMissingEvent = useCallback(async () => {
-    lastSponsorsVersion.current = null;
-    // One session at a time, so whatever is queued belongs to the vanished event.
-    await clearQueuedBids().catch(() => {});
-    try { await clearSession(); } catch { /* still reset in-memory state */ }
-    setSessionState(null);
-    setPendingScores([]);
-    setCompletedHoles(new Set());
-    setSyncedHoles(new Set());
-    setSyncStatus('idle');
-    setEndedNotice('The event saved on this device is no longer available. Join an event to continue.');
-    router.replace('/join');
-  }, [router]);
-
   const dismissEndedNotice = useCallback(() => setEndedNotice(null), []);
 
   const clear = useCallback(async () => {
@@ -321,43 +402,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSyncedHoles(new Set());
     setSyncStatus('idle');
   }, [session]);
-
-  // Swap the cached sponsor list (in-memory + SQLite) after a mid-event change.
-  // The scorecard reads session.sponsors directly, so this repaints it; saving
-  // keeps the new list across app restarts until the next join overwrites it.
-  const updateSponsors = useCallback(async (sponsors: SponsorCacheDto[]) => {
-    let toSave: JoinEventResponse | null = null;
-    setSessionState(prev => {
-      if (!prev) return prev;
-      toSave = { ...prev, sponsors };
-      return toSave;
-    });
-    if (toSave) {
-      try { await saveSession(toSave); } catch { /* keep in-memory update on DB failure */ }
-    }
-  }, []);
-
-  // Merge the golfer's own server-side state (check-in / saved card) from the
-  // status poll. Both are set AFTER join — an organizer checks the golfer in at
-  // the desk, and a card can be added on another device — so the cached join
-  // payload goes stale on its own. Guarded on change so an unchanged tick
-  // triggers no re-render and no SQLite write; persisted so a restart doesn't
-  // briefly re-lock the auction's bid button.
-  const updatePlayer = useCallback(async (
-    patch: { isCheckedIn: boolean; hasPaymentMethod: boolean },
-  ) => {
-    let toSave: JoinEventResponse | null = null;
-    setSessionState(prev => {
-      if (!prev) return prev;
-      if (prev.player.isCheckedIn      === patch.isCheckedIn &&
-          prev.player.hasPaymentMethod === patch.hasPaymentMethod) return prev;
-      toSave = { ...prev, player: { ...prev.player, ...patch } };
-      return toSave;
-    });
-    if (toSave) {
-      try { await saveSession(toSave); } catch { /* keep in-memory update on DB failure */ }
-    }
-  }, []);
 
   const upsertScore = useCallback(async (score: PendingScore) => {
     if (!session?.team) return;
@@ -388,50 +432,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         undefined, { kind: 'error' });
     }
   }, [session, pendingScores, completedHoles, syncedHoles]);
-
-  // Merge a polled status and/or theme into the session. Each arg is guarded on
-  // change so an unchanged poll tick returns the same object and triggers no
-  // re-render. `undefined` for either means "not provided" (leave as-is); an
-  // explicit null theme is a real value (branding cleared → org default).
-  //
-  // Status used to be withheld mid-round, because Completed once swapped the
-  // whole scoring area for an "Event Ended" wall. Completed now keeps the tabs
-  // and turns the card read-only (shouldShowTabs), and holding the status back
-  // left golfers editing a card the server had stopped accepting: their
-  // changes queued, failed to sync, and never reached the organizer.
-  const updateEventStatus = useCallback((status?: string, themeJson?: string | null) => {
-    setSessionState(prev => {
-      if (!prev) return null;
-      const statusChanged = status !== undefined && status !== prev.event.status;
-      const themeChanged  = themeJson !== undefined && themeJson !== prev.event.themeJson;
-      if (!statusChanged && !themeChanged) return prev;
-      return {
-        ...prev,
-        event: {
-          ...prev.event,
-          status:    statusChanged ? status    : prev.event.status,
-          themeJson: themeChanged  ? themeJson! : prev.event.themeJson,
-        },
-      };
-    });
-  }, []);
-
-  const updateEventRules = useCallback((maxHoleScore?: string, bestBallRule?: string) => {
-    setSessionState(prev => {
-      if (!prev) return null;
-      const capChanged   = maxHoleScore !== undefined && maxHoleScore !== prev.event.maxHoleScore;
-      const ballsChanged = bestBallRule !== undefined && bestBallRule !== prev.event.bestBallRule;
-      if (!capChanged && !ballsChanged) return prev;
-      return {
-        ...prev,
-        event: {
-          ...prev.event,
-          maxHoleScore: capChanged   ? maxHoleScore : prev.event.maxHoleScore,
-          bestBallRule: ballsChanged ? bestBallRule : prev.event.bestBallRule,
-        },
-      };
-    });
-  }, []);
 
   // PF1: the event hub (src/lib/eventHub.ts). Off for offline-mode events and
   // with no network, like the leaderboard's socket.

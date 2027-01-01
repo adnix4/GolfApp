@@ -3,7 +3,7 @@ import {
   View, Text, ScrollView, ActivityIndicator,
   StyleSheet, RefreshControl,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme, Heading, GlyphText } from '@gfp/ui';
 import { useSession } from '@/lib/session';
 

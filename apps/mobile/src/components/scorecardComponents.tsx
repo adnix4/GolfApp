@@ -10,7 +10,7 @@
  * the call sites stay terse and parents don't have to thread theme through.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Animated, Linking, Modal, Pressable,
   StyleSheet, Text, View,
@@ -89,8 +89,8 @@ export function HoleInOneModal({ visible, holeName, onDismiss }: {
   onDismiss: () => void;
 }) {
   const reduceMotion = useReducedMotion();
-  const scale   = useRef(new Animated.Value(0.3)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
+  const [scale]   = useState(() => new Animated.Value(0.3));
+  const [opacity] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (visible) {
@@ -109,7 +109,7 @@ export function HoleInOneModal({ visible, holeName, onDismiss }: {
       scale.setValue(0.3);
       opacity.setValue(0);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- opacity and scale are useRef(new Animated.Value()).current — stable for the component's life; holeName and reduceMotion are read at open time only
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- opacity and scale are created once and stable for the component's life; holeName and reduceMotion are read at open time only
   }, [visible]);
 
   return (

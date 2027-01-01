@@ -4,7 +4,7 @@ import {
   EventSchema,
   LeaderboardEntrySchema,
   LeaderboardSchema,
-} from '../index';
+} from '../schemas';
 
 // ── GFPThemeSchema ──────────────────────────────────────────────────────────
 

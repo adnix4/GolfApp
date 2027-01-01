@@ -251,8 +251,26 @@ EA8. NO SECURITY HEADERS (2027-01-01) — the web app, the admin and the API now
      camera work. The login cookie and enforcing the CSP: see Follow-ups.
 EA11. NO APP ICON OR SPLASH SCREEN (2027-01-01) — icon (with iOS dark and
      tinted versions), Android adaptive and themed icons, notification icon and
-     splash, all drawn from the flag mark the favicon already uses. New dependency: expo-splash-screen. Needs a new
-     native build to show.
+     splash, all drawn from the flag mark the favicon already uses. New
+     dependency: expo-splash-screen. Needs a new native build to show.
+EA12. BUNDLE SIZE (2027-01-01) — zod moved to @gfp/shared-types/src/schemas, out
+     of the main entry, and icons import one set; lint blocks both old imports.
+     Web JavaScript: admin 2.65 to 2.10 MB (652 to 555 KB gzipped), phone app
+     3.03 to 2.06 MB (767 to 537 KB); its icon fonts 4.1 MB to 390 KB.
+     Async routes were tried on the admin and rejected: first load would drop to
+     about 415 KB, but a tab clicked while the connection is down became an
+     error page, and so would an open tab after a new deploy.
+EA13. REACT HOOKS LINT RULES WERE OFF (2027-01-01) — nine more are errors now,
+     including refs, immutability, purity and exhaustive-deps. Reading the 46
+     set-state-in-effect reports found a real bug: Edit Event and Edit Course
+     refilled whenever the event was refetched, so coming back to the browser
+     tab wiped what had been typed. Both fixed; seen in a browser, before and
+     after, on Edit Event. That rule stays off: the rest are forms filled on
+     open, first loads and subscriptions.
+EA14. SMALL ITEMS (2027-01-01) — the verification code field offers the one-time
+     code autofill, and live bid, pledge and item-closed messages no longer
+     carry a player ID. Check-in messages still do: the phone needs it to know
+     the check-in is its own.
 
 ## Accessibility audit (2026-11-18 to 11-19)
 
