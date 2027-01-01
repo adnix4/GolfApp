@@ -535,7 +535,7 @@ public static class ServiceCollectionExtensions
     // client-controllable or the brute-force limits could be bypassed. "join"
     // is also IP-keyed but sized for a venue; its enumeration defence is
     // JoinAttemptLimiter, which counts failures rather than requests.
-    private static IServiceCollection AddGfpRateLimiting(this IServiceCollection services)
+    internal static IServiceCollection AddGfpRateLimiting(this IServiceCollection services)
     {
         services.AddRateLimiter(options =>
         {

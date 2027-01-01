@@ -45,7 +45,6 @@ using GolfFundraiserPro.Api.Domain.Entities;
 using GolfFundraiserPro.Api.Features.Auth;
 using GolfFundraiserPro.Api.Hubs;
 using Hangfire;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -189,17 +188,16 @@ using (var seedScope = app.Services.CreateScope())
 // past the per-IP rate limits.
 if (string.Equals(app.Configuration["TRUST_FORWARDED_HEADERS"], "true", StringComparison.OrdinalIgnoreCase))
 {
-    var forwardedOptions = new ForwardedHeadersOptions
-    {
-        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
-    };
-    // The platform proxy's address isn't knowable ahead of time on PaaS, so
-    // clear the loopback-only defaults; the opt-in flag above IS the trust
-    // decision. (Collection-initializer syntax would ADD, not clear.)
-    forwardedOptions.KnownIPNetworks.Clear();
-    forwardedOptions.KnownProxies.Clear();
-    app.UseForwardedHeaders(forwardedOptions);
+    app.UseForwardedHeaders(GolfFundraiserPro.Api.Common.TrustedProxy.CreateOptions());
     app.Logger.LogInformation("Forwarded headers trusted (TRUST_FORWARDED_HEADERS=true).");
+}
+else if (!app.Environment.IsDevelopment())
+{
+    // Behind a proxy without the flag, every caller has the proxy's address and
+    // shares one rate-limit bucket: ten mistyped joins would block every golfer.
+    app.Logger.LogWarning(
+        "TRUST_FORWARDED_HEADERS is not set. If this API runs behind a proxy or load balancer, "
+        + "all clients share one rate-limit bucket until it is set to true.");
 }
 
 // 1. Global exception handler — MUST be first (outermost middleware)

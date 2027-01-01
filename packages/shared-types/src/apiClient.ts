@@ -104,7 +104,11 @@ export interface CreateApiClientOptions {
  * retries the original request once. If the retry returns:
  * - 2xx: returned as the original request would have been
  * - non-2xx, non-401: thrown as an ApiError (session stays valid)
- * - 401 or refresh failure: tokens cleared and an "expired" ApiError thrown
+ * - 401: tokens cleared and an "expired" ApiError thrown
+ *
+ * A refresh the server REJECTS also clears the tokens. One that never got an
+ * answer about the token (no network, 429, 5xx) keeps them and throws that
+ * failure, so the next request can try again (EA4).
  */
 /**
  * Turns a stored media URL into something a client can actually fetch.
@@ -125,6 +129,15 @@ export function resolveMediaUrl(urlOrPath: string | null | undefined, baseUrl: s
   if (!trimmed.startsWith('/')) return trimmed;      // absolute, or a data: URI
   return `${baseUrl.replace(/\/$/, '')}${trimmed}`;
 }
+
+/** How a silent refresh ended. `unavailable` says nothing about the token itself. */
+type RefreshResult =
+  | { outcome: 'refreshed' }
+  | { outcome: 'rejected' }
+  | { outcome: 'unavailable'; error: unknown };
+
+/** The refresh endpoint's answers that mean "this token is no good". */
+const REFRESH_REJECTED = new Set([400, 401, 403, 404]);
 
 export function createApiClient(opts: CreateApiClientOptions): ApiClient {
   const { baseUrl, storage, refreshPath = '/api/v1/auth/refresh' } = opts;
@@ -147,28 +160,29 @@ export function createApiClient(opts: CreateApiClientOptions): ApiClient {
   // the server rotates (revokes the old token before issuing the new one), so
   // the losers of that race get a 400 and tear down a perfectly good session.
   // One refresh at a time: concurrent callers await the same promise.
-  let inFlightRefresh: Promise<boolean> | null = null;
+  let inFlightRefresh: Promise<RefreshResult> | null = null;
 
-  async function tryRefresh(): Promise<boolean> {
-    if (!storage) return false;
+  async function tryRefresh(): Promise<RefreshResult> {
+    if (!storage) return { outcome: 'rejected' };
     if (inFlightRefresh) return inFlightRefresh;
 
-    inFlightRefresh = (async () => {
+    inFlightRefresh = (async (): Promise<RefreshResult> => {
       const refreshToken = await storage.getRefreshToken();
-      if (!refreshToken) return false;
+      if (!refreshToken) return { outcome: 'rejected' };
       try {
         const res = await fetch(`${baseUrl}${refreshPath}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken }),
         });
-        if (!res.ok) return false;
+        if (REFRESH_REJECTED.has(res.status)) return { outcome: 'rejected' };
+        if (!res.ok) return { outcome: 'unavailable', error: await parseApiError(res) };
         const data: any = await res.json();
         await storage.setAccessToken(data.accessToken);
         if (data.refreshToken) await storage.setRefreshToken(data.refreshToken);
-        return true;
-      } catch {
-        return false;
+        return { outcome: 'refreshed' };
+      } catch (error) {
+        return { outcome: 'unavailable', error };
       }
     })();
 
@@ -200,8 +214,9 @@ export function createApiClient(opts: CreateApiClientOptions): ApiClient {
     const res = await fetch(`${baseUrl}${path}`, init);
 
     if (res.status === 401 && !isPublic && storage) {
-      const refreshed = await tryRefresh();
-      if (refreshed) {
+      const refresh = await tryRefresh();
+      if (refresh.outcome === 'unavailable') throw refresh.error;
+      if (refresh.outcome === 'refreshed') {
         const newToken = await storage.getAccessToken();
         if (newToken) headers['Authorization'] = `Bearer ${newToken}`;
         const retry = await fetch(`${baseUrl}${path}`, { ...init, headers });
@@ -209,7 +224,7 @@ export function createApiClient(opts: CreateApiClientOptions): ApiClient {
         // Non-401 on retry means the session is fine; the request itself failed.
         if (retry.status !== 401) throw await parseApiError(retry);
       }
-      // Refresh failed or retry returned 401 — kill the session.
+      // Refresh rejected or retry returned 401 — kill the session.
       await storage.clearTokens();
       throw new ApiError(401, 'UNAUTHORIZED', 'Session expired. Please log in again.');
     }

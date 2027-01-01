@@ -121,6 +121,17 @@ describe('attemptSync', () => {
     expect(result).toBe(false);
   });
 
+  it('syncs again after an upload timed out (EA5)', async () => {
+    mockLoadUnsynced.mockResolvedValue(SCORES);
+    mockBatchSync.mockRejectedValueOnce(new TypeError('Network request failed (timed out)'));
+    expect(await attemptSync()).toBe(false);
+
+    const later = Date.now() + 10 * 60_000; // past the backoff
+    const now   = vi.spyOn(Date, 'now').mockReturnValue(later);
+    expect(await attemptSync()).toBe(true);
+    now.mockRestore();
+  });
+
   it('increments sync_attempts before calling the API', async () => {
     mockLoadUnsynced.mockResolvedValueOnce(SCORES);
     const callOrder: string[] = [];

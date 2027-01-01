@@ -32,18 +32,14 @@ internal static class RateLimitKeys
     internal const int MaxDeviceIdLength = 64;
 
     /// <summary>
-    /// The client's IP. Behind a PaaS load balancer the socket IP is the proxy,
-    /// so prefer the platform-set X-Forwarded-For (leftmost hop = original
-    /// client). For strict anti-spoofing behind a proxy, configure
-    /// ForwardedHeaders with known proxies/networks.
+    /// The client's IP. Never reads X-Forwarded-For itself (EA2): a caller can
+    /// send any value there, and a new one per request was a new bucket per
+    /// request. Behind a proxy, TRUST_FORWARDED_HEADERS=true makes the
+    /// forwarded-headers middleware (<see cref="TrustedProxy"/>) put the real
+    /// client into RemoteIpAddress before this runs.
     /// </summary>
-    internal static string IpKey(HttpContext http)
-    {
-        var forwarded = http.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(forwarded))
-            return forwarded.Split(',')[0].Trim();
-        return http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-    }
+    internal static string IpKey(HttpContext http) =>
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
     /// <summary>
     /// The authenticated user's stable id, or null when the request carries no

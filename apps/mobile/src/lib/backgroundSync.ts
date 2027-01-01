@@ -46,13 +46,13 @@ export async function attemptSync(): Promise<boolean> {
 
   try {
     const [session, deviceId] = await Promise.all([loadSession(), getDeviceId()]);
-    if (!session) { isSyncing = false; return false; }
+    if (!session) return false;
 
     offlineModeActive = session.event.offlineMode ?? false;
     const { event, team } = session;
-    if (!team) { isSyncing = false; return false; } // free agent awaiting assignment — nothing to sync
+    if (!team) return false; // free agent awaiting assignment — nothing to sync
     const unsynced = await loadUnsyncedScores(event.id, team.id);
-    if (unsynced.length === 0) { isSyncing = false; return false; }
+    if (unsynced.length === 0) return false;
 
     await incrementSyncAttempts(event.id, team.id);
     const result = await batchSync(event.id, team.id, deviceId, unsynced, session.sessionToken);
@@ -61,16 +61,15 @@ export async function attemptSync(): Promise<boolean> {
     if (result.accepted > 0 || result.conflicts > 0) {
       await markScoresSynced(event.id, team.id, unsynced);
       consecutiveFails = 0;
-      isSyncing = false;
       return true;
     }
 
-    isSyncing = false;
     return false;
   } catch {
     consecutiveFails++;
-    isSyncing = false;
     return false;
+  } finally {
+    isSyncing = false;
   }
 }
 

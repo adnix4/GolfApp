@@ -54,25 +54,15 @@ public class RateLimitKeysTests
         Assert.Equal("203.0.113.7", RateLimitKeys.IpKey(Ctx()));
     }
 
-    [Fact]
-    public void IpKey_prefers_the_leftmost_forwarded_hop()
+    [Theory]
+    [InlineData("198.51.100.4")]
+    [InlineData("198.51.100.4, 10.0.0.1, 10.0.0.2")]
+    [InlineData("   ")]
+    public void IpKey_never_reads_the_callers_forwarded_header(string forwardedFor)
     {
-        // Behind a PaaS load balancer the socket address is the proxy; the
-        // original client is the first entry in X-Forwarded-For.
-        var http = Ctx(forwardedFor: "198.51.100.4, 10.0.0.1, 10.0.0.2");
-        Assert.Equal("198.51.100.4", RateLimitKeys.IpKey(http));
-    }
-
-    [Fact]
-    public void IpKey_trims_whitespace_around_the_forwarded_hop()
-    {
-        Assert.Equal("198.51.100.4", RateLimitKeys.IpKey(Ctx(forwardedFor: "  198.51.100.4  , 10.0.0.1")));
-    }
-
-    [Fact]
-    public void IpKey_ignores_a_blank_forwarded_header()
-    {
-        Assert.Equal("203.0.113.7", RateLimitKeys.IpKey(Ctx(forwardedFor: "   ")));
+        // EA2: the header is caller-supplied, so honouring it here let anyone
+        // pick a fresh bucket per request.
+        Assert.Equal("203.0.113.7", RateLimitKeys.IpKey(Ctx(forwardedFor: forwardedFor)));
     }
 
     [Fact]

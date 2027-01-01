@@ -202,6 +202,28 @@ E5.  SHARED STYLE CLASSES (2026-10-27) — useClasses() in @gfp/ui with status
      and neutral colour tokens, rolled out over 43 files; margins unified and
      every league popup moved onto FormModal.
 
+## Expo / React audit (2027-01-01)
+
+EA1. ORGANIZER SIGN-UP LOST FOCUS AFTER ONE LETTER (2027-01-01) — Field was
+     declared inside the screen, so each keystroke rebuilt the inputs; now at
+     module scope, with react-hooks/static-components on as a lint error. The
+     slug field also dropped a typed hyphen; it is trimmed on submit instead.
+     A browser types into all six fields.
+EA2. RATE LIMITS TRUSTED THE CALLER'S X-FORWARDED-FOR (2027-01-01) — the IP key
+     is the connection address only; the forwarded-headers middleware supplies
+     the real client when TRUST_FORWARDED_HEADERS=true. Outside Development the
+     API logs a warning when the flag is unset. Tests rotate the header over
+     real HTTP, direct and behind a proxy, and still get a 429.
+EA3. SCRIPT INJECTION THROUGH JSON-LD (2027-01-01) — jsonLdHtml() escapes < on
+     the event and home pages. An event, org and course named </script>… ran
+     nothing in a browser, where the old output raised an alert.
+EA4. A NETWORK DROP SIGNED THE ORGANIZER OUT (2027-01-01) — only a refresh the
+     server rejects (400, 401, 403, 404) ends the session. No network, 429 and
+     5xx keep the login and the next request tries again.
+EA5. NO TIMEOUT ON MOBILE REQUESTS (2027-01-01) — reads give up after 20 s,
+     writes after 45 s, and background sync always releases its lock. Covered
+     by unit tests; not yet seen on a real phone with a weak signal (D5).
+
 ## Accessibility audit (2026-11-18 to 11-19)
 
 AX1. MOTION AND ANNOUNCEMENTS — Reduce Motion respected, web animations stop

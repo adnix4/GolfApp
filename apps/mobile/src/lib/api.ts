@@ -36,12 +36,30 @@ async function apiFailure(res: Response, fallback: string): Promise<ApiError> {
   return new ApiError(res.status, err.code ?? 'UNKNOWN_ERROR', err.detail ?? err.error ?? `${fallback} (${res.status})`);
 }
 
+// Deadlines (EA5). Native fetch has none on Android, so on a weak signal a
+// request could hang for good, and a hung score upload blocked every later
+// background sync. Writes get longer: giving up on one that the server did
+// receive is worse than waiting.
+export const READ_TIMEOUT_MS  = 20_000;
+export const WRITE_TIMEOUT_MS = 45_000;
+
 async function gfpFetch(url: string, init?: RequestInit): Promise<Response> {
   const device = await deviceHeader();
-  return fetch(url, {
-    ...init,
-    headers: { ...device, ...(init?.headers as Record<string, string> | undefined) },
-  });
+  const isRead = !init?.method || init.method === 'GET';
+  const signal = init?.signal
+    ?? AbortSignal.timeout(isRead ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal,
+      headers: { ...device, ...(init?.headers as Record<string, string> | undefined) },
+    });
+  } catch (e) {
+    // Worded like React Native's own offline error, so describeFailure gives
+    // the golfer the "check your connection" copy instead of "aborted".
+    if (signal.aborted) throw new TypeError('Network request failed (timed out)', { cause: e });
+    throw e;
+  }
 }
 
 // Reads the in-memory access token and returns an Authorization header when
