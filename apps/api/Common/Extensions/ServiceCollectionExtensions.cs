@@ -70,6 +70,10 @@ public static class ServiceCollectionExtensions
                 .SetApplicationName("gfp-api");
         }
 
+        // A year, the usual minimum (the framework default is 30 days). Subdomains
+        // are left out until the domains are decided (problemList D1/D3).
+        services.AddHsts(o => o.MaxAge = TimeSpan.FromDays(365));
+
         // HTTP client factory used by PushNotificationService and EmailBuilderService
         services.AddHttpClient();
 

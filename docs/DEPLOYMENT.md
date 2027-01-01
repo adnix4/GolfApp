@@ -102,11 +102,21 @@ cd apps/web && npm run build && npm run start   # or deploy to Vercel
 Build-time env: `EXPO_PUBLIC_API_URL=https://api.<domain>`.
 
 ```
-cd apps/admin && npx expo export --platform web   # outputs dist/
+npm run build -w @gfp/admin   # outputs dist/, including dist/_headers
 ```
 
 Serve `dist/` statically (SPA fallback to `index.html` required — expo-router
 handles client routing).
+
+**Security headers:** use `npm run build -w @gfp/admin`, which runs the export
+and then writes `dist/_headers` with the API address above. Netlify and
+Cloudflare Pages apply that file by themselves. On any other host, copy its
+lines into the host's own header config, and again whenever the build changes
+them. Check with `curl -I https://app.<domain>`: without them the admin can be
+framed by another site. The web app and API send their own headers.
+
+`Content-Security-Policy-Report-Only` blocks nothing; what it would have blocked
+shows in the browser console. See the EA8 follow-ups in `problemList.txt`.
 
 ## Mobile (`apps/mobile`)
 

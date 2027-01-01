@@ -24,8 +24,8 @@ P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
           task, SQLite migrations). D4 needs a build from here, so D5 gates it.
      D6   pilot ops — runbook drafted 2026-10-04 (docs/PilotRunbook.md); backups,
           error monitoring, uptime still need accounts/hosting
-     EA11 app icon and splash screen — before the first D5 build; needs artwork
-     EA8  security headers — before D3 goes public; has a cookie decision
+     EA8  follow-ups — the admin login cookie decision and enforcing the CSP,
+          before D3 goes public (see Follow-ups)
 
 P2 — CORRECTNESS THE ORGANIZER WILL HIT ON THE DAY
      Tier clear (U5, D11, EA6, EA7, EA9, EA10 done).
@@ -150,6 +150,20 @@ pilot; each is a decision or a small task.
 [ ] EA10 follow-up, at D5: on a real iPhone and Android phone, update from the
         current build and check the golfer stays signed in and that scores
         still sync with the phone locked.
+[ ] EA8 follow-up, DECIDE before D3: move the admin to the httpOnly refresh
+        cookie that AuthController already sets. Today the 30-day refresh token
+        sits in localStorage, where an injected script could read it. The cookie
+        is SameSite=Strict, so the admin and API must share one domain
+        (app.X and api.X): pick the domains at D1 first.
+[ ] EA8 follow-up, at D3: make the admin's host send the lines in
+        dist/_headers (docs/DEPLOYMENT.md, Admin), then after a rehearsal with
+        no reports in the console, send the full CSP as enforced on the web and
+        admin. Until EA12 removes zod, every page reports one harmless "eval"
+        (zod's start-up probe, which falls back by itself).
+[ ] EA11 follow-up, at D5: see the icon, splash and a notification on a real
+        iPhone and Android phone, including the iPhone's dark and tinted icon
+        settings. The image files were generated and checked, but no iOS build
+        was made (not possible on Windows).
 
 ## Deployment path — real-world pilot (2026-07-09)
 Goal: deploy Golf Fundraiser Pro for a real-world test event. Ordered phases;
@@ -513,20 +527,7 @@ BATCH 1 - P0: done 2027-01-01 (EA1-EA5, see completedFixes.txt)
 
 BATCH 2 - P2: done 2027-01-01 (EA6, EA7, EA9, EA10, see completedFixes.txt)
 
-BATCH 3 - P1, before anything is public
-[ ] EA8. NO SECURITY HEADERS
-        Nothing sets CSP, frame-ancestors, nosniff, Referrer-Policy or HSTS,
-        and the admin keeps its 30-day refresh token in localStorage.
-        FIX: headers in apps/web/next.config.ts, the admin's static host and
-        the API (HSTS outside Development). Start CSP as report-only; allow
-        Stripe, the API and SignalR, and external logos.
-        DECIDE: move the admin to the httpOnly refresh cookie AuthController
-        already partly supports. Depends on the D1/D3 domains.
-[ ] EA11. NO APP ICON OR SPLASH SCREEN - BLOCKS THE FIRST STORE BUILD (D5)
-        apps/mobile/app.json has neither, and the Android adaptive icon has
-        only a background colour. NEEDS FROM YOU: approved 1024x1024 artwork.
-        FIX: icon, adaptive foreground and monochrome, notification icon,
-        expo-splash-screen. Same build: EA9 and EA10 add native changes.
+BATCH 3 - P1: done 2027-01-01 (EA8, EA11, see completedFixes.txt)
 
 BATCH 4 - P3/P4, efficiency and polish
 [ ] EA12. BUNDLE SIZE (measured on the web exports)

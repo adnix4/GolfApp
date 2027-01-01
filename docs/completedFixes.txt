@@ -242,6 +242,17 @@ EA10. SESSION TOKEN IN PLAIN STORAGE (2027-01-01) — on phones the token lives 
      while locked; older sessions move over on first load. If the store
      refuses it, it stays in SQLite rather than sign the golfer out. Android
      backup is off. Unit-tested only; needs a real phone (D5).
+EA8. NO SECURITY HEADERS (2027-01-01) — the web app, the admin and the API now
+     refuse to be framed and send nosniff, Referrer-Policy and, outside
+     Development, HSTS. Web and admin also send a full CSP as report-only;
+     the API's is enforced, and scripts inside an uploaded SVG no longer run.
+     The admin's headers are written to dist/_headers by its build, for its
+     host to send. Checked in a browser: live scoring, Stripe and the scan
+     camera work. The login cookie and enforcing the CSP: see Follow-ups.
+EA11. NO APP ICON OR SPLASH SCREEN (2027-01-01) — icon (with iOS dark and
+     tinted versions), Android adaptive and themed icons, notification icon and
+     splash, all drawn from the flag mark the favicon already uses. New dependency: expo-splash-screen. Needs a new
+     native build to show.
 
 ## Accessibility audit (2026-11-18 to 11-19)
 

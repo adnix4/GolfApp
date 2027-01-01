@@ -4,6 +4,7 @@
     "slug": "gfp-scorer",
     "version": "1.0.0",
     "scheme": "gfp",
+    "icon": "./assets/icon.png",
     "platforms": [
       "ios",
       "android",
@@ -20,6 +21,21 @@
           "asyncRoutes": {
             "web": false
           }
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "backgroundColor": "#31572c"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#31572c"
         }
       ],
       "expo-sqlite",
@@ -47,6 +63,11 @@
       "expo-background-task"
     ],
     "ios": {
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon-dark.png",
+        "tinted": "./assets/icon-tinted.png"
+      },
       "bundleIdentifier": "pro.golffundraiser.scorer",
       "supportsTablet": true
     },
@@ -55,6 +76,8 @@
       "allowBackup": false,
       "predictiveBackGestureEnabled": true,
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png",
         "backgroundColor": "#31572c"
       }
     },

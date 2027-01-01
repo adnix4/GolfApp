@@ -200,7 +200,10 @@ else if (!app.Environment.IsDevelopment())
         + "all clients share one rate-limit bucket until it is set to true.");
 }
 
-// 1. Global exception handler — MUST be first (outermost middleware)
+// 0b. Security headers, outermost so that error responses carry them too (EA8).
+app.UseMiddleware<SecurityHeadersMiddleware>();
+
+// 1. Global exception handler — before everything that can throw
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // 2. Swagger UI — only in Development
@@ -217,9 +220,12 @@ if (app.Environment.IsDevelopment())
     app.Logger.LogInformation("Swagger UI available at: http://localhost:5000/swagger");
 }
 
-// 3. HTTPS Redirection — only in Production (local Docker has no TLS)
+// 3. HSTS + HTTPS Redirection — only in Production (local Docker has no TLS).
+// UseHsts answers https requests only, so behind a proxy it needs
+// TRUST_FORWARDED_HEADERS=true to see the original scheme.
 if (!app.Environment.IsDevelopment())
 {
+    app.UseHsts();
     app.UseHttpsRedirection();
 }
 
