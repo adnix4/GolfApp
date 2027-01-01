@@ -9,7 +9,7 @@
  *   - a mutation that returns the updated EventDetail → setEvent(updated)
  *   - a mutation that doesn't (seed/clear test data, logo upload) → refresh()
  */
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { eventsApi, type EventDetail } from '@/lib/api';
 
@@ -40,8 +40,8 @@ export function useEventLoader(id: string, refreshKey: string) {
   const [event, setEventState] = useState<EventDetail | null>(null);
   const [error, setError]      = useState<string | null>(null);
 
-  const idRef   = useRef(id);
-  idRef.current = id;
+  const idRef = useRef(id);
+  useLayoutEffect(() => { idRef.current = id; }, [id]);
   // Every fetch and setEvent takes the next sequence number; state only moves
   // forward. A fetch that started before a newer result (a background refresh
   // racing a Save) is dropped on arrival instead of undoing the Save.

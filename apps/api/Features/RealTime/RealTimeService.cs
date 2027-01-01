@@ -126,10 +126,10 @@ public class RealTimeService : IRealTimeService
     // ── PHASE 4 AUCTION EVENTS ─────────────────────────────────────────────────
 
     public async Task SendBidPlacedAsync(
-        string eventCode, Guid itemId, Guid playerId, int amountCents,
+        string eventCode, Guid itemId, int amountCents,
         bool isDonation, CancellationToken ct = default) =>
         await TrySendAsync("BidPlaced", eventCode,
-            new { itemId, playerId, amountCents, isDonation }, ct);
+            new { itemId, amountCents, isDonation }, ct);
 
     public async Task SendAuctionExtendedAsync(
         string eventCode, Guid itemId, DateTime newClosesAt, CancellationToken ct = default) =>
@@ -137,10 +137,10 @@ public class RealTimeService : IRealTimeService
             new { itemId, newClosesAt }, ct);
 
     public async Task SendItemClosedAsync(
-        string eventCode, Guid itemId, Guid? winnerId, int finalAmountCents,
+        string eventCode, Guid itemId, int finalAmountCents,
         CancellationToken ct = default) =>
         await TrySendAsync("ItemClosed", eventCode,
-            new { itemId, winnerId, finalAmountCents }, ct);
+            new { itemId, finalAmountCents }, ct);
 
     public async Task SendLiveAuctionStartedAsync(
         string eventCode, Guid sessionId, CancellationToken ct = default) =>
@@ -151,10 +151,10 @@ public class RealTimeService : IRealTimeService
         await TrySendAsync("LiveItemAdvanced", eventCode, new { itemId }, ct);
 
     public async Task SendPledgeReceivedAsync(
-        string eventCode, Guid itemId, Guid playerId, int amountCents,
+        string eventCode, Guid itemId, int amountCents,
         CancellationToken ct = default) =>
         await TrySendAsync("PledgeReceived", eventCode,
-            new { itemId, playerId, amountCents }, ct);
+            new { itemId, amountCents }, ct);
 
     public async Task SendAuctionTotalUpdatedAsync(
         string eventCode, Guid itemId, int totalCents, CancellationToken ct = default) =>

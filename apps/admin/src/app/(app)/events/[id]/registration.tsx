@@ -36,6 +36,7 @@ export default function RegistrationScreen() {
   const loading    = teamList.loading || playerList.loading;
   const { refetch: refetchTeams }   = teamList;
   const { refetch: refetchPlayers } = playerList;
+  const [actionError, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     setError(null);
     await Promise.all([refetchTeams(), refetchPlayers()]);
@@ -48,7 +49,6 @@ export default function RegistrationScreen() {
   // Fee lives in the raw event config — EventDetail has no typed field.
   const fee = event.config?.entryFeeCents;
   const entryFeeCents = typeof fee === 'number' ? fee : null;
-  const [actionError, setError] = useState<string | null>(null);
   const loadError = teamList.error ?? playerList.error;
   const error = actionError
     ?? (loadError ? (loadError.message || 'Failed to load teams.') : null);

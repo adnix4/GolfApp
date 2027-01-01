@@ -21,7 +21,7 @@ public class NullRealTimeService : IRealTimeService
         string eventCode, Guid eventId, IReadOnlyCollection<Guid> playerIds, CancellationToken ct = default) => Task.CompletedTask;
 
     public Task SendBidPlacedAsync(
-        string eventCode, Guid itemId, Guid playerId, int amountCents,
+        string eventCode, Guid itemId, int amountCents,
         bool isDonation, CancellationToken ct = default) => Task.CompletedTask;
 
     public Task SendAuctionExtendedAsync(
@@ -29,7 +29,7 @@ public class NullRealTimeService : IRealTimeService
         CancellationToken ct = default) => Task.CompletedTask;
 
     public Task SendItemClosedAsync(
-        string eventCode, Guid itemId, Guid? winnerId, int finalAmountCents,
+        string eventCode, Guid itemId, int finalAmountCents,
         CancellationToken ct = default) => Task.CompletedTask;
 
     public Task SendLiveAuctionStartedAsync(
@@ -39,7 +39,7 @@ public class NullRealTimeService : IRealTimeService
         string eventCode, Guid? itemId, CancellationToken ct = default) => Task.CompletedTask;
 
     public Task SendPledgeReceivedAsync(
-        string eventCode, Guid itemId, Guid playerId, int amountCents,
+        string eventCode, Guid itemId, int amountCents,
         CancellationToken ct = default) => Task.CompletedTask;
 
     public Task SendAuctionTotalUpdatedAsync(

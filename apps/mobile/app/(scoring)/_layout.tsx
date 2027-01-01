@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ActivityIndicator, Pressable, Platform, type Co
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Tabs, useRouter, type ErrorBoundaryProps } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ErrorFallback, useTheme, Heading } from '@gfp/ui';
 import { useSession } from '@/lib/session';
 import { CheckInCodeButton } from '@/components/CheckInCode';

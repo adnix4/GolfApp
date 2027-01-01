@@ -614,7 +614,8 @@ function EditEventModal({ visible, event, onClose, onSaved }: EditEventModalProp
     setStartDate(p.date); setStartTime(p.time);
     setEntryFee(centsToMoneyValue(readEntryFeeCents(event.config)));
     setError(null); setFieldErrors({});
-  }, [visible, event]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only on open: `event` is a new object after every background refresh (coming back to the browser tab), and refilling then would wipe what the organizer had typed
+  }, [visible]);
 
   // "$150" / "150.50" → cents; blank means free (0). null = invalid input.
   function parseEntryFeeCents(): number | null {
@@ -830,7 +831,8 @@ function AttachCourseModal({ visible, eventId, course, onClose, onAttached }: At
     setName(course?.name ?? ''); setAddress(course?.address ?? '');
     setCity(course?.city ?? ''); setState(course?.state ?? ''); setZip(course?.zip ?? '');
     setError(null);
-  }, [visible, course]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only on open, as in EditEventModal: a background refresh must not wipe typed edits
+  }, [visible]);
 
   function reset() { setName(''); setAddress(''); setCity(''); setState(''); setZip(''); setError(null); }
 

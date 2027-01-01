@@ -9,7 +9,7 @@
  *                               remembered for that tournament
  * confirmAction / alertAction (lib/confirmAction.ts) call through here.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DialogFrame, type DialogButton, type DialogKind } from '@gfp/ui';
 import {
@@ -111,7 +111,7 @@ export function DialogHost({ headerTitle, eventId }: { headerTitle: string; even
   const [queue, setQueue] = useState<QueuedRequest[]>([]);
   const current = queue[0] ?? null;
   const eventIdRef = useRef(eventId);
-  eventIdRef.current = eventId;
+  useLayoutEffect(() => { eventIdRef.current = eventId; }, [eventId]);
 
   useEffect(() => {
     const host = (request: DialogRequest) => {

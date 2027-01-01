@@ -31,8 +31,7 @@ P2 — CORRECTNESS THE ORGANIZER WILL HIT ON THE DAY
      Tier clear (U5, D11, EA6, EA7, EA9, EA10 done).
 
 P3 — PERFORMANCE BEFORE A REAL CROWD
-     EA12 bundle size: unused zod, 19 icon fonts, one-file admin
-     Earlier items done (D18, PF1).
+     Tier clear (D18, PF1, EA12 done).
 
 P4 — FEATURES / POLISH
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
@@ -43,8 +42,6 @@ P4 — FEATURES / POLISH
           (needs a build — see D5)
      Player awards follow-ups: tier clear (AW1, AW2 done 2026-12-11; AW3 done
      2026-12-14).
-     EA13 React hooks lint rules are off
-     EA14 small items: code autofill, player IDs in live auction messages
 
 P5 — BLOCKED OR DEFERRED (no action available yet)
      D19  dev-loop fixes landed; three follow-ups, one gated on D6
@@ -158,8 +155,7 @@ pilot; each is a decision or a small task.
 [ ] EA8 follow-up, at D3: make the admin's host send the lines in
         dist/_headers (docs/DEPLOYMENT.md, Admin), then after a rehearsal with
         no reports in the console, send the full CSP as enforced on the web and
-        admin. Until EA12 removes zod, every page reports one harmless "eval"
-        (zod's start-up probe, which falls back by itself).
+        admin. The pages checked on 2027-01-01 report nothing.
 [ ] EA11 follow-up, at D5: see the icon, splash and a notification on a real
         iPhone and Android phone, including the iPhone's dark and tinted icon
         settings. The image files were generated and checked, but no iOS build
@@ -529,25 +525,7 @@ BATCH 2 - P2: done 2027-01-01 (EA6, EA7, EA9, EA10, see completedFixes.txt)
 
 BATCH 3 - P1: done 2027-01-01 (EA8, EA11, see completedFixes.txt)
 
-BATCH 4 - P3/P4, efficiency and polish
-[ ] EA12. BUNDLE SIZE (measured on the web exports)
-        - zod is 497 KB, about 20% of admin and mobile, and no app uses it at
-          runtime: move the schemas out of the shared-types main entry.
-        - Mobile ships 19 icon fonts (4.1 MB) and uses Ionicons (390 KB):
-          import @expo/vector-icons/Ionicons, and lint against the barrel.
-        - Admin is one 2.6 MB file (652 KB gzipped): try asyncRoutes for web
-          and keep it only if every route still loads from the static export.
-        DONE WHEN: before and after sizes are recorded here.
-[ ] EA13. REACT HOOKS LINT RULES ARE OFF
-        After EA1, triage set-state-in-effect (46), refs (10) and
-        immutability (6), then enable rule by rule. React Compiler itself:
-        later; 109 reports are syntax it skips, mostly try/finally.
-[ ] EA14. SMALL ITEMS
-        - Verification code field: autoComplete="one-time-code" and
-          textContentType="oneTimeCode".
-        - Live bid, pledge and item-closed messages broadcast player IDs,
-          which Stroke Play boards link to names. Clients only use them as a
-          refresh signal, so drop the IDs.
+BATCH 4 - P3/P4: done 2027-01-01 (EA12, EA13, EA14, see completedFixes.txt)
 
 ## Accessibility audit (2026-11-18)
 Code-level audit of apps/mobile, apps/admin, packages/ui and apps/web against

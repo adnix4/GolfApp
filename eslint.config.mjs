@@ -70,11 +70,27 @@ export default [
       // after one letter (problemList EA1).
       'react-hooks/static-components': 'error',
 
-      // Advisory for now: no hook in this repo has ever been checked for a
-      // stale closure, and several effects narrow their deps deliberately.
-      // Warnings surface in CI without failing it — promote to 'error' only
-      // after the existing reports have been triaged.
-      'react-hooks/exhaustive-deps': 'warn',
+      // A stale closure. Effects that narrow their deps on purpose say why on
+      // an eslint-disable line.
+      'react-hooks/exhaustive-deps': 'error',
+
+      // The rest of the React rules with nothing left to report (EA13): refs
+      // read or written during render, values changed after React has them,
+      // and clocks or random numbers read while rendering.
+      'react-hooks/refs':                'error',
+      'react-hooks/immutability':        'error',
+      'react-hooks/purity':              'error',
+      'react-hooks/set-state-in-render': 'error',
+      'react-hooks/globals':             'error',
+      'react-hooks/use-memo':            'error',
+      'react-hooks/void-use-memo':       'error',
+      'react-hooks/error-boundaries':    'error',
+
+      // Left off: set-state-in-effect. Its 46 reports were read one by one: forms
+      // filled when they open, first loads and subscriptions. Review a new one by
+      // asking what re-runs the effect: a form that refills on a refetched object
+      // wipes what was typed (EA13 fixed two).
+      // preserve-manual-memoization only matters to React Compiler, unused here.
     },
   },
   {
@@ -136,32 +152,31 @@ export default [
     rules: { 'gfp-a11y/input-has-label': ['error', { android: true }] },
   },
   {
-    // Everything EXCEPT packages/shared-types, which owns the direct import.
+    // Everything EXCEPT packages/shared-types, which owns the direct zod import.
     files: [
       'apps/**/*.{ts,tsx}',
       'packages/ui/**/*.{ts,tsx}',
       'packages/theme/**/*.{ts,tsx}',
     ],
     rules: {
-      // Shared schemas are built in packages/shared-types; everywhere else goes
-      // through its re-export rather than importing zod directly.
+      // One zod for the whole repo: npm can nest a second copy at any time (and
+      // legacy-peer-deps means nothing warns), and two instances break
+      // `instanceof ZodError`, `.extend()` and `.merge()` even at the same
+      // version. It is also about 500 KB, so it stays out of the shared-types
+      // main entry and is imported only where a schema is used (EA12).
       //
-      // This used to guard a live 3-vs-4 split (the root hoisted zod 4 as a
-      // transitive dependency of eslint-plugin-react-hooks, while the shared
-      // schemas were built on a zod 3 nested under packages/shared-types).
-      // That divergence is gone — shared-types is on zod 4 and resolves to the
-      // same hoisted copy — but the rule still earns its place. npm can nest a
-      // second copy again at any time (a new dependency with a narrower range,
-      // and .npmrc sets legacy-peer-deps=true so nothing warns), and two zod
-      // instances break `instanceof ZodError`, `.extend()` and `.merge()` just
-      // as badly at the SAME major as across two — only now silently, because
-      // the versions look compatible. Routing every import through one module
-      // makes the question moot regardless of what the tree does.
+      // The icon package's main entry pulls in all 19 of its fonts (4 MB).
       'no-restricted-imports': ['error', {
-        paths: [{
-          name: 'zod',
-          message: "Import { z } from '@gfp/shared-types' instead — it re-exports the same zod the shared schemas are built with.",
-        }],
+        paths: [
+          {
+            name: 'zod',
+            message: "Import { z } from '@gfp/shared-types/src/schemas' instead: the same zod the shared schemas are built with.",
+          },
+          {
+            name: '@expo/vector-icons',
+            message: "Import one set, e.g. import Ionicons from '@expo/vector-icons/Ionicons'. This entry bundles all 19 icon fonts.",
+          },
+        ],
       }],
     },
   },

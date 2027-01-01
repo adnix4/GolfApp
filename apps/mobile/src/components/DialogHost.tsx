@@ -13,7 +13,7 @@
  *    warning runs its confirm action without showing. Payment checks never
  *    offer it (resolveDontShowAgain throws in dev if one asks).
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DialogFrame, type DialogButton } from '@gfp/ui';
 import { dismissKey, resolveDontShowAgain } from '@gfp/shared-types';
 import { useSession } from '@/lib/session';
@@ -31,8 +31,9 @@ export function DialogHost() {
   const current = queue[0] ?? null;
 
   // The host callback outlives renders; read the event id through a ref.
-  const eventId = useRef<string | undefined>(undefined);
-  eventId.current = session?.event.id;
+  const sessionEventId = session?.event.id;
+  const eventId = useRef(sessionEventId);
+  useLayoutEffect(() => { eventId.current = sessionEventId; }, [sessionEventId]);
 
   useEffect(() => {
     registerDialogHost(request => {

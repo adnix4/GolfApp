@@ -376,6 +376,8 @@ export default function JoinScreen() {
               placeholder="••••••"
               placeholderTextColor={neutral.placeholder}
               keyboardType="number-pad"
+              autoComplete="one-time-code"
+              textContentType="oneTimeCode"
               maxLength={6}
               returnKeyType="done"
               onSubmitEditing={handleVerify}
