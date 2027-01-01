@@ -569,6 +569,13 @@ public class ScoreService
             "QR collect for event {EventId} team '{TeamName}': {Imported} imported, {Conflicts} conflicts",
             eventId, team.Name, imported, conflicts.Count);
 
+        // A connected board doesn't poll, so without this it never showed an
+        // imported card. Conflicts count too: they take a hole off the board.
+        // No accepted scores are passed, so the whole round arriving at once
+        // can't raise hole-in-one alerts.
+        if (imported + conflicts.Count > 0 && !string.IsNullOrEmpty(evt.EventCode))
+            await _realTime.PublishLeaderboardAsync(evt.EventCode, eventId, [], ct);
+
         return new QrCollectResponse
         {
             TeamId          = teamId,

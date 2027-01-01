@@ -23,7 +23,20 @@ public class QrCollectTests
     private const string FixtureEventCode = "QRTEST01";
     private static readonly Guid FixtureTeamId = Guid.Parse("11111111-2222-4333-8444-555555555555");
 
-    private sealed record Ctx(ApplicationDbContext Db, ScoreService Svc, Guid OrgId, Guid EventId, Guid TeamId);
+    private sealed record Ctx(ApplicationDbContext Db, ScoreService Svc, Guid OrgId, Guid EventId, Guid TeamId, BoardSpy Live);
+
+    private sealed class BoardSpy : NullRealTimeService
+    {
+        /// <summary>How many accepted scores each board refresh named (they can raise hole-in-one alerts).</summary>
+        public readonly List<int> Refreshes = [];
+        public override Task PublishLeaderboardAsync(string eventCode, Guid eventId,
+            IEnumerable<(Guid TeamId, string TeamName, short HoleNumber, short GrossScore)> acceptedScores,
+            CancellationToken ct = default)
+        {
+            Refreshes.Add(acceptedScores.Count());
+            return Task.CompletedTask;
+        }
+    }
 
     private static async Task<Ctx> Seed(EventStatus status = EventStatus.Scoring, short holes = 18)
     {
@@ -39,8 +52,9 @@ public class QrCollectTests
         });
         db.Teams.Add(new Team { Id = FixtureTeamId, EventId = eventId, Name = "Les Aigles Dorés", MaxPlayers = 4 });
         await db.SaveChangesAsync();
-        return new Ctx(db, new ScoreService(db, new NullRealTimeService(), NullLogger<ScoreService>.Instance),
-                       orgId, eventId, FixtureTeamId);
+        var live = new BoardSpy();
+        return new Ctx(db, new ScoreService(db, live, NullLogger<ScoreService>.Instance),
+                       orgId, eventId, FixtureTeamId, live);
     }
 
     private static string[] FixtureParts() =>
@@ -55,6 +69,22 @@ public class QrCollectTests
 
     private static Task<QrCollectResponse> Collect(Ctx c, string payload) =>
         c.Svc.QrCollectAsync(c.OrgId, c.EventId, new QrCollectRequest { Payload = payload });
+
+    // A connected board doesn't poll, so an imported card has to be announced.
+    [Fact]
+    public async Task An_imported_card_refreshes_the_live_board()
+    {
+        var c = await Seed();
+
+        await Collect(c, Payload(scores: """[{"h":1,"g":1,"p":0},{"h":2,"g":5,"p":2}]"""));
+        Assert.Equal([0], c.Live.Refreshes);            // once, with no hole-in-one alert
+
+        await Collect(c, Payload(scores: """[{"h":1,"g":3,"p":2}]"""));
+        Assert.Equal(2, c.Live.Refreshes.Count);        // the conflict takes hole 1 off the board
+
+        await Collect(c, Payload(scores: "[]"));
+        Assert.Equal(2, c.Live.Refreshes.Count);        // nothing changed
+    }
 
     // ── The contract ────────────────────────────────────────────────────────
 
