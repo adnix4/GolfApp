@@ -10,7 +10,7 @@ import { fontSize, radius, spacing, status, neutral } from '@gfp/theme';
 const ROLE_LABEL: Record<string, string> = { OrgAdmin: 'Organizer', EventStaff: 'Event staff' };
 
 const ROLE_HELP: Record<StaffRole, string> = {
-  EventStaff: 'Check-in, entry fees, score entry, QR import and auction checkout. Cannot change settings.',
+  EventStaff: 'Check-in, entry fees, score entry, scanning and auction checkout. Cannot change settings.',
   OrgAdmin:   'Everything you can do, including settings, sponsors and inviting people.',
 };
 

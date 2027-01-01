@@ -7,7 +7,6 @@ using GolfFundraiserPro.Api.Common.Middleware;
 using GolfFundraiserPro.Api.Data;
 using GolfFundraiserPro.Api.Domain.Entities;
 using GolfFundraiserPro.Api.Domain.Enums;
-using GolfFundraiserPro.Api.Features.Players;
 using GolfFundraiserPro.Api.Features.QR;
 using WebAPI.Tests.Helpers;
 
@@ -18,6 +17,7 @@ namespace WebAPI.Tests.Services;
 /// with one roster query (it used to look players up one at a time), and the
 /// signed player check-in token round-trips, fits its column, and rejects
 /// tampering (D23, TT12). GenerateAsync and ScanAsync are covered end to end (T4).
+/// Only signed-in staff act on a check-in QR (QR1).
 /// </summary>
 public class QrServiceTests
 {
@@ -48,9 +48,7 @@ public class QrServiceTests
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["JWT_SECRET"] = new string('k', 64) })
             .Build();
-        var svc = new QrService(db, config,
-            new PlayerService(db, new NullRealTimeService(), NullLogger<PlayerService>.Instance),
-            NullLogger<QrService>.Instance);
+        var svc = new QrService(db, config, NullLogger<QrService>.Instance);
 
         await svc.GenerateAsync(orgId, eventId, new GenerateQrRequest { GenerateForAllPlayers = true });
         var all = await svc.GetAllAsync(orgId, eventId);
@@ -93,9 +91,7 @@ public class QrServiceTests
                 ["JWT_SECRET"] = Secret, ["APP_BASE_URL"] = "https://web.example/",
             })
             .Build();
-        var svc = new QrService(db, config,
-            new PlayerService(db, new NullRealTimeService(), NullLogger<PlayerService>.Instance),
-            NullLogger<QrService>.Instance);
+        var svc = new QrService(db, config, NullLogger<QrService>.Instance);
         return new Ctx(svc, db, orgId, eventId, playerId);
     }
 
@@ -181,55 +177,81 @@ public class QrServiceTests
         Assert.Equal("Redirecting to event registration.", scan.Message);
     }
 
+    // An anonymous GET must never check anyone in: a link preview would (QR1).
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]   // never stored, e.g. emailed directly: the signature alone counts
-    public async Task Scan_checks_a_golfer_in_once(bool stored)
+    [InlineData(true,  "event staff")]
+    [InlineData(false, "not recognised")]   // never stored, as in the app and emails
+    public async Task The_public_scan_checks_nobody_in(bool stored, string message)
     {
         var c = await SeedAsync();
         if (stored) await c.Svc.GenerateAsync(c.OrgId, c.EventId, new GenerateQrRequest { Types = [QrType.PlayerCheckin] });
-        var token = QrService.BuildPlayerCheckinToken(c.PlayerId, c.EventId, Secret);
-
-        var first = await c.Svc.ScanAsync(token);
-        var again = await c.Svc.ScanAsync(token);
-
-        Assert.Equal("checked_in", first.Action);
-        Assert.Equal(("Ava Stone", "Eagles", "Gala"), (first.PlayerName, first.TeamName, first.EventName));
-        Assert.Equal("already_in", again.Action);
-        Assert.Equal(CheckInStatus.CheckedIn, c.Db.Players.Single().CheckInStatus);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]   // used to be swallowed into "not recognised or has expired"
-    public async Task Scan_says_why_check_in_is_closed(bool stored)
-    {
-        var c = await SeedAsync(EventStatus.Registration);
-        if (stored) await c.Svc.GenerateAsync(c.OrgId, c.EventId, new GenerateQrRequest { Types = [QrType.PlayerCheckin] });
 
         var ex = await Assert.ThrowsAsync<ValidationException>(() =>
-            c.Svc.ScanAsync(QrService.BuildPlayerCheckinToken(c.PlayerId, c.EventId, Secret)));
+            c.Svc.ScanAsync(CheckInToken.Build(c.PlayerId, c.EventId, Secret)));
 
-        Assert.Contains("Active or Scoring", ex.Message);
+        Assert.Contains(message, ex.Message);
         Assert.NotEqual(CheckInStatus.CheckedIn, c.Db.Players.Single().CheckInStatus);
     }
 
     [Fact]
-    public async Task Scan_rejects_blank_unknown_and_foreign_tokens()
+    public async Task Scan_rejects_blank_and_unknown_tokens()
     {
         var c = await SeedAsync();
         await Assert.ThrowsAsync<ValidationException>(() => c.Svc.ScanAsync(" "));
-        foreach (var token in new[]
-        {
-            "NOPE0000",
-            QrService.BuildPlayerCheckinToken(Guid.NewGuid(), c.EventId, Secret),               // no such golfer
-            QrService.BuildPlayerCheckinToken(c.PlayerId, c.EventId, Secret.Replace('k', 'j')), // forged
-        })
-        {
-            var ex = await Assert.ThrowsAsync<ValidationException>(() => c.Svc.ScanAsync(token));
-            Assert.Contains("not recognised", ex.Message);
-        }
-        Assert.NotEqual(CheckInStatus.CheckedIn, c.Db.Players.Single().CheckInStatus);
+        var ex = await Assert.ThrowsAsync<ValidationException>(() => c.Svc.ScanAsync("NOPE0000"));
+        Assert.Contains("not recognised", ex.Message);
+    }
+
+    // ── Staff scanning a golfer's code (QR1) ──────────────────────────────────
+
+    [Fact]
+    public async Task Staff_lookup_names_the_golfer_without_checking_them_in()
+    {
+        var c = await SeedAsync();
+
+        var found = await c.Svc.FindGolferAsync(c.OrgId, c.EventId, CheckInToken.Build(c.PlayerId, c.EventId, Secret));
+
+        Assert.Equal((c.PlayerId, "Ava", "Eagles"), (found.Player.Id, found.Player.FirstName, found.TeamName));
+        Assert.Equal("Pending", found.Player.CheckInStatus);
+        Assert.Equal(CheckInStatus.Pending, c.Db.Players.Single().CheckInStatus);
+    }
+
+    [Fact]
+    public async Task Staff_lookup_finds_a_guest_with_no_team()
+    {
+        var c = await SeedAsync();
+        c.Db.Players.Single().TeamId = null;
+        await c.Db.SaveChangesAsync();
+
+        var found = await c.Svc.FindGolferAsync(c.OrgId, c.EventId, CheckInToken.Build(c.PlayerId, c.EventId, Secret));
+
+        Assert.Null(found.TeamName);
+    }
+
+    [Fact]
+    public async Task Staff_lookup_refuses_forged_foreign_and_removed_golfers()
+    {
+        var c = await SeedAsync();
+        Task Find(string token, Guid? orgId = null) => c.Svc.FindGolferAsync(orgId ?? c.OrgId, c.EventId, token);
+
+        await Assert.ThrowsAsync<ValidationException>(() => Find(CheckInToken.Build(c.PlayerId, c.EventId, Secret.Replace('k', 'j'))));
+        await Assert.ThrowsAsync<ValidationException>(() => Find("GALA0001"));
+        var other = await Assert.ThrowsAsync<ValidationException>(() => Find(CheckInToken.Build(c.PlayerId, Guid.NewGuid(), Secret)));
+        Assert.Contains("different event", other.Message);
+        await Assert.ThrowsAsync<NotFoundException>(() => Find(CheckInToken.Build(Guid.NewGuid(), c.EventId, Secret)));
+        // Another organization's staff get the same answer as for no such event.
+        await Assert.ThrowsAsync<NotFoundException>(() => Find(CheckInToken.Build(c.PlayerId, c.EventId, Secret), Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task The_emailed_image_is_drawn_only_for_a_signed_token()
+    {
+        var c = await SeedAsync();
+
+        var png = c.Svc.GetCheckInQrPng(CheckInToken.Build(c.PlayerId, c.EventId, Secret));
+
+        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, png[..4]);
+        Assert.Throws<ValidationException>(() => c.Svc.GetCheckInQrPng("https://evil.example"));
     }
 
     private const string Secret = "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk";
@@ -240,9 +262,9 @@ public class QrServiceTests
         var playerId = Guid.NewGuid();
         var eventId  = Guid.NewGuid();
 
-        var token = QrService.BuildPlayerCheckinToken(playerId, eventId, Secret);
+        var token = CheckInToken.Build(playerId, eventId, Secret);
 
-        Assert.Equal((playerId, eventId), QrService.ParsePlayerCheckinToken(token, Secret));
+        Assert.Equal((playerId, eventId), CheckInToken.Parse(token, Secret));
     }
 
     [Fact]
@@ -253,7 +275,7 @@ public class QrServiceTests
         var max = typeof(QrCode).GetProperty(nameof(QrCode.Token))!
             .GetCustomAttribute<MaxLengthAttribute>()!.Length;
 
-        var token = QrService.BuildPlayerCheckinToken(Guid.NewGuid(), Guid.NewGuid(), Secret);
+        var token = CheckInToken.Build(Guid.NewGuid(), Guid.NewGuid(), Secret);
 
         Assert.Equal(66, token.Length);
         Assert.True(token.Length <= max, $"token is {token.Length} chars, column is {max}");
@@ -262,22 +284,22 @@ public class QrServiceTests
     [Fact]
     public void Checkin_token_rejects_a_tampered_or_foreign_token()
     {
-        var token = QrService.BuildPlayerCheckinToken(Guid.NewGuid(), Guid.NewGuid(), Secret);
+        var token = CheckInToken.Build(Guid.NewGuid(), Guid.NewGuid(), Secret);
         var (pay, sig) = (token.Split('.')[0], token.Split('.')[1]);
-        var otherPay = QrService.BuildPlayerCheckinToken(Guid.NewGuid(), Guid.NewGuid(), Secret).Split('.')[0];
+        var otherPay = CheckInToken.Build(Guid.NewGuid(), Guid.NewGuid(), Secret).Split('.')[0];
         var flipped  = (sig[0] == 'A' ? "B" : "A") + sig[1..];
 
         Assert.Throws<ValidationException>(() =>
-            QrService.ParsePlayerCheckinToken(token, Secret.Replace('k', 'j')));
+            CheckInToken.Parse(token, Secret.Replace('k', 'j')));
         Assert.Throws<ValidationException>(() =>
-            QrService.ParsePlayerCheckinToken($"{otherPay}.{sig}", Secret));
+            CheckInToken.Parse($"{otherPay}.{sig}", Secret));
         Assert.Throws<ValidationException>(() =>
-            QrService.ParsePlayerCheckinToken($"{pay}.{flipped}", Secret));
+            CheckInToken.Parse($"{pay}.{flipped}", Secret));
         Assert.Throws<ValidationException>(() =>
-            QrService.ParsePlayerCheckinToken($"{pay}.{sig[..^2]}", Secret));
+            CheckInToken.Parse($"{pay}.{sig[..^2]}", Secret));
         Assert.Throws<ValidationException>(() =>
-            QrService.ParsePlayerCheckinToken($"{pay}.{sig}.x", Secret));
+            CheckInToken.Parse($"{pay}.{sig}.x", Secret));
         Assert.Throws<ValidationException>(() =>
-            QrService.ParsePlayerCheckinToken("not a token", Secret));
+            CheckInToken.Parse("not a token", Secret));
     }
 }

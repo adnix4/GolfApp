@@ -41,7 +41,7 @@ const LIFECYCLE = [
     step: 3, status: 'Active', tone: 'success' as const,
     title: 'Active — Day of Event',
     items: [
-      'Use the Registration tab to check in golfers as they arrive and take entry fees.',
+      'Scan golfers\' check-in codes on the Scan tab as they arrive, or check them in by name on the Registration tab, and take entry fees.',
       'For Shotgun Start: open the Shotgun tab to set starting holes. Any team without a hole got one automatically when the event went Active.',
       '"Open Scoring" unlocks once every team is checked in. "Open Scoring anyway →" lets you start without a missing team; they can check in late.',
     ],
@@ -53,7 +53,7 @@ const LIFECYCLE = [
       'Golfers enter scores hole by hole on their mobile Scorecard tab.',
       'Scores sync automatically when online; they are saved on the phone if offline.',
       'Monitor progress on the admin Scoring and Leaderboard tabs; late arrivals can still check in.',
-      'Use QR Import or the Scoring tab to enter scores from a golfer\'s phone or a paper card.',
+      'Use the Scan or Scoring tab to enter scores from a golfer\'s phone or a paper card.',
       'Run a Live Auction session from the Live Auction tab at any point.',
       'Click "Mark Complete" once all teams have finished.',
     ],
@@ -91,6 +91,13 @@ const TAB_GROUPS = [
     ],
   },
   {
+    id: 'scan', label: 'Scan', color: status.info,
+    desc: 'Scan golfers\' QR codes.',
+    tabs: [
+      { name: 'Scan', desc: 'Scan a golfer\'s check-in code to check them in, or the scorecard code on their phone to import their whole round. Use this device\'s camera, a USB scanner, or paste the code.' },
+    ],
+  },
+  {
     id: 'scoring', label: 'Scoring', color: status.warning,
     desc: 'Track and review round scores.',
     tabs: [
@@ -98,7 +105,6 @@ const TAB_GROUPS = [
       { name: 'Leaderboard', desc: 'Standings by golfer or by team, ranked by score to par (points for Stableford). Click Refresh for the latest scores.' },
       { name: 'Awards',      desc: "Record hole-challenge winners and present player awards for the event's format: MVP, Big Hitter and more for a Scramble; Flat Stick, Par Machine, Hot Streak and more for Stroke, Best Ball and Stableford. Rename awards, turn them on or off, and pick winners for ties." },
       { name: 'Shotgun',     desc: 'For Shotgun Start events only. Give each team a starting hole. Auto-Assign gives every team without a hole a random one and keeps the holes you set. Duplicate holes are flagged.' },
-      { name: 'QR Import',   desc: 'Import a golfer\'s whole scorecard from the QR code on their phone — scan it with a USB barcode scanner or paste the code. No manual entry needed.' },
     ],
   },
   {
@@ -165,7 +171,7 @@ const SUPER_ADMIN_ITEMS = [
 ];
 
 const STAFF_ITEMS = [
-  'Event Staff accounts run the day: check-in, entry fees, score entry, QR import, and auction checkout.',
+  'Event Staff accounts run the day: check-in, entry fees, score entry, scanning, and auction checkout.',
   'Staff see the Events list and Help, and every event tab except Settings.',
   'Leagues and organization Settings are for organizers only, so staff menus leave them out.',
   'Organizers invite staff from Settings → Team Members; the invite arrives by email.',

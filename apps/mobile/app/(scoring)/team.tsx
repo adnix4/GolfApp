@@ -6,6 +6,7 @@ import { useTheme, useClasses, Heading } from '@gfp/ui';
 import { useSession } from '@/lib/session';
 import { LeaveEventButton } from '@/components/LeaveEventButton';
 import { InviteTeammateButton } from '@/components/InviteTeammateButton';
+import { CheckInCodeButton } from '@/components/CheckInCode';
 import type { PlayerCacheDto } from '@/lib/api';
 import { formatTime, FORMAT_LABELS, scoringRulesSummary } from '@gfp/shared-types';
 import { eventRules } from '@/lib/holeUtils';
@@ -122,6 +123,8 @@ export default function TeamScreen() {
           <InfoRow icon="🕳" label="Holes"   value={String(event.holes)} theme={theme} />
         </View>
 
+        <CheckInCodeButton style={styles.checkInCode} />
+
         {/* ── ROSTER ── */}
         <Heading level={2} style={[styles.sectionTitle, { color: theme.colors.primary }]}>
           Roster ({team.players.length})
@@ -195,6 +198,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing[5],
     boxShadow: '0px 1px 6px rgba(0, 0, 0, 0.05)', elevation: 2,
   },
+  checkInCode: { marginBottom: spacing[5] },
   sectionTitle: {
     fontSize: fontSize.sm, fontWeight: '700', textTransform: 'uppercase',
     letterSpacing: 0.5, marginBottom: spacing[3],

@@ -8,6 +8,7 @@ using GolfFundraiserPro.Api.Domain.Entities;
 using GolfFundraiserPro.Api.Domain.Enums;
 using GolfFundraiserPro.Api.Features.Emails;
 using GolfFundraiserPro.Api.Features.Mobile;
+using GolfFundraiserPro.Api.Features.QR;
 using WebAPI.Tests.Helpers;
 
 namespace WebAPI.Tests.Mobile;
@@ -53,6 +54,8 @@ public class MobileServiceTests
     /// call; pass verifiedDevice: false to exercise the A3 verification challenge.
     /// The optional bypassCode wires JoinVerification:TestBypassCode into config.
     /// </summary>
+    private const string JwtSecret = "test-secret";
+
     private static World Seed(
         EventStatus status = EventStatus.Scoring,
         bool mintToken = true,
@@ -62,9 +65,11 @@ public class MobileServiceTests
         var db = InMemoryDbFactory.Create();
         var rt = new CapturingRealTime();
         var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(bypassCode is null
-                ? new Dictionary<string, string?>()
-                : new Dictionary<string, string?> { ["JoinVerification:TestBypassCode"] = bypassCode })
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["JWT_SECRET"] = JwtSecret,
+                ["JoinVerification:TestBypassCode"] = bypassCode,
+            })
             .Build();
         // Real EmailService with no SENDGRID_API_KEY — sends throw and MobileService
         // swallows/logs them, which is exactly the dev-environment behavior.
@@ -118,6 +123,8 @@ public class MobileServiceTests
         Assert.Equal("Sam", dto.FirstName);     // trimmed
         Assert.Equal("Smith", dto.LastName);
         Assert.Equal("5558675309", dto.Phone);  // returned so Edit Profile can show it
+        // Edit Profile replaces the phone's copy of the golfer with this answer.
+        Assert.Equal(CheckInToken.Build(w.PlayerId, w.EventId, JwtSecret), dto.CheckInCode);
         var p = w.Db.Players.Single(p => p.Id == w.PlayerId);
         Assert.Equal("5558675309", p.Phone);     // stored as 10 digits
     }
@@ -370,6 +377,9 @@ public class MobileServiceTests
 
         Assert.True(res.Player.IsCheckedIn);
         Assert.False(res.Player.HasPaymentMethod);
+        // Your own check-in code only: nobody can show up with a teammate's.
+        Assert.Equal(CheckInToken.Build(w.PlayerId, w.EventId, JwtSecret), res.Player.CheckInCode);
+        Assert.All(res.Team!.Players, p => Assert.Null(p.CheckInCode));
 
         var mateDto = res.Team!.Players.Single(p => p.Id == mate.Id);
         Assert.True(mateDto.IsCheckedIn);

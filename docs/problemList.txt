@@ -47,8 +47,6 @@ P5 — BLOCKED OR DEFERRED (no action available yet)
      D10  card-on-file at check-in — blocked on D1 Stripe activation
      T4   EventService orchestration tests — the thin services are done
           (T4b, T4c); what's left is low ROI
-     QR1  check-in QR opens a page that doesn't exist — needs a decision on
-          who scans it; no screen generates one yet
 
 ## Standing rules (extracted 2026-08-15)
 These are the durable decisions that came out of completed entries (see
@@ -131,13 +129,12 @@ pilot; each is a decision or a small task.
   (auction checkout, Scorecard QR, Edit Profile, sign-up) were checked on the
   Android emulator only. iPhones have no hardware Back, so they matter most
   there; not seen on iOS (D5).
-- QR1 (found 2026-12-27 while testing QrService): a player check-in QR encodes
-  {web app}/api/v1/pub/qr/scan?token=…, but that route is on the API, so a
-  phone camera gets the web app's 404. Pointing it at API_PUBLIC_URL would
-  show raw JSON, and since the scan is a GET, a link preview could check a
-  golfer in. Decide who scans: staff in the admin (spec Phase 1 §6, no scanner
-  screen exists) or the golfer, on a web page with a button that POSTs. No
-  screen or email produces these QRs today.
+- QR1 (built 2026-12-31): the admin Scan tab's camera was tested with
+  screenshots of the phone app in desktop Edge, not with a real camera. Check
+  on an iPhone/iPad and an Android tablet, in daylight, that an 18-hole
+  scorecard code reads off a phone's screen (D4). Needs the admin on https:
+  browsers don't offer the camera otherwise. The check-in code in emails
+  needs API_PUBLIC_URL set and real email delivery (D1).
 
 ## Deployment path — real-world pilot (2026-07-09)
 Goal: deploy Golf Fundraiser Pro for a real-world test event. Ordered phases;
@@ -393,9 +390,9 @@ docs/completedFixes.txt; their standing decisions are in the section above.
         check-in"), the card-on-file flow has NO degraded mode at all.
         NOTE THE INTENDED DESIGN IS NOT A WORKER TYPING A CARD. TechSpec:604:
         "organizer shares a short URL or QR that opens a Stripe-hosted card entry
-        page on the attendee's phone at check-in" — the existing per-player QR
-        machinery (QrService, QrType.PlayerCheckin, GET /pub/qr/scan) could carry
-        that, with no PCI exposure and no staff handling cards.
+        page on the attendee's phone at check-in" — the golfer's signed token
+        (CheckInToken, QR1) could identify them on that page, with no PCI
+        exposure and no staff handling cards.
         Both current endpoints are gated on the golfer's /join session token
         (PaymentsService.cs:37,85), which admin never receives and which is null
         for exactly the golfers a worker would be helping, so staff-authorized

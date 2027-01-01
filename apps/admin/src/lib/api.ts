@@ -337,6 +337,14 @@ export const scoresApi = {
     }),
 };
 
+/** Staff scanning a golfer's check-in code. Says who it is; playersApi.checkIn checks them in. */
+export const qrApi = {
+  checkInLookup: (eventId: string, token: string) =>
+    request<{ player: Player; teamName: string | null }>(`/api/v1/events/${eventId}/qr/check-in-lookup`, {
+      method: 'POST', body: { token },
+    }),
+};
+
 // ── SPONSORS ──────────────────────────────────────────────────────────────────
 
 export const sponsorsApi = {

@@ -26,7 +26,7 @@ const STATUS_FLOW = [
     status: 'Active',       tone: 'success' as const,
     next: 'Open Scoring',
     req:  'Every team checked in — or use "Open Scoring anyway".',
-    what: 'Check in golfers (Registration tab), take entry fees, and confirm starting holes (Shotgun tab). The auction can run.',
+    what: 'Check in golfers (Scan or Registration tab), take entry fees, and confirm starting holes (Shotgun tab). The auction can run.',
   },
   {
     status: 'Scoring',      tone: 'warning' as const,
@@ -109,6 +109,23 @@ const TAB_REFERENCE = [
     ],
   },
   {
+    group: 'Scan',
+    groupColor: status.info,
+    tabs: [
+      {
+        name: 'Scan',
+        when: 'Check-in: Active and Scoring. Scorecards: Active through Completed',
+        desc: 'Scan golfers\' QR codes with this device\'s camera or a USB scanner. A check-in code checks the golfer in. A scorecard code imports their scores. You can also paste a code.',
+        tips: [
+          'Golfers find their check-in code in the phone app and in their registration email. No code? Check them in by name on the Registration tab.',
+          'For scores, the golfer opens Round Summary → Generate Scorecard QR. It works even if their phone had no signal all round.',
+          'If a code is slow to read, turn up the golfer\'s screen brightness and move closer.',
+          'If a card disagrees with a score you already have, yours stays until an organizer chooses on the Scoring tab.',
+        ],
+      },
+    ],
+  },
+  {
     group: 'Scoring',
     groupColor: status.warning,
     tabs: [
@@ -151,15 +168,6 @@ const TAB_REFERENCE = [
         tips: [
           'Only relevant for events with "Shotgun Start" as the start type.',
           'Any team still without a hole gets one automatically when the event goes Active.',
-        ],
-      },
-      {
-        name: 'QR Import',
-        when: 'Scoring through Completed',
-        desc: 'Golfers can show their scorecard as a QR code on their phone (Round Summary → Generate Scorecard QR, while scoring is open). Scan it with a USB barcode scanner — it types into the field like a keyboard — or paste the code, then click Import Scores.',
-        tips: [
-          'Increase screen brightness on the golfer\'s phone for easier scanning.',
-          'Works even if the golfer had no internet connection during the round.',
         ],
       },
     ],

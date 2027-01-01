@@ -52,6 +52,7 @@ const TABS = [
     desc: 'Browse auction items and place bids. The Live tab shows the item the auctioneer is calling right now. My Bids shows your bidding history.',
     tips: [
       'To bid, save a card or check in at the registration desk.',
+      'At the desk, open "Show Check-In Code" (on the Team tab, or on the Auction tab for guests) for staff to scan.',
       'Silent items use a maximum bid: enter the most you\'ll pay and the app bids for you, one step at a time, up to that amount.',
       'Silent items have a closing time and may extend if a bid comes in at the last moment.',
       'You\'ll be notified if you\'re outbid (if notifications are enabled).',

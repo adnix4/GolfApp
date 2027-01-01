@@ -7,6 +7,7 @@ using GolfFundraiserPro.Api.Domain.Entities;
 using GolfFundraiserPro.Api.Domain.Enums;
 using GolfFundraiserPro.Api.Features.Emails;
 using GolfFundraiserPro.Api.Features.Events;
+using GolfFundraiserPro.Api.Features.QR;
 using WebAPI.Tests.Helpers;
 
 namespace WebAPI.Tests.Services;
@@ -221,11 +222,28 @@ public class EventReminderJobTests
         // The code is the manual fallback when the deep link doesn't fire.
         var html = JoinNudgeEmail.BuildReminderHtml(
             "Ava", "Charity Classic", "ABCD1234",
-            "https://play.example.org/e/acme/ABCD1234/join", DateTime.UtcNow.AddDays(1));
+            "https://play.example.org/e/acme/ABCD1234/join", DateTime.UtcNow.AddDays(1), QrUrl);
 
         Assert.Contains("ABCD1234", html);
         Assert.Contains("https://play.example.org/e/acme/ABCD1234/join", html);
         Assert.Contains("Ava", html);
+        Assert.Contains($"<img src=\"{QrUrl}\"", html);
+    }
+
+    private const string QrUrl = "https://api.example.org/api/v1/pub/qr/check-in/abc.def.png";
+
+    [Fact]
+    public void Check_in_image_is_served_by_the_public_api_address()
+    {
+        var (player, evt) = (Guid.NewGuid(), Guid.NewGuid());
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["JWT_SECRET"] = "secret", ["API_PUBLIC_URL"] = "https://api.example.org/",
+        }).Build();
+
+        Assert.Equal(
+            $"https://api.example.org/api/v1/pub/qr/check-in/{CheckInToken.Build(player, evt, "secret")}.png",
+            CheckInToken.ImageUrl(config, player, evt));
     }
 
     [Fact]
@@ -233,7 +251,7 @@ public class EventReminderJobTests
     {
         // Event names are organizer-supplied and land in HTML.
         var html = JoinNudgeEmail.BuildWelcomeHtml(
-            "Ava", "<script>alert(1)</script>", "ABCD1234", "https://x.test/j", null);
+            "Ava", "<script>alert(1)</script>", "ABCD1234", "https://x.test/j", null, QrUrl);
 
         Assert.DoesNotContain("<script>", html);
         Assert.Contains("&lt;script&gt;", html);

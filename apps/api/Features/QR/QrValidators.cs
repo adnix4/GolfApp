@@ -12,3 +12,11 @@ public class GenerateQrRequestValidator : AbstractValidator<GenerateQrRequest>
         RuleForEach(x => x.Types).IsInEnum().WithMessage("Unknown QR code type.");
     }
 }
+
+public class CheckInLookupRequestValidator : AbstractValidator<CheckInLookupRequest>
+{
+    public CheckInLookupRequestValidator()
+    {
+        RuleFor(x => x.Token).NotEmpty().MaximumLength(InputLimits.MaxTokenLength);
+    }
+}

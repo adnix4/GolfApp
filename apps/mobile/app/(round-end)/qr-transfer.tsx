@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, Pressable, StyleSheet, ActivityIndicator,
   Platform,
@@ -6,13 +6,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
-import * as Brightness from 'expo-brightness';
 import QRCode from 'react-native-qrcode-svg';
 import { useTheme, useClasses, Heading, GlyphText } from '@gfp/ui';
 import { useSession } from '@/lib/session';
 import { buildQrPayloads, type QrScore } from '@/lib/qrPayload';
 import { fontSize, radius, spacing } from '@gfp/theme';
 import { useLineClamp } from '@/lib/a11y';
+import { useMaxBrightness } from '@/lib/useMaxBrightness';
 
 // ── MAIN SCREEN ───────────────────────────────────────────────────────────────
 
@@ -53,25 +53,7 @@ export default function QrTransferScreen() {
     else router.replace('/scorecard');
   }
 
-  const savedBrightness = useRef<number | null>(null);
-
-  // Maximize screen brightness while QR is shown, restore on leave
-  useEffect(() => {
-    let restored = false;
-    Brightness.getBrightnessAsync()
-      .then(b => {
-        savedBrightness.current = b;
-        return Brightness.setBrightnessAsync(1.0);
-      })
-      .catch(() => { /* ignore — not critical */ });
-
-    return () => {
-      if (!restored && savedBrightness.current !== null) {
-        restored = true;
-        Brightness.setBrightnessAsync(savedBrightness.current).catch(() => {});
-      }
-    };
-  }, []);
+  useMaxBrightness();
 
   // Build QR payload(s) on mount
   const build = useCallback(async () => {

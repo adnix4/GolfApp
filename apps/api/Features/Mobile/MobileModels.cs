@@ -214,6 +214,11 @@ public record PlayerCacheDto
     /// serializes PascalCase while TS mirrors historically expected snake_case.
     /// </summary>
     public bool   IsCheckedIn      { get; init; }
+    /// <summary>
+    /// What the session's OWN check-in QR holds (CheckInToken); staff scan it on
+    /// arrival. Null in TeamCacheDto.Players, like Phone.
+    /// </summary>
+    public string? CheckInCode     { get; init; }
 }
 
 public record UpdateSelfRequest

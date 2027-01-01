@@ -9,6 +9,7 @@ import { useTheme, useClasses, Heading, LiveRegion, GlyphText } from '@gfp/ui';
 import { FORMAT_LABELS, formatDate } from '@gfp/shared-types';
 import { GfpLogo } from '@/components/GfpLogo';
 import { useSession } from '@/lib/session';
+import { CheckInQr } from '@/components/CheckInCode';
 import { joinEvent, fetchActiveEvents, type ActiveEventSummary, type JoinEventResponse } from '@/lib/api';
 import { registerForPushNotifications } from '@/lib/pushNotifications';
 import { fontSize, minTouchTarget, radius, spacing, status, neutral } from '@gfp/theme';
@@ -56,6 +57,7 @@ export default function JoinScreen() {
   const [waitingEmail,     setWaitingEmail]     = useState('');
   const [waitingName,      setWaitingName]      = useState('');
   const [waitingEventName, setWaitingEventName] = useState('');
+  const [waitingCode,      setWaitingCode]      = useState<string | null>(null);
 
   useEffect(() => {
     if (!loading && session) router.replace('/scorecard');
@@ -113,6 +115,7 @@ export default function JoinScreen() {
       setWaitingEmail(emailT);
       setWaitingName(`${data.player.firstName} ${data.player.lastName}`);
       setWaitingEventName(data.event.name);
+      setWaitingCode(data.player.isCheckedIn ? null : data.player.checkInCode ?? null);
       setStep('waiting');
       return;
     }
@@ -194,6 +197,7 @@ export default function JoinScreen() {
       if (data.awaitingAssignment) {
         // Still not assigned — stay on waiting screen, just update the name in case it changed
         setWaitingName(`${data.player.firstName} ${data.player.lastName}`);
+        setWaitingCode(data.player.isCheckedIn ? null : data.player.checkInCode ?? null);
         return;
       }
 
@@ -260,6 +264,13 @@ export default function JoinScreen() {
               <GlyphText style={[styles.waitingInfoRow,  { color: theme.mutedText }]}>{`📧 ${waitingEmail}`}</GlyphText>
               <GlyphText style={[styles.waitingInfoRow,  { color: theme.mutedText }]}>🏌️ Free agent pool</GlyphText>
             </View>
+
+            {waitingCode && (
+              <View style={styles.waitingCode}>
+                <CheckInQr code={waitingCode} size={200} />
+                <Text style={[styles.sub, { color: theme.mutedText }]}>Your check-in code. Show it to staff when you arrive.</Text>
+              </View>
+            )}
 
             <Pressable
               style={({ pressed }) => [
@@ -766,6 +777,7 @@ const styles = StyleSheet.create({
 
   // Waiting step
   waitingIcon:      { fontSize: 48, textAlign: 'center', marginBottom: spacing[3] },
+  waitingCode:      { alignItems: 'center', gap: spacing[2], marginTop: spacing[4] },
   waitingInfoBox:   { borderRadius: radius.lg, borderWidth: 1, padding: spacing[4], marginTop: spacing[4], marginBottom: spacing[1], gap: spacing[2] },
   waitingInfoLabel: { fontSize: fontSize.xs, fontWeight: '700', textTransform: 'uppercase', marginBottom: spacing[1] },
   waitingInfoRow:   { fontSize: fontSize.md },

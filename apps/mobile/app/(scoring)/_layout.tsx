@@ -6,6 +6,7 @@ import { Tabs, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ErrorFallback, useTheme, Heading } from '@gfp/ui';
 import { useSession } from '@/lib/session';
+import { CheckInCodeButton } from '@/components/CheckInCode';
 import { confirmLeaveEvent, unsyncedHoleCount } from '@/lib/confirmLeave';
 import { shouldShowTabs } from '@/lib/scoringTabs';
 import { fetchEventStatus } from '@/lib/api';
@@ -218,6 +219,9 @@ export default function ScoringLayout() {
                 {statusLabel}
               </Text>
             </View>
+
+            {/* Golfers arrive at the desk while this screen is up. */}
+            <CheckInCodeButton style={styles.checkInCode} />
 
             {/* Offered after the round too — this is the only way through to the
                 auction and final leaderboard once scoring closes. Withholding it
@@ -459,6 +463,7 @@ const styles = StyleSheet.create({
   },
   continueBtnText: { fontSize: fontSize.xl, fontWeight: '700', color: '#fff' },
 
+  checkInCode: { marginBottom: spacing[3] },
   checkBtn: {
     borderWidth: 1.5, borderRadius: radius.lg,
     paddingVertical: spacing[3], paddingHorizontal: spacing[8], minHeight: minTouchTarget,

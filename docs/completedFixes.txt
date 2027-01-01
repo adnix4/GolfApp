@@ -545,3 +545,21 @@ T4d. SEEDED TEST DATA IN THE EVENT'S OWN FORMAT (2026-12-31) — "Seed Test
      2 best balls, 1-2-3) hold. Match play still gets a team score only. Tests
      +6. On a local API with a course attached: every award in the four formats
      has standings (9, 11, 12, 14), and a Stroke board lists all 32 golfers.
+QR1. STAFF SCAN CHECK-IN AND SCORECARD CODES (2026-12-31) — the check-in QR
+     opened a page that doesn't exist, and nothing showed one. By user
+     decision staff do the scanning, never the golfer. The admin's QR Import
+     tab is now Scan, its own top-level tab: camera (the `qr` library; Safari
+     has no built-in reader), USB scanner or paste, for both kinds of code,
+     handled one at a time in the order scanned. A check-in code asks about a
+     golfer with no card like the Check In buttons do, and says when the entry
+     fee is unpaid. Golfers find their code in the phone app (waiting screen,
+     Team tab, Auction tab for guests, the free-agent screen) and in the
+     welcome and reminder emails (GET /pub/qr/check-in/{token}.png). The QR
+     holds the bare signed token, not a link, and the public
+     GET /pub/qr/scan no longer checks anyone in, as a link preview could
+     have. Found on the way: a scorecard import never told the live screens,
+     so a connected leaderboard (which doesn't poll) didn't show it; it does
+     now. The harness's browser half shows the Scan tab real screenshots of
+     the phone's two codes and expects the phone to hear it was checked in,
+     then types two USB scans in a row: the field first lost focus after
+     every scan, so only the first of a run registered.

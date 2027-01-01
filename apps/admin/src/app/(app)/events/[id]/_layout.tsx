@@ -33,13 +33,17 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    // On its own: it serves both the check-in desk and score collection.
+    label: 'Scan',
+    tabs: [{ label: 'Scan', path: 'scan' }],
+  },
+  {
     label: 'Scoring',
     tabs: [
       { label: 'Scoring',     path: 'scoring'     },
       { label: 'Leaderboard', path: 'leaderboard' },
       { label: 'Awards',      path: 'awards'      },
       { label: 'Shotgun',     path: 'shotgun'     },
-      { label: 'QR Import',   path: 'qr-import'   },
     ],
   },
   {

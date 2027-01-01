@@ -1049,7 +1049,8 @@ public class TeamService
                     player.FirstName,
                     $"You're registered for {evt.Name}",
                     Emails.JoinNudgeEmail.BuildWelcomeHtml(
-                        player.FirstName, evt.Name, evt.EventCode, joinUrl, evt.StartAt),
+                        player.FirstName, evt.Name, evt.EventCode, joinUrl, evt.StartAt,
+                        QR.CheckInToken.ImageUrl(_config, player.Id, evt.Id)),
                     ct);
             }
             catch (Exception ex)

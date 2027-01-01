@@ -552,7 +552,7 @@ async function setupScoringEvent(ctx, format, players) {
   if (!join.sessionToken) fail(`${format} join`, 'no sessionToken returned');
   const byName = Object.fromEntries((join.team?.players ?? []).map(p => [`${p.firstName} ${p.lastName}`, p.id]));
   return { eventId: ev.id, code: ev.eventCode, teamId: join.team?.id ?? team.id ?? team.teamId,
-           deviceId, sessionToken: join.sessionToken, playerIds: players.map(n => byName[n]) };
+           deviceId, sessionToken: join.sessionToken, playerIds: players.map(n => byName[n]), join };
 }
 
 function syncAs(e, scores) {
@@ -666,6 +666,7 @@ async function phaseQrTransfer(ctx) {
 
 // D23: the 142-char check-in token 500'd on Postgres's varchar(128) while EF
 // InMemory (unit tests) ignored the limit. This runs it on the real column.
+// QR1: only signed-in staff act on the code; the public link must not.
 async function phaseCheckinQr(ctx) {
   phase('Player check-in QR');
   const e = await setupScoringEvent(ctx, 'Scramble', ['Chk Golfer', 'Chk Partner']);
@@ -679,18 +680,30 @@ async function phaseCheckinQr(ctx) {
   if (all.length !== 2 || all.some(q => !q.playerId || q.token.length > 128)) {
     fail('check-in QRs stored', JSON.stringify(all.map(q => [q.playerName, q.token.length])));
   }
-  const mine = all.find(q => q.playerId === e.playerIds[0]);
-  const scan = (t, expect) => api('GET', `/pub/qr/scan?token=${encodeURIComponent(t)}`, { expect });
-  const first = await scan(mine.token);
-  const again = await scan(mine.token);
-  if (first.action !== 'checked_in' || first.playerName !== 'Chk Golfer' || again.action !== 'already_in') {
-    fail('check-in QR scan', JSON.stringify({ first, again }));
+  const mine = all.find(q => q.playerId === e.playerIds[0]).token;
+  if (e.join.player.checkInCode !== mine || e.join.team.players.some(p => p.checkInCode)) {
+    fail('check-in code on the phone', 'the golfer should get their own code and nobody else\'s');
   }
+  await api('GET', `/pub/qr/scan?token=${encodeURIComponent(mine)}`, { expect: [400] });
+  const lookup = (token, opts) => api('POST', `/events/${e.eventId}/qr/check-in-lookup`, { token: ctx.token, body: { token }, ...opts });
+  const before = await lookup(mine);
+  await api('POST', `/events/${e.eventId}/players/${before.player.id}/check-in`, { token: ctx.token, body: {} });
+  const after = await lookup(mine);
+  if (before.player.firstName !== 'Chk' || before.player.checkInStatus !== 'Pending' || after.player.checkInStatus !== 'CheckedIn') {
+    fail('staff check-in scan', JSON.stringify({ before, after }));
+  }
+  await lookup(mine, { token: undefined, expect: [401] });
   // Flip the signature's FIRST char: its last char carries unused padding bits.
-  const [pay, sig] = mine.token.split('.');
-  await scan(`${pay}.${sig[0] === 'A' ? 'B' : 'A'}${sig.slice(1)}`, [400]);
-  pass('player check-in QR generates, scans and rejects a forgery',
-    c.dim(`${mine.token.length} chars · checked_in · already_in · 400`));
+  const [pay, sig] = mine.split('.');
+  const forged = `${pay}.${sig[0] === 'A' ? 'B' : 'A'}${sig.slice(1)}`;
+  await lookup(forged, { expect: [400] });
+  const png = await fetch(`${API}/pub/qr/check-in/${mine}.png`);
+  const bad = await fetch(`${API}/pub/qr/check-in/${forged}.png`);
+  if (png.status !== 200 || png.headers.get('content-type') !== 'image/png' || bad.status !== 400) {
+    fail('check-in QR image for emails', `${png.status} ${png.headers.get('content-type')} · forged ${bad.status}`);
+  }
+  pass('only staff can check a golfer in by QR',
+    c.dim(`${mine.length} chars · public link 400 · signed out 401 · forged 400 · email image`));
 }
 
 async function phaseConflict(ctx) {
@@ -1472,8 +1485,8 @@ function startUiPrep() {
 }
 
 // A page whose uncaught errors and console.error lines are recorded.
-async function watchedPage(browser) {
-  const page = await browser.newPage();
+async function watchedPage(browser, options) {
+  const page = await browser.newPage(options);
   await page.setViewport({ width: 420, height: 900 });
   const errors = [];
   const t0 = Date.now();
@@ -1492,6 +1505,93 @@ async function watchedPage(browser) {
   page.on('framenavigated', f => { if (f === page.mainFrame()) api.push(`${at()} NAVIGATED ${f.url()}`); });
   const trace = () => `Page activity (${api.length}):\n` + (api.slice(-18).join('\n') || '(none)');
   return { page, errors, trace };
+}
+
+// QR1: staff scan what is really on the golfer's phone. A screenshot of the
+// phone's screen stands in for what the camera sees, so this covers the phone
+// drawing the code, the camera reader, and the phone hearing it was checked in.
+async function staffScan(ctx, browser) {
+  phaseStart = Date.now();
+  const e = await setupScoringEvent(ctx, 'Scramble', ['Scan Golfer', 'Scan Partner']);
+  await syncAs(e, [{ holeNumber: 1, grossScore: 4 }, { holeNumber: 2, grossScore: 5 }]);
+
+  // Two devices, so two windows: in one, the phone's tab would be hidden behind
+  // the desk's, and the app drops its live connection while nobody is looking.
+  const phone = await watchedPage(browser);
+  const desk  = await watchedPage(browser, { type: 'window' });
+  const sees = async ({ page, errors, trace }, text, what) => {
+    try { await page.waitForFunction(t => document.body.innerText.includes(t), { timeout: 20_000 }, text); }
+    catch {
+      const body = (await page.evaluate(() => document.body.innerText)).slice(0, 500);
+      fail(what, `"${text}" never appeared on ${page.url()}\n${trace()}\n${errors.join('\n')}\n${body}`);
+    }
+  };
+  const press = (page, label) => page.evaluate(l => {
+    const el = [...document.querySelectorAll('button,[role="button"]')].find(b => b.textContent.trim() === l);
+    if (!el) throw new Error(`no "${l}" button`);
+    el.click();
+  }, label);
+  const showToCamera = async () => {
+    const shot = await phone.page.screenshot({ encoding: 'base64' });
+    await desk.page.evaluate(src => window.__showToCamera(src), `data:image/png;base64,${shot}`);
+  };
+
+  await phone.page.evaluateOnNewDocument((join, deviceId) => {
+    localStorage.setItem('gfp:gfp:session', join);
+    localStorage.setItem('gfp:gfp:deviceId', deviceId);
+  }, JSON.stringify(e.join), e.deviceId);
+  await phone.page.goto('http://localhost:8200/check-in-code', { waitUntil: 'networkidle2', timeout: 60_000 });
+  await sees(phone, 'Show this to staff', 'check-in code on the phone');
+
+  await desk.page.evaluateOnNewDocument(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 });
+    const g = canvas.getContext('2d');
+    const img = new Image();
+    setInterval(() => {
+      g.fillStyle = '#444'; g.fillRect(0, 0, 1920, 1080);
+      if (img.width) { const w = img.width * 1080 / img.height; g.drawImage(img, (1920 - w) / 2, 0, w, 1080); }
+    }, 50);
+    window.__showToCamera = src => { img.src = src; };
+    navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(20);
+  });
+  await desk.page.goto('http://localhost:8081/login', { waitUntil: 'networkidle2', timeout: 60_000 });
+  if (await desk.page.$('input[placeholder="organizer@email.com"]')) {
+    await desk.page.type('input[placeholder="organizer@email.com"]', ctx.orgEmail);
+    await desk.page.type('input[placeholder="••••••••"]', ctx.orgPassword);
+    await desk.page.click('[aria-label="Sign in"]');
+  }
+  await sees(desk, ctx.eventName, 'staff sign-in for scanning');
+  await desk.page.goto(`http://localhost:8081/events/${e.eventId}/scan`, { waitUntil: 'networkidle2', timeout: 60_000 });
+  await sees(desk, 'Start Camera', 'Scan tab');
+  await press(desk.page, 'Start Camera');
+
+  await showToCamera();
+  await sees(desk, 'NO card on file', 'no-card warning on a scanned check-in');
+  await press(desk.page, 'Check In Anyway');
+  await sees(desk, 'Scan Golfer is checked in', 'check-in by camera');
+  await sees(phone, "You're checked in", 'the phone hears about the check-in');
+
+  await phone.page.goto('http://localhost:8200/qr-transfer', { waitUntil: 'networkidle2', timeout: 60_000 });
+  await sees(phone, '2 holes', 'scorecard code on the phone');
+  await showToCamera();
+  await sees(desk, 'Team Scramble: 2 holes imported', 'scorecard import by camera');
+
+  // A USB scanner types a code and presses Enter, golfer after golfer, with
+  // nobody clicking back into the field in between.
+  await desk.page.focus('input[aria-label="USB scanner or pasted code"]');
+  for (const code of ['first-scan', 'second-scan']) {
+    await desk.page.keyboard.type(code);
+    await desk.page.keyboard.press('Enter');
+    await sleep(300);
+  }
+  const read = await desk.page.evaluate(() => document.body.innerText.split('Not one of our codes').length - 1);
+  if (read !== 2) fail('USB scans back to back', `${read} of 2 registered`);
+
+  const errors = [...phone.errors, ...desk.errors];
+  if (errors.length) fail('staff scanning', errors.join('\n'));
+  pass("staff camera reads the phone's check-in and scorecard codes", 'and 2 USB scans in a row');
+  await phone.page.close();
+  await desk.page.close();
 }
 
 async function phaseUi(ctx, prep = null) {
@@ -1629,6 +1729,7 @@ async function phaseUi(ctx, prep = null) {
       await page.close();
     }
 
+    await staffScan(ctx, browser);
     await liveScoresFallback(ctx, browser);
   } finally {
     // A NetLog is only complete if the browser exits on its own; teardown's

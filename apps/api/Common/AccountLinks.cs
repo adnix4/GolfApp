@@ -37,6 +37,15 @@ public static class AccountLinks
         return "https://golffundraiser.pro";
     }
 
+    /// <summary>
+    /// Base URL of this API as the outside world reaches it, for images an email
+    /// client must fetch from us. API_PUBLIC_URL when set; the localhost fallback
+    /// only works in development (docs/DEPLOYMENT.md).
+    /// </summary>
+    public static string ApiBaseUrl(IConfiguration config) =>
+        (string.IsNullOrWhiteSpace(config["API_PUBLIC_URL"])
+            ? "http://localhost:5000" : config["API_PUBLIC_URL"]!).Trim().TrimEnd('/');
+
     /// <summary>A new unguessable link token: 32 random bytes, base64url.</summary>
     public static string NewToken() =>
         Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
