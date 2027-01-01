@@ -15,7 +15,7 @@ const CONTRACT_INPUT: QrPayloadInput = {
   eventCode: 'QRTEST01',
   teamId:    '11111111-2222-4333-8444-555555555555',
   teamName:  'Les Aigles Dorés',            // non-ASCII must survive the round trip
-  deviceId:  'dev-qr-fixture',
+  cardId:    'dev-qr-fixture',
   ts:        1700000000,
   scores: [
     { h: 1, g: 4, p: 2 },

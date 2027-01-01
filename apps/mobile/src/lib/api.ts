@@ -2,7 +2,7 @@ import {
   ApiError, normalizePublicAwards, type AgeGroup, type PlayerInput, type PublicAwards, type SkillLevel,
 } from '@gfp/shared-types';
 import { useAuthStore } from './authStore';
-import { getDeviceId } from './store';
+import { getCardId, getDeviceId } from './store';
 
 const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5000';
 
@@ -1012,6 +1012,7 @@ export async function batchSync(
   scores: PendingScore[],
   sessionToken: string,
 ): Promise<BatchSyncResponse> {
+  const cardId = await getCardId();
   const res = await gfpFetch(`${BASE}/api/v1/sync/scores`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeader() },
@@ -1020,6 +1021,7 @@ export async function batchSync(
       teamId,
       sessionToken,
       deviceId,
+      cardId,
       scores: scores.map(s => ({
         holeNumber:        s.holeNumber,
         grossScore:        s.grossScore,

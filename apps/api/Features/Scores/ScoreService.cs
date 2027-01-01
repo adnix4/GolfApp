@@ -435,7 +435,8 @@ public class ScoreService
     /// public values (event code + team id), so it stopped nothing; the phone and
     /// this method computed it differently, so every real import was rejected.
     /// Golfers enter their own scores; the QR only has to carry them. A leftover
-    /// "sig" field from an old payload is ignored. The shared fixture
+    /// "sig" field from an old payload is ignored. "did" is the phone's card ID
+    /// (BatchSyncRequest.CardId), never its device ID. The shared fixture
     /// apps/api-tests/Fixtures/qr-payload-v1.txt keeps the two sides in step.
     /// </summary>
     public async Task<QrCollectResponse> QrCollectAsync(

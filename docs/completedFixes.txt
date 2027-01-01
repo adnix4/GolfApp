@@ -236,7 +236,11 @@ EA7. PUBLIC ENDPOINTS COULD FLOOD INBOXES (2027-01-01) — a join code goes out 
      itself still succeeds). Common/EmailCapLimiter.cs.
 EA9. DEVICE ID ACTED AS PROOF BUT WAS SHARED (2027-01-01) — gone from the sync
      conflict response, and new IDs are random (expo's uuid on phones). Existing
-     IDs are kept. The scorecard QR still carries it: see Follow-ups.
+     IDs are kept. The scorecard QR carried it too, so a photo of the card plus
+     the golfer's email was enough to rejoin as them. The QR now carries a
+     separate random card ID, which syncs also send so the phone can still
+     correct a hole the desk imported. Not a hash: IDs from before EA9 are
+     guessable.
 EA10. SESSION TOKEN IN PLAIN STORAGE (2027-01-01) — on phones the token lives in
      expo-secure-store, readable from the first unlock so background sync works
      while locked; older sessions move over on first load. If the store

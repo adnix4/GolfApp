@@ -565,7 +565,8 @@ public class MobileService
 
             if (existing.TryGetValue(pending.HoleNumber, out var current))
             {
-                var sameDevice = current.DeviceId == request.DeviceId;
+                var sameDevice = current.DeviceId == request.DeviceId
+                    || (!string.IsNullOrEmpty(request.CardId) && current.DeviceId == request.CardId);
                 var sameValue  = current.GrossScore == gross;
 
                 if (!sameDevice && !sameValue)
@@ -780,7 +781,8 @@ public class MobileService
 
         // This device already proved ownership of the registered email — rejoins
         // and free-agent "Check Again" polling shouldn't re-prompt. (DeviceIds are
-        // random and held on-device; never return one to another client, EA9.)
+        // random and held on-device; never return one to another client or print one in
+        // a QR, EA9.)
         if (!string.IsNullOrEmpty(player.VerifiedDeviceId)
             && player.VerifiedDeviceId == request.DeviceId)
             return null;

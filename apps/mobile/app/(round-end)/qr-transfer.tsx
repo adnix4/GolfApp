@@ -10,6 +10,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { useTheme, useClasses, Heading, GlyphText } from '@gfp/ui';
 import { useSession } from '@/lib/session';
 import { buildQrPayloads, type QrScore } from '@/lib/qrPayload';
+import { getCardId } from '@/lib/store';
 import { fontSize, radius, spacing } from '@gfp/theme';
 import { useLineClamp } from '@/lib/a11y';
 import { useMaxBrightness } from '@/lib/useMaxBrightness';
@@ -21,7 +22,7 @@ export default function QrTransferScreen() {
   const theme               = useTheme();
   const c = useClasses();
   const router              = useRouter();
-  const { session, pendingScores, deviceId, confirmQrHandover } = useSession();
+  const { session, pendingScores, confirmQrHandover } = useSession();
 
   const [qrValues,    setQrValues]    = useState<string[]>([]);
   const [activePart,  setActivePart]  = useState(0);
@@ -70,14 +71,14 @@ export default function QrTransferScreen() {
       // One QR, or two when the card is long (see lib/qrPayload.ts, D22).
       setQrValues(buildQrPayloads({
         eventCode: event.eventCode, teamId: team.id, teamName: team.name,
-        deviceId, scores, ts: Math.floor(Date.now() / 1000),
+        cardId: await getCardId(), scores, ts: Math.floor(Date.now() / 1000),
       }));
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to generate QR code.');
     } finally {
       setBuilding(false);
     }
-  }, [session, pendingScores, deviceId]);
+  }, [session, pendingScores]);
 
   useEffect(() => { build(); }, [build]);
 

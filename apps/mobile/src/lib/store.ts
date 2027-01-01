@@ -5,6 +5,7 @@ import { clearSessionToken, readSessionToken, writeSessionToken } from './sessio
 import type { JoinEventResponse, PendingScore, PlayerShotEntry, TeamHoleScore } from './api';
 
 const DEVICE_KEY  = 'gfp:deviceId';
+const CARD_KEY    = 'gfp:cardId';
 const SESSION_KEY = 'gfp:session';
 
 // ── Device ID ──────────────────────────────────────────────────────────────
@@ -12,24 +13,46 @@ const SESSION_KEY = 'gfp:session';
 // The device ID lets a verified phone rejoin without a new email code, so it has
 // to be unguessable (EA9; it used Math.random). Phones that already have an ID
 // keep it, or every golfer would have to verify again.
-function newDeviceId(): string {
-  if (Platform.OS !== 'web') return `mob-${uuid.v4()}`;
+function newId(prefix: string): string {
+  if (Platform.OS !== 'web') return `${prefix}-${uuid.v4()}`;
   // Not crypto.randomUUID: browsers hide it on plain-http pages (a LAN address).
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
-  return `mob-${Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')}`;
+  return `${prefix}-${Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
-export async function getDeviceId(): Promise<string> {
+async function getOrCreateId(key: string, prefix: string): Promise<string> {
   const db  = await getDb();
   const row = await db.getFirstAsync<{ value: string }>(
-    'SELECT value FROM event_cache WHERE key = ?', [DEVICE_KEY],
+    'SELECT value FROM event_cache WHERE key = ?', [key],
   );
   if (row) return row.value;
-  const id = newDeviceId();
+  const id = newId(prefix);
   await db.runAsync(
-    'INSERT INTO event_cache (key, value) VALUES (?, ?)', [DEVICE_KEY, id],
+    'INSERT INTO event_cache (key, value) VALUES (?, ?)', [key, id],
   );
   return id;
+}
+
+export function getDeviceId(): Promise<string> {
+  return getOrCreateId(DEVICE_KEY, 'mob');
+}
+
+let cardId: Promise<string> | null = null;
+
+/**
+ * Names this phone on its scorecard QR, where anyone nearby can read it. It is
+ * separate from the device ID, which lets a phone rejoin without an email code.
+ * Syncs send it too, so the server knows a card the desk imported came from this
+ * phone. Shared promise: the QR and a sync asking at once must get the same ID.
+ * Undefined if storage fails; the card and the sync both work without it.
+ */
+export async function getCardId(): Promise<string | undefined> {
+  try {
+    return await (cardId ??= getOrCreateId(CARD_KEY, 'card'));
+  } catch {
+    cardId = null;
+    return undefined;
+  }
 }
 
 // ── Session ────────────────────────────────────────────────────────────────

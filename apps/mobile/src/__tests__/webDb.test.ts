@@ -138,6 +138,17 @@ describe('webDb pending_scores shim', () => {
     expect(await store.getDeviceId()).toBe(id);  // stable across calls
   });
 
+  // The card ID is readable off the scorecard QR; the device ID lets a phone
+  // rejoin without an email code, so the two must never be the same value.
+  it('gives the scorecard QR its own ID, the same one for every caller', async () => {
+    const store = await import('../lib/store');
+    const [a, b] = await Promise.all([store.getCardId(), store.getCardId()]);
+    expect(a).toMatch(/^card-[0-9a-f]{32}$/);
+    expect(b).toBe(a);
+    expect(localStorage.getItem('gfp:gfp:cardId')).toBe(a);
+    expect(a).not.toContain((await store.getDeviceId()).replace('mob-', ''));
+  });
+
   // The backlog is sent in completion order so the hole just finished goes last.
   // On a shotgun start the round wraps (12, 13, ... 18, 1, 2), so hole order and
   // play order are different sequences.

@@ -298,6 +298,30 @@ public class MobileServiceTests
         Assert.Equal((short)7, score.ProposedScore); // golfer's value surfaced
     }
 
+    // The desk imports a scorecard QR under the phone's card ID, not its device ID.
+    [Theory]
+    [InlineData("card-A", 1, 0, 6)]   // the phone that showed the card corrects its own hole
+    [InlineData("card-B", 0, 1, 4)]   // another phone is still a conflict
+    [InlineData(null, 0, 1, 4)]
+    [InlineData("", 0, 1, 4)]
+    public async Task BatchSync_recognises_a_hole_imported_from_its_own_QR(
+        string? cardId, int accepted, int conflicts, short gross)
+    {
+        var w = Seed();
+        w.Db.Scores.Add(new Score
+        {
+            Id = Guid.NewGuid(), EventId = w.EventId, TeamId = w.TeamId, HoleNumber = 1, GrossScore = 4,
+            DeviceId = "card-A", Source = ScoreSource.QrTransfer, SubmittedAt = DateTime.UtcNow,
+        });
+        w.Db.SaveChanges();
+
+        var res = await w.Svc.BatchSyncAsync(
+            SyncReq(w, w.SessionToken, "dev-A", Pending(1, 6)) with { CardId = cardId });
+
+        Assert.Equal((accepted, conflicts), (res.Accepted, res.Conflicts));
+        Assert.Equal(gross, w.Db.Scores.Single().GrossScore);
+    }
+
     [Fact]
     public async Task BatchSync_skips_out_of_range_holes()
     {
