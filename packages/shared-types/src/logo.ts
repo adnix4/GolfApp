@@ -18,7 +18,9 @@
  * FAVICONS: the badge form of this mark (rounded green square) is a static
  * asset, not generated here — apps/web/src/app/icon.svg is the source, and
  * apps/admin/assets/favicon.png + apps/mobile/assets/favicon.png are PNG
- * renders of it. Change the mark? Update those three files too.
+ * renders of it. The phone app's icons and splash (apps/mobile/assets/icon,
+ * icon-dark, icon-tinted, adaptive-*, notification-icon and splash-icon .png) are drawn from the same
+ * mark. Change the mark? Update all of those files too.
  */
 
 /** The five paint slots in the mark. */
