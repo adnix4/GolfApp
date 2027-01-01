@@ -18,7 +18,10 @@
  *   node scripts/e2e-clean.js              # full: clean, build, gates, drive
  *   node scripts/e2e-clean.js --fast       # skip the clean+reinstall
  *   node scripts/e2e-clean.js --keep       # leave services running at the end
- *   node scripts/e2e-clean.js --fast --skip-gates   # CI: other jobs run the gates
+ *   node scripts/e2e-clean.js --fast --skip-gates   # no lint, type-check or unit tests
+ *   node scripts/e2e-clean.js --ci         # a CI runner's fresh checkout: --fast
+ *                                          # --skip-gates, plus install, containers and
+ *                                          # API build side by side
  *   node scripts/e2e-clean.js --only=api       # everything except the browser UI
  *   node scripts/e2e-clean.js --only=browser   # just the browser UI and its setup
  *
@@ -57,11 +60,12 @@ const E2E_WHSEC = 'whsec_e2e_harness_only_not_a_real_secret';
 const LOG_DIR = path.join(os.tmpdir(), 'gfp-e2e');
 
 const ARGS = process.argv.slice(2);
-const FAST = ARGS.includes('--fast');
+const CI   = ARGS.includes('--ci');
+const FAST = CI || ARGS.includes('--fast');
 const KEEP = ARGS.includes('--keep');
 // CI already runs lint/type-check/vitest/dotnet test as separate jobs, so the
 // e2e job skips them. The API build stays: boot runs `dotnet run --no-build`.
-const SKIP_GATES = ARGS.includes('--skip-gates');
+const SKIP_GATES = CI || ARGS.includes('--skip-gates');
 const ONLY = (ARGS.find(a => a.startsWith('--only')) ?? '').split('=')[1] ?? null;
 if (ARGS.some(a => a.startsWith('--only')) && !['api', 'browser'].includes(ONLY)) {
   console.error('--only takes "api" or "browser"');   // a typo must not run (and pass) nothing
@@ -158,6 +162,23 @@ function startService(name, cmd, args, cwd, env = {}) {
   started.push({ name, child, logPath });
   return logPath;
 }
+
+// Runs a command to its end in the background. Never rejects: the caller decides
+// when to report a failure. Teardown stops it if the run ends first.
+async function runTask(name, cmd, args, env) {
+  const t0 = Date.now();
+  const logPath = startService(name, cmd, args, ROOT, env);
+  const svc = started.find(s => s.name === name);
+  const code = await new Promise(resolve => {
+    svc.child.once('exit', c => resolve(c ?? 1));
+    svc.child.once('error', () => resolve(1));
+  });
+  const i = started.indexOf(svc);
+  if (i !== -1) started.splice(i, 1);   // gone: teardown must not kill a reused pid
+  return { ok: code === 0, ms: Date.now() - t0, logPath };
+}
+
+const logTail = logPath => fs.readFileSync(logPath, 'utf8').trim().split('\n').slice(-40).join('\n');
 
 function stopAll() {
   for (const { name, child } of started) {
@@ -265,6 +286,29 @@ async function waitForOwn(name, logLine, httpCheck, timeoutMs) {
 
 // ── phases ────────────────────────────────────────────────────────────────────
 
+// --ci only. The three are independent, and the web exports need nothing but
+// node_modules, so the browser half starts them the moment npm ci is done rather
+// than after the API build: they are the longest thing in that job.
+async function phaseSetup() {
+  phase('Set up (side by side)');
+  let uiPrep = null;
+  const report = async (name, task) => {
+    const { ok, ms, logPath } = await task;
+    if (!ok) fail(name, logTail(logPath));
+    pass(name, '', ms);
+  };
+  await Promise.all([
+    report('npm ci', runTask('npm-ci', 'npm', ['ci', '--legacy-peer-deps']).then(r => {
+      if (r.ok && ONLY === 'browser') uiPrep = startUiPrep();
+      return r;
+    })),
+    report('containers started', runTask('docker-up', 'docker',
+      ['compose', '-f', 'infra/docker-compose.yml', 'up', '-d', 'postgres', 'redis'])),
+    report('dotnet build', runTask('dotnet-build', 'dotnet', ['build', 'apps/api/WebAPI.csproj'])),
+  ]);
+  return uiPrep;
+}
+
 async function phaseClean() {
   phase('Clean slate');
   try {
@@ -304,6 +348,7 @@ async function phaseClean() {
 }
 
 async function phaseGates() {
+  if (CI) return;   // phaseSetup built the API; other jobs run the rest
   phase('Static gates');
   if (SKIP_GATES) console.log(`  ${c.dim('--skip-gates: only the API build runs (CI runs the rest as separate jobs)')}`);
   // --force defeats the turbo cache: on a clean run these must actually
@@ -1346,17 +1391,8 @@ async function launchBrowser(exe) {
 // teardown kills it if another phase fails first. Resolves with the outcome and
 // never rejects: it may finish long before phaseUi looks at it.
 async function exportApp(app) {
-  const t0 = Date.now();
-  const name = `${app}-export`;
-  const logPath = startService(name, 'npm', ['run', 'build', '-w', `@gfp/${app}`], ROOT,
-    { EXPO_PUBLIC_API_URL: 'http://localhost:5000' });
-  const svc = started.find(s => s.name === name);
-  const code = await new Promise(resolve => {
-    svc.child.once('exit', c => resolve(c ?? 1));
-    svc.child.once('error', () => resolve(1));
-  });
-  started.splice(started.indexOf(svc), 1);   // gone: teardown must not kill a reused pid
-  return { app, ok: code === 0, ms: Date.now() - t0, logPath };
+  return { app, ...await runTask(`${app}-export`, 'npm', ['run', 'build', '-w', `@gfp/${app}`],
+    { EXPO_PUBLIC_API_URL: 'http://localhost:5000' }) };
 }
 
 // One after the other: both are CPU-bound and share Metro's transform cache,
@@ -1410,7 +1446,7 @@ async function phaseUi(ctx, prep = null) {
   if (!exe) fail('browser', 'no Chromium-family browser found; set GFP_E2E_BROWSER to its executable');
 
   for (const { app, ok, ms, logPath } of await (prep?.exports ?? exportApps())) {
-    if (!ok) fail(`${app} web export`, fs.readFileSync(logPath, 'utf8').trim().split('\n').slice(-40).join('\n'));
+    if (!ok) fail(`${app} web export`, logTail(logPath));
     pass(`${app} web export`, prep ? c.dim('in the background') : '', ms);
   }
 
@@ -1928,9 +1964,10 @@ async function checkBidQuoteCharges(ctx) {
   console.log(c.hd(`\nGolf Fundraiser Pro — end-to-end on a clean build${FAST ? ' (--fast)' : ''}${ONLY ? ` (${ONLY} only)` : ''}`));
   try {
     await phasePorts();
+    let uiPrep = CI ? await phaseSetup() : null;
     await phaseClean();
     await phaseGates();
-    const uiPrep = ONLY === 'browser' ? startUiPrep() : null;
+    if (ONLY === 'browser') uiPrep ??= startUiPrep();
     await phaseBoot();
     const ctx = await phaseTournament();
     if (ONLY === 'browser') {

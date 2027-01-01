@@ -232,7 +232,7 @@ jobs:
     # from zero, SELECT … FOR UPDATE, query translation, join cost, rate limits,
     # plus the browser UI smoke. Every API unit test is EF InMemory, which has
     # none of that (problemList T7). Lint/type-check/tests run in their own
-    # jobs, so the harness skips its gates here (--skip-gates).
+    # jobs, so the harness skips its gates here (--ci).
     #
     # This is the slowest job, so it sets how long CI takes. It runs as two
     # halves side by side: the API checks, and the browser UI (which needs two
@@ -262,24 +262,6 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Install, start Postgres + Redis, build the API (in parallel)
-        # Independent, and mostly waiting on the network. The harness starts the
-        # containers and builds the API itself; doing it here first makes those
-        # steps near-instant there.
-        run: |
-          declare -A pid
-          start() { local n=$1; shift; "$@" > "/tmp/prep-$n.log" 2>&1 & pid[$n]=$!; }
-          start npm    npm ci --legacy-peer-deps
-          start docker docker compose -f infra/docker-compose.yml up -d postgres redis
-          start dotnet dotnet build apps/api/WebAPI.csproj
-          failed=0
-          for n in docker npm dotnet; do
-            if wait "${pid[$n]}"; then echo "$n done by ${SECONDS}s"
-            else failed=1; echo "::error::$n failed"; fi
-            echo "::group::$n output"; cat "/tmp/prep-$n.log"; echo "::endgroup::"
-          done
-          exit $failed
-
       - name: Placeholder secrets (same as a fresh local checkout)
         # The API refuses to start without JWT_SECRET etc. .env.example holds
         # non-secret placeholders; the harness's own DATABASE_URL / REDIS_URL
@@ -287,7 +269,9 @@ jobs:
         run: cp .env.example .env.local
 
       - name: Run the e2e harness
-        run: node scripts/e2e-clean.js --fast --skip-gates --only=${{ matrix.half }}
+        # --ci also does the setup: npm ci, the containers and the API build run
+        # side by side, and the browser half exports the web apps meanwhile.
+        run: node scripts/e2e-clean.js --ci --only=${{ matrix.half }}
 
       - name: Upload service logs on failure
         if: failure()
