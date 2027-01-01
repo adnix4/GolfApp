@@ -63,8 +63,39 @@ public class QrController : ControllerBase
     }
 
     /// <summary>
-    /// Public endpoint — no auth required.
-    /// Called when a QR code is scanned by the mobile app or browser.
+    /// Staff scanned a golfer's check-in QR: says who it is. Checks nobody in;
+    /// the caller then uses POST …/players/{playerId}/check-in.
+    /// </summary>
+    [HttpPost("api/v1/events/{eventId:guid}/qr/check-in-lookup")]
+    [Authorize(Policy = "EventStaff")]
+    [ProducesResponseType(typeof(CheckInLookupResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<CheckInLookupResponse>> CheckInLookup(
+        [FromRoute] Guid eventId,
+        [FromBody] CheckInLookupRequest request,
+        CancellationToken ct)
+    {
+        var response = await _qrService.FindGolferAsync(GetOrgId(), eventId, request.Token, ct);
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Public endpoint — a golfer's own check-in QR as a PNG, for the emails
+    /// that carry it. Only draws tokens this API signed.
+    /// </summary>
+    [HttpGet("api/v1/pub/qr/check-in/{token}.png")]
+    [AllowAnonymous]
+    [ResponseCache(Duration = 86400, Location = ResponseCacheLocation.Any)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    public IActionResult CheckInQrPng(
+        [FromRoute, System.ComponentModel.DataAnnotations.MaxLength(GolfFundraiserPro.Api.Common.Validation.InputLimits.MaxTokenLength)] string token) =>
+        File(_qrService.GetCheckInQrPng(token), "image/png");
+
+    /// <summary>
+    /// Public endpoint — no auth required. Says which page an event QR opens.
+    /// Refuses golfer check-in codes: only signed-in staff check people in.
     /// </summary>
     [HttpGet("api/v1/pub/qr/scan")]
     [AllowAnonymous]

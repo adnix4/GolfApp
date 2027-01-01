@@ -318,51 +318,6 @@ public class PlayerService
             playerId, player.Email, eventId);
     }
 
-    // ── INTERNAL HELPER (used by QrService for QR-based check-in) ─────────────
-
-    public async Task<PlayerResponse> CheckInByPlayerIdAsync(
-        Guid playerId, Guid eventId, CancellationToken ct = default)
-    {
-        var evt = await _db.Events.FirstOrDefaultAsync(e => e.Id == eventId, ct);
-
-        if (evt is null)
-            throw new NotFoundException("Event", eventId);
-
-        if (!Events.EventStatusRules.CheckInAllowed(evt.Status))
-            throw new ValidationException(
-                $"Check-in is only available while the event is Active or Scoring. Current status: {evt.Status}.");
-
-        var player = await _db.Players
-            .Include(p => p.Team)
-                .ThenInclude(t => t!.Players)
-            .FirstOrDefaultAsync(p => p.Id == playerId && p.EventId == eventId, ct);
-
-        if (player is null)
-            throw new NotFoundException("Player", playerId);
-
-        if (player.CheckInStatus == CheckInStatus.CheckedIn)
-            return MapToPlayerResponse(player); // idempotent — already done
-
-        player.CheckInStatus = CheckInStatus.CheckedIn;
-        player.CheckInAt     = DateTime.UtcNow;
-
-        if (player.Team is not null)
-        {
-            var allIn = player.Team.Players
-                .All(p => p.Id == playerId || p.CheckInStatus == CheckInStatus.CheckedIn);
-
-            if (allIn)
-                player.Team.CheckInStatus = CheckInStatus.Complete;
-        }
-
-        await _db.SaveChangesAsync(ct);
-
-        if (evt is not null && !string.IsNullOrEmpty(evt.EventCode))
-            await _realTime.SendCheckInUpdatedAsync(evt.EventCode, eventId, [playerId], ct);
-
-        return MapToPlayerResponse(player);
-    }
-
     // ── PRIVATE ────────────────────────────────────────────────────────────────
 
     private async Task VerifyEventOwnershipAsync(Guid orgId, Guid eventId, CancellationToken ct)

@@ -53,7 +53,7 @@ Links the API puts in emails, invites and QR codes:
 |----------|-------|
 | `APP_BASE_URL` | Public web app, `https://<domain>`. Join and reminder emails, team invites, QR codes and email ads. Unset falls back to `https://golffundraiser.pro` |
 | `ADMIN_BASE_URL` | Admin app, `https://app.<domain>`. Staff invites and password resets. Unset falls back to `https://app.golffundraiser.pro` |
-| `API_PUBLIC_URL` | This API, `https://api.<domain>`. QR images and locally stored logos in email ads. **Unset falls back to `http://localhost:5000`**, so those images break |
+| `API_PUBLIC_URL` | This API, `https://api.<domain>`. QR images and locally stored logos in emails, including golfers' check-in codes. **Unset falls back to `http://localhost:5000`**, so those images break |
 
 Production hardening (added 2026-07-09, all documented in `.env.example`):
 

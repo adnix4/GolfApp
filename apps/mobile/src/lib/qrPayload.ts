@@ -1,6 +1,6 @@
 /**
  * The scorecard a golfer hands to the desk as a QR code at the end of the round
- * (problemList D22). The desk scans it on the admin QR Import tab, which posts
+ * (problemList D22). The desk scans it on the admin Scan tab, which posts
  * the text unchanged to POST /events/{id}/scores/qr-collect.
  *
  * Format v1: Base64 (UTF-8) of JSON

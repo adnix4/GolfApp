@@ -287,6 +287,7 @@ public class MobileService
                         Phone            = freeAgent.Phone,
                         HasPaymentMethod = freeAgent.HasPaymentMethod,
                         IsCheckedIn      = freeAgent.CheckInStatus == CheckInStatus.CheckedIn,
+                        CheckInCode      = QR.CheckInToken.For(_config, freeAgent.Id, freeAgent.EventId),
                     },
                     Event = new EventCacheDto
                     {
@@ -439,6 +440,7 @@ public class MobileService
                 Phone            = player.Phone,
                 HasPaymentMethod = player.HasPaymentMethod,
                 IsCheckedIn      = player.CheckInStatus == CheckInStatus.CheckedIn,
+                CheckInCode      = QR.CheckInToken.For(_config, player.Id, player.EventId),
             },
             Org = new OrgCacheDto
             {
@@ -742,6 +744,7 @@ public class MobileService
             Phone            = player.Phone,
             HasPaymentMethod = player.HasPaymentMethod,
             IsCheckedIn      = player.CheckInStatus == CheckInStatus.CheckedIn,
+            CheckInCode      = QR.CheckInToken.For(_config, player.Id, player.EventId),
         };
     }
 

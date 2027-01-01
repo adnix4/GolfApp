@@ -14,7 +14,7 @@ rehearsal (problemList D4).
   email doesn't arrive, copy the link shown after you send the invite and give
   it to them directly. The link works once and expires in 7 days.
 - **Event staff can:** check people in, take entry fees, enter scores and mark
-  holes complete, scan QR scorecards, run the live auction, and settle
+  holes complete, scan QR codes, run the live auction, and settle
   checkout. **They can't:** change event settings or status, edit an existing
   score, resolve a score conflict, manage sponsors, or invite people. Those
   need an organizer.
@@ -31,10 +31,14 @@ rehearsal (problemList D4).
 | Status | Move to it when | What happens | Admin tab |
 |---|---|---|---|
 | Registration | Start date set | Golfers find and join | Teams |
-| **Active** | Course attached | Arrivals checked in, holes assigned, fees taken | Registration, Shotgun |
+| **Active** | Course attached | Arrivals checked in, holes assigned, fees taken | Scan, Registration, Shotgun |
 | **Scoring** | Teams are out on the course | Phones enter scores; the leaderboard updates | Scoring, Leaderboard |
 | Completed | Every team has finished | Results final; fundraising summary | Fundraising |
 
+- **Scan** checks golfers in by the code in their phone app or registration
+  email, using the device's camera or a USB scanner. The browser asks to use the
+  camera the first time: allow it, and try it the day before. No code? Use
+  **Registration** and find them by name.
 - Print the **Print Kit** (event QR code, shotgun hole sheet, a paper
   scorecard per team) before golfers arrive. The paper cards are the fallback
   for every scoring problem below.
@@ -46,7 +50,7 @@ rehearsal (problemList D4).
 | Problem | Do this |
 |---|---|
 | A golfer's phone dies, or the app won't work | They score on the paper card. At the desk, enter it on **Scoring**, then press **Hole Complete** for each hole. **An entered hole doesn't count on the leaderboard until it's marked complete.** |
-| No signal on the course | Nothing to do. The app saves scores on the phone and sends them when signal returns. At the end, a golfer can show **End of Round → QR Transfer**; scan it on **QR Import**. That works with no internet at all. |
+| No signal on the course | Nothing to do. The app saves scores on the phone and sends them when signal returns. At the end, a golfer can show **End of Round → QR Transfer**; scan it on **Scan**. The golfer's phone needs no signal; the desk device does. |
 | A golfer's phone disagrees with a score the desk entered | **Scoring** shows the hole as a conflict, with both values. The desk value stays and the hole is off the leaderboard until you pick one. Choose **Approve** (the phone's value) or **Keep** (yours). This needs an **organizer** login. |
 | The leaderboard looks a second or two behind | Normal. The public board refreshes about every 2 seconds. |
 | Stripe or card payment is down at check-in | Take cash or check. On **Registration**, mark that golfer's fee paid. |

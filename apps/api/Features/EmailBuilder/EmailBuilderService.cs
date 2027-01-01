@@ -47,7 +47,7 @@ public class EmailBuilderService
         // must fetch from us (QR PNG, locally-stored "/uploads/…" logos). In dev
         // both point at the local apps. See .env.example.
         var webBase = Common.AccountLinks.WebBaseUrl(_config);
-        var apiBase = (_config["API_PUBLIC_URL"] ?? "http://localhost:5000").TrimEnd('/');
+        var apiBase = Common.AccountLinks.ApiBaseUrl(_config);
 
         var registrationUrl = $"{webBase}/e/{org.Slug}/{evt.EventCode}";
 

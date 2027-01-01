@@ -14,6 +14,7 @@ import {
   formatDateTime, useTimedMessage,
 } from '@gfp/shared-types';
 import { useSession } from '@/lib/session';
+import { CheckInCodeButton } from '@/components/CheckInCode';
 import { notify } from '@/lib/notify';
 import { useLineClamp, useReducedMotion } from '@/lib/a11y';
 import {
@@ -496,6 +497,9 @@ export default function AuctionScreen() {
           </View>
         </Pressable>
       )}
+
+      {/* Guests have no Team tab, so their check-in code opens from here. */}
+      {session?.isGuest && <CheckInCodeButton style={styles.checkInCode} />}
 
       {/* Checked in without a card — bidding is open, say so */}
       {bidsUnlockedByCheckIn && (
@@ -1018,6 +1022,7 @@ const styles = StyleSheet.create({
   wonBanner:     { backgroundColor: status.successBg, borderLeftWidth: 3, borderLeftColor: status.success, padding: spacing[3] },
   wonBannerText: { color: '#065f46', fontSize: fontSize.sm, fontWeight: '600', flex: 1 },
   wonBannerLink: { fontSize: fontSize.sm, fontWeight: '700' },
+  checkInCode:         { alignSelf: 'auto', marginHorizontal: spacing[4], marginTop: spacing[3] },
   checkedInNotice:     { backgroundColor: '#eafaf1', borderLeftWidth: 3, borderLeftColor: status.success, padding: spacing[3] },
   checkedInNoticeText: { fontSize: fontSize.sm },
 });

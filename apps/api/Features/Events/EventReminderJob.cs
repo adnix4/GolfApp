@@ -102,7 +102,7 @@ public class EventReminderJob
             var roster = await _db.Players
                 .AsNoTracking()
                 .Where(p => p.EventId == evt.Id && p.Email != "")
-                .Select(p => new { p.FirstName, p.Email })
+                .Select(p => new { p.Id, p.FirstName, p.Email })
                 .ToListAsync(ct);
 
             var joinUrl = JoinNudgeEmail.BuildJoinUrl(webBaseUrl, evt.OrgSlug, evt.EventCode);
@@ -117,7 +117,8 @@ public class EventReminderJob
                         player.FirstName,
                         $"{evt.Name} is tomorrow — set up your scorecard",
                         JoinNudgeEmail.BuildReminderHtml(
-                            player.FirstName, evt.Name, evt.EventCode, joinUrl, evt.StartAt),
+                            player.FirstName, evt.Name, evt.EventCode, joinUrl, evt.StartAt,
+                            QR.CheckInToken.ImageUrl(_config, player.Id, evt.Id)),
                         ct);
                     sent++;
                 }

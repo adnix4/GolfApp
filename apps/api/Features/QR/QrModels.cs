@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using GolfFundraiserPro.Api.Domain.Enums;
+using GolfFundraiserPro.Api.Features.Teams;
 
 namespace GolfFundraiserPro.Api.Features.QR;
 
@@ -20,8 +21,8 @@ public record GenerateQrRequest
 
     /// <summary>
     /// If true, generates one PlayerCheckin QR per registered player.
-    /// These are included in registration confirmation emails automatically,
-    /// but can be regenerated here for bulk print kit generation.
+    /// Golfers already have theirs in the phone app and their emails; this is
+    /// for printing them in bulk.
     /// </summary>
     public bool GenerateForAllPlayers { get; init; } = false;
 }
@@ -55,10 +56,8 @@ public record GenerateQrResultResponse
 public record QrScanResponse
 {
     /// <summary>
-    /// What action was performed or what the client should do:
-    ///   "checked_in"   — player was successfully checked in
-    ///   "already_in"   — player was already checked in (idempotent)
-    ///   "redirect"     — client should navigate to RedirectUrl
+    /// What the client should do: "redirect" — navigate to RedirectUrl.
+    /// Golfer check-in codes are refused here; staff scan those (QR1).
     /// </summary>
     public string  Action      { get; init; } = string.Empty;
     public bool    Success     { get; init; }
@@ -67,9 +66,23 @@ public record QrScanResponse
     /// <summary>For redirect actions: the URL the client should navigate to.</summary>
     public string? RedirectUrl { get; init; }
 
-    /// <summary>For PlayerCheckin: details of the checked-in player.</summary>
-    public Guid?   PlayerId    { get; init; }
-    public string? PlayerName  { get; init; }
-    public string? TeamName    { get; init; }
     public string? EventName   { get; init; }
+}
+
+/// <summary>
+/// POST /api/v1/events/{eventId}/qr/check-in-lookup
+/// The text of a golfer's check-in QR, as scanned by staff. In the body, not
+/// the URL, so it stays out of request logs.
+/// </summary>
+public record CheckInLookupRequest
+{
+    public string Token { get; init; } = string.Empty;
+}
+
+/// <summary>The golfer a check-in QR belongs to. Nobody has been checked in yet.</summary>
+public record CheckInLookupResponse
+{
+    public PlayerResponse Player   { get; init; } = null!;
+    /// <summary>Null for a guest or an unassigned free agent.</summary>
+    public string?        TeamName { get; init; }
 }

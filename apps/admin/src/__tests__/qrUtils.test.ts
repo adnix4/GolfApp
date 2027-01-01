@@ -1,5 +1,8 @@
+/// <reference types="node" />  // reads the phone/API contract fixture
 import { describe, it, expect } from 'vitest';
-import { decodeQrPayload } from '../lib/qrUtils';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createRepeatFilter, decodeQrPayload, readScan } from '../lib/qrUtils';
 
 // Helper: create a valid base64 QR payload matching the mobile scorecard format
 function makePayload(overrides: Record<string, unknown> = {}): string {
@@ -98,5 +101,53 @@ describe('decodeQrPayload', () => {
 
   it('returns null for whitespace-only input', () => {
     expect(decodeQrPayload('   ')).toBeNull();
+  });
+});
+
+describe('readScan', () => {
+  const token = `${'aB3_-xYz'.repeat(5)}abc.${'Qw9-_zXcVbN'.repeat(2)}`;
+
+  it('tells a check-in code from a scorecard', () => {
+    expect(readScan(` ${token}\n`)).toEqual({ kind: 'checkin', token });
+    const payload = makePayload();
+    expect(readScan(payload)).toMatchObject({ kind: 'scorecard', payload, card: { teamName: 'Eagles' } });
+  });
+
+  it("reads the phone's own payload, accents included", () => {
+    const [part1, part2] = readFileSync(
+      resolve(__dirname, '../../../api-tests/Fixtures/qr-payload-v1.txt'), 'utf8').split(/\r?\n/);
+    expect(readScan(part1)).toMatchObject({ kind: 'scorecard', card: { teamName: 'Les Aigles Dorés', part: 1, total: 2 } });
+    expect(readScan(part2)).toMatchObject({ kind: 'scorecard', card: { part: 2, total: 2 } });
+  });
+
+  it('refuses anything else', () => {
+    for (const other of ['', 'https://example.com/e/acme/GALA0001', 'GALA0001', token.slice(1), token + 'x']) {
+      expect(readScan(other)).toBeNull();
+    }
+  });
+});
+
+describe('createRepeatFilter', () => {
+  it('passes a code once while it stays in view, and again after it leaves', () => {
+    const isNew = createRepeatFilter(1000);
+    expect(isNew('a', false, 0)).toBe(true);
+    for (let t = 100; t <= 5000; t += 100) expect(isNew('a', false, t)).toBe(false);
+    expect(isNew('a', false, 5900)).toBe(false);
+    expect(isNew('a', false, 7000)).toBe(true);
+  });
+
+  it('passes a different code at once', () => {
+    const isNew = createRepeatFilter(1000);
+    expect(isNew('a', false, 0)).toBe(true);
+    expect(isNew('b', false, 100)).toBe(true);
+  });
+
+  it('keeps the code being handled from counting twice, and a new one from being lost', () => {
+    const isNew = createRepeatFilter(1000);
+    expect(isNew('a', false, 0)).toBe(true);
+    for (let t = 500; t <= 4000; t += 500) expect(isNew('a', true, t)).toBe(false);
+    expect(isNew('a', false, 4500)).toBe(false);   // still held up after the answer
+    expect(isNew('b', true, 4600)).toBe(false);
+    expect(isNew('b', false, 4700)).toBe(true);
   });
 });

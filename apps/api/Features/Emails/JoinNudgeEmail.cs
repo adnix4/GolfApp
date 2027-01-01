@@ -38,7 +38,8 @@ public static class JoinNudgeEmail
 
     /// <summary>Sent when a golfer is first added to a roster.</summary>
     public static string BuildWelcomeHtml(
-        string firstName, string eventName, string eventCode, string joinUrl, DateTime? startAt) =>
+        string firstName, string eventName, string eventCode, string joinUrl, DateTime? startAt,
+        string checkInQrUrl) =>
         Wrap(
             heading: $"You're registered for {Enc(eventName)}",
             firstName: firstName,
@@ -51,11 +52,13 @@ public static class JoinNudgeEmail
             cta: "Set up my scorecard",
             closing:
                 "Setting up now means your scorecard is ready the moment you reach the first " +
-                "tee — no signal required, no queue at the registration desk.");
+                "tee — no signal required, no queue at the registration desk.",
+            checkInQrUrl: checkInQrUrl);
 
     /// <summary>Sent the day before the round to anyone on the roster.</summary>
     public static string BuildReminderHtml(
-        string firstName, string eventName, string eventCode, string joinUrl, DateTime? startAt) =>
+        string firstName, string eventName, string eventCode, string joinUrl, DateTime? startAt,
+        string checkInQrUrl) =>
         Wrap(
             heading: $"{Enc(eventName)} is tomorrow",
             firstName: firstName,
@@ -68,11 +71,12 @@ public static class JoinNudgeEmail
             cta: "Set up my scorecard",
             closing:
                 "It takes a minute on wifi tonight, and saves you doing it on course wifi " +
-                "tomorrow with everyone else. Already set up? Nothing to do — see you there.");
+                "tomorrow with everyone else. Already set up? Nothing to do — see you there.",
+            checkInQrUrl: checkInQrUrl);
 
     private static string Wrap(
         string heading, string firstName, string lead,
-        string eventCode, string joinUrl, string cta, string closing) => $"""
+        string eventCode, string joinUrl, string cta, string closing, string checkInQrUrl) => $"""
         <div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;">
           <h2 style="color:#1b5e20;margin:0 0 12px;">⛳ Golf Fundraiser Pro</h2>
           <h3 style="color:#1b5e20;margin:0 0 16px;font-size:20px;">{heading}</h3>
@@ -90,6 +94,15 @@ public static class JoinNudgeEmail
             <strong style="letter-spacing:2px;font-size:16px;color:#1b5e20;">{Enc(eventCode)}</strong>
           </p>
           <p style="font-size:13px;color:#666;margin-top:20px;">{closing}</p>
+          <div style="text-align:center;border-top:1px solid #e0e0e0;margin-top:24px;padding-top:20px;">
+            <p style="font-size:15px;color:#333;margin:0 0 12px;"><strong>Your check-in code</strong></p>
+            <img src="{Enc(checkInQrUrl)}" width="180" height="180"
+                 alt="Your check-in QR code. If it doesn't show, give staff your name."
+                 style="display:inline-block;border:0;" />
+            <p style="font-size:13px;color:#666;margin:12px 0 0;">
+              Show this to staff when you arrive. It's just for you, so please don't forward it.
+            </p>
+          </div>
         </div>
         """;
 
