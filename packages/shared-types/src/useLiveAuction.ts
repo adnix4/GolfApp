@@ -20,7 +20,7 @@
  * - Listens for the auction-mutating events (bids, pledges, totals, called
  *   amount, item closed/extended, live session start/advance, bidder count) and
  *   schedules a coalesced refetch on any of them.
- * - Tracks connection state via onreconnecting/onreconnected/onclose.
+ * - Counts as connected only while it is in the event's group (keepHubStarted).
  * - Runs an HTTP poll fallback (default 15s) whenever the hub is disconnected.
  *   The initial HTTP fetch runs unconditionally so first paint isn't blocked on
  *   SignalR negotiation.
@@ -68,7 +68,7 @@ export interface UseLiveAuctionResult<TData> {
   data: TData | null;
   /** True until the first snapshot lands (HTTP or SignalR-triggered refetch). */
   loading: boolean;
-  /** True while a SignalR connection is established. */
+  /** True while the hub is connected and in the event's group, so pushes arrive. */
   connected: boolean;
   /** True when the last HTTP fetch failed and we have no live socket. */
   error: boolean;
@@ -108,25 +108,26 @@ export function useLiveAuction<TData>(
   const fetchRef = useRef(fetchAuction);
   useEffect(() => { fetchRef.current = fetchAuction; }, [fetchAuction]);
 
-  const applyFetch = useCallback((code: string) => {
-    fetchRef.current(code)
-      .then(fresh => {
-        if (fresh !== null && fresh !== undefined) {
-          setData(fresh);
-          setLastUpdated(new Date());
-          setError(false);
-          setLoading(false);
-        } else {
-          setError(true);
-          setLoading(false);
-        }
-      })
-      .catch(() => { setError(true); setLoading(false); });
+  // Reads are numbered as they are sent, and one older than what is on screen is
+  // dropped: two can overlap on a slow connection, and the earlier one finishing
+  // last would put back a bid that has been beaten.
+  const sentRef    = useRef(0);
+  const appliedRef = useRef(0);
+  const applyFetch = useCallback(async (code: string, wanted: () => boolean = () => true) => {
+    const seq = ++sentRef.current;
+    const fresh = await fetchRef.current(code).catch(() => null);
+    if (!wanted() || seq < appliedRef.current) return;
+    setLoading(false);
+    if (fresh === null || fresh === undefined) { setError(true); return; }
+    appliedRef.current = seq;
+    setData(fresh);
+    setLastUpdated(new Date());
+    setError(false);
   }, []);
 
   const refresh = useCallback(() => {
     if (!eventCode || disabled) return;
-    applyFetch(eventCode);
+    void applyFetch(eventCode);
   }, [eventCode, disabled, applyFetch]);
 
   // ── SignalR primary transport ───────────────────────────────────────────────
@@ -138,7 +139,7 @@ export function useLiveAuction<TData>(
     let debounceId: ReturnType<typeof setTimeout> | null = null;
     const scheduleRefetch = () => {
       if (debounceId) clearTimeout(debounceId);
-      debounceId = setTimeout(() => { applyFetch(eventCode); }, refetchDebounceMs);
+      debounceId = setTimeout(() => { void applyFetch(eventCode); }, refetchDebounceMs);
     };
 
     // See useLiveLeaderboard: a stopped hub's late onclose must not mark the
@@ -157,22 +158,13 @@ export function useLiveAuction<TData>(
     // the shared hub fans them to every group member (see tournamentHubEvents).
     silenceUnhandledHubEvents(hub, AUCTION_EVENTS);
 
-    hub.onreconnecting(() => setLive(false));
-    hub.onreconnected(() => {
-      setLive(true);
-      hub.invoke('JoinEvent', eventCode).catch(() => {});
-      // Catch up on anything missed while the socket was down.
-      scheduleRefetch();
-    });
-    // A failed first start, or a drop the automatic reconnect gave up on, is
-    // retried with backoff (keepHubStarted); the HTTP poll covers the gap.
+    // A failed first start, a refused join, or a drop the automatic reconnect
+    // gave up on is retried with backoff (keepHubStarted); the HTTP poll covers
+    // the gap. Going live flips `connected`, which reads the snapshot again
+    // below: after the join, so a bid landing in between cannot be missed.
     const keeper = keepHubStarted(hub, {
-      onStarted: retry => {
-        setLive(true);
-        // A retried start missed whatever was pushed while the hub was down.
-        if (retry) scheduleRefetch();
-        return hub.invoke('JoinEvent', eventCode).catch(() => {});
-      },
+      join:   () => hub.invoke('JoinEvent', eventCode),
+      onLive: () => setLive(true),
       onDown: () => setLive(false),
     });
 
@@ -196,27 +188,7 @@ export function useLiveAuction<TData>(
     }
 
     let cancelled = false;
-
-    async function tick() {
-      try {
-        const fresh = await fetchRef.current(eventCode!);
-        if (cancelled) return;
-        if (fresh !== null && fresh !== undefined) {
-          setData(fresh);
-          setLastUpdated(new Date());
-          setError(false);
-          setLoading(false);
-        } else {
-          setError(true);
-          setLoading(false);
-        }
-      } catch {
-        if (!cancelled) {
-          setError(true);
-          setLoading(false);
-        }
-      }
-    }
+    const tick = () => { void applyFetch(eventCode, () => !cancelled); };
 
     tick();
     const id = setInterval(() => { if (!connected) tick(); }, pollIntervalMs);
@@ -224,7 +196,7 @@ export function useLiveAuction<TData>(
       cancelled = true;
       clearInterval(id);
     };
-  }, [eventCode, disabled, connected, pollIntervalMs]);
+  }, [eventCode, disabled, connected, pollIntervalMs, applyFetch]);
 
   return { data, loading, connected, error, lastUpdated, refresh };
 }

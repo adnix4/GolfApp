@@ -1152,8 +1152,9 @@ async function phaseWeb(ctx) {
 // something with it, and that a page whose socket never connects (a venue
 // proxy that strips WebSockets) still gets the new score from its 15 s poll.
 // Two tabs on one event: one live, one with every /hubs/ request aborted.
-// A drop mid-session flips the same `connected` state that starts the poll,
-// but nothing drives that path end to end yet (problemList T9).
+// While the second waits for its poll, the live tab loses its socket and gets it
+// back: it must show a score posted meanwhile, and the next one as a push, which
+// proves it rejoined the event's group and not only the server.
 async function liveScoresFallback(ctx, browser) {
   phaseStart = Date.now();
   const e = await setupScoringEvent(ctx, 'Scramble', ['Una Socket', 'Vic Socket']);
@@ -1174,6 +1175,17 @@ async function liveScoresFallback(ctx, browser) {
   const live    = await watchedPage(browser);
   const blocked = await watchedPage(browser);
   let hubTries = 0;
+  // The live tab's hub can be cut: close its sockets, and refuse the reconnect.
+  let cut = false;
+  await live.page.evaluateOnNewDocument(() => {
+    const Real = window.WebSocket;
+    window.gfpHubSockets = [];
+    window.WebSocket = class extends Real {
+      constructor(...args) { super(...args); if (String(args[0]).includes('/hubs/')) window.gfpHubSockets.push(this); }
+    };
+  });
+  await live.page.setRequestInterception(true);
+  live.page.on('request', r => { void (cut && r.url().includes('/hubs/') ? r.abort() : r.continue()); });
   await blocked.page.setRequestInterception(true);
   blocked.page.on('request', r => {
     if (r.url().includes('/hubs/')) { hubTries++; void r.abort(); } else void r.continue();
@@ -1218,22 +1230,60 @@ async function liveScoresFallback(ctx, browser) {
     const t0 = Date.now();
     const sync = await syncAs(e, [{ holeNumber: 2, grossScore: 5 }]);
     if (sync.accepted !== 1) fail('live scores sync', JSON.stringify(sync));
-    const showsThru2 = page => page.waitForFunction(n => {
+    const showsGross = (page, totals) => page.waitForFunction((n, want) => {
       const tr = [...document.querySelectorAll('tr')].find(r => r.textContent.includes(n));
-      const cells = tr ? [...tr.querySelectorAll('td')].map(td => td.textContent.trim()) : [];
-      return cells.includes('9');
-    }, { timeout: 25_000, polling: 250 }, 'Team Scramble');
-    const timed = async (tab, name) => {
-      try { await showsThru2(tab.page); return Date.now() - t0; }
-      catch { fail(`live scores (${name} tab) shows hole 2`, `row ${JSON.stringify(await rowOf(tab.page))} after ${Date.now() - t0} ms\n${tab.trace()}\n${tab.errors.join('\n')}`); }
+      return !!tr && [...tr.querySelectorAll('td')].some(td => want.includes(td.textContent.trim()));
+    }, { timeout: 25_000, polling: 250 }, 'Team Scramble', totals);
+    const timed = async (tab, name, totals = ['9'], from = t0) => {
+      try { await showsGross(tab.page, totals); return Date.now() - from; }
+      catch { fail(`live scores (${name} tab) shows gross ${totals.join(' or ')}`, `row ${JSON.stringify(await rowOf(tab.page))} after ${Date.now() - from} ms\n${tab.trace()}\n${tab.errors.join('\n')}`); }
     };
-    const [pushMs, pollMs] = await Promise.all([timed(live, 'live'), timed(blocked, 'no-socket')]);
+    // Gross 9, or one of the later totals the drop below adds before it polls.
+    const polled = timed(blocked, 'no-socket', ['9', '12', '16']).then(ms => ({ ms }), err => ({ err }));
+    const pushMs = await timed(live, 'live');
     if (pushMs > 8_000) fail('live tab updates from the push', `${pushMs} ms (the poll is 15 s, so this was not the push)`);
     pass('live tab updates from the push', c.dim(`${pushMs} ms`));
-    pass('no-socket tab updates from the poll', c.dim(`${pollMs} ms (poll every 15 s)`));
-    // The blocked tab's SignalR logs its failed start; anything else is a bug.
+
+    // Hole 3 at 3 while the socket is down: gross 12. SignalR retries at 0 s
+    // (refused) and 2 s (let through), so the poll has no time to help.
+    const says = text => live.page.waitForFunction(
+      t => [...document.querySelectorAll('span')].some(e => e.textContent.trim() === t), { timeout: 12_000, polling: 100 }, text)
+      .catch(async () => fail(`dropped tab says "${text}"`, `badge "${await badge(live.page)}"\n${live.trace()}\n${live.errors.join('\n')}`));
+    phaseStart = Date.now();
+    cut = true;
+    const closed = await live.page.evaluate(() => {
+      const open = window.gfpHubSockets.filter(s => s.readyState === WebSocket.OPEN);
+      for (const s of open) s.close();
+      return open.length;
+    });
+    if (!closed) fail('live tab drops', 'no open hub WebSocket to close');
+    await says('Live ↻');
+    const dropped = Date.now();
+    await syncAs(e, [{ holeNumber: 3, grossScore: 3 }]);
+    cut = false;
+    await says('Live');
+    const backMs = await timed(live, 'reconnected', ['12'], dropped);
+    if (backMs > 12_000) fail('reconnected tab catches up', `${backMs} ms (the poll is 15 s, so this may not be the catch-up)`);
+    pass('dropped tab polls, reconnects and shows the score it missed', c.dim(`${backMs} ms after the drop`));
+
+    // Hole 4 at 4: gross 16. Past the catch-up read (2.5 s after connecting), so
+    // only a push can bring it in this quickly.
+    await sleep(3_000);
+    phaseStart = Date.now();
+    await syncAs(e, [{ holeNumber: 4, grossScore: 4 }]);
+    const again = await timed(live, 'reconnected', ['16'], phaseStart);
+    if (again > 8_000) fail('reconnected tab gets pushes again', `${again} ms (the poll is 15 s, so this was not the push)`);
+    pass('reconnected tab gets pushes again', c.dim(`${again} ms`));
+
+    phaseStart = Date.now();
+    const { ms: pollMs, err: pollErr } = await polled;
+    if (pollErr) throw pollErr;
+    pass('no-socket tab updates from the poll', c.dim(`${pollMs} ms (poll every 15 s)`), pollMs);
+    // SignalR logs the blocked tab's failed start and the live tab's cut
+    // connection; anything else is a bug.
     const expected = /hubs\/tournament|negotiat|Failed to start the connection|Failed to complete negotiation|ERR_FAILED|Failed to load resource/i;
-    if (live.errors.length) fail('live scores (live tab)', live.errors.join('\n'));
+    const surprise = live.errors.filter(m => !expected.test(m) && !/WebSocket closed|Connection disconnected/i.test(m));
+    if (surprise.length) fail('live scores (live tab)', surprise.join('\n'));
     const stray = blocked.errors.filter(m => !expected.test(m));
     if (stray.length) fail('live scores (no-socket tab)', stray.join('\n'));
   } finally {
