@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { fetchPublicAwards, fetchPublicChallenges, fetchPublicEvent, fetchPublicLeaderboard } from '@/lib/api';
+import { jsonLdHtml } from '@/lib/jsonLd';
 import { formatDate } from '@gfp/shared-types';
 import { formatLine } from './formatLine';
 import EventRegistrationSection from './EventActions';
@@ -92,7 +93,7 @@ export default async function EventPage(
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
       <style>{gridCss + (themeCss ? `\n:root{${themeCss}}` : '')}</style>
 
       <div style={s.page}>

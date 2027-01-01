@@ -18,6 +18,7 @@ import {
   fetchInvitePreview, joinTeam,
   fetchTeammateInvite, issueTeammateInvite,
   fetchPublicAwards, fetchPublicChallenges,
+  READ_TIMEOUT_MS, WRITE_TIMEOUT_MS,
 } from '../lib/api';
 import type { PendingScore } from '../lib/api';
 
@@ -48,6 +49,40 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+});
+
+// ── Request deadlines (EA5) ───────────────────────────────────────────────────
+
+describe('request deadlines', () => {
+  /** A connection that never answers; it ends only when its signal aborts. */
+  function hang() {
+    mockFetch.mockImplementationOnce((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
+    }));
+  }
+  /** Fires the deadline at once and records how long it would have been. */
+  function instantTimeout() {
+    return vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+      const c = new AbortController();
+      setTimeout(() => c.abort(new DOMException('timed out', 'TimeoutError')), 0);
+      return c.signal;
+    });
+  }
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('gives up on a stalled score upload instead of hanging', async () => {
+    const timeout = instantTimeout();
+    hang();
+    await expect(batchSync('ev1', 'tm1', 'dev', [], 'tok')).rejects.toThrow(/network request failed/i);
+    expect(timeout).toHaveBeenCalledWith(WRITE_TIMEOUT_MS);
+  });
+
+  it('gives up on a stalled read sooner', async () => {
+    const timeout = instantTimeout();
+    hang();
+    await expect(fetchLeaderboard('CODE')).rejects.toThrow(/network request failed/i);
+    expect(timeout).toHaveBeenCalledWith(READ_TIMEOUT_MS);
+  });
 });
 
 // ── joinEvent ─────────────────────────────────────────────────────────────────

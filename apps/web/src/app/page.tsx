@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { jsonLdHtml } from '@/lib/jsonLd';
 import { gfpLogoDataUri, GFP_LOGO_ON_DARK } from '@gfp/shared-types';
 import { ADMIN_URL } from '@/lib/api';
 import { L, landingCss } from './landingStyles';
@@ -53,7 +54,7 @@ export default function Home() {
   return (
     <main style={L.page}>
       <style dangerouslySetInnerHTML={{ __html: landingCss }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
 
       {/* ── HERO ── */}
       <header style={L.hero}>

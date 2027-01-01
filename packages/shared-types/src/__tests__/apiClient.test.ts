@@ -93,11 +93,46 @@ describe('createApiClient', () => {
     expect(await storage.getAccessToken()).toBe('NEW');
   });
 
-  it('clears tokens + throws 401 when refresh fails', async () => {
+  it.each([429, 500, 503])('keeps the login when refresh answers %i', async (status) => {
+    const storage = makeStorage({ access: 'OLD', refresh: 'REFRESH' });
+    fetchMock
+      .mockResolvedValueOnce(mockResponse({}, 401))
+      .mockResolvedValueOnce(mockResponse({}, status));
+
+    const client = createApiClient({ baseUrl, storage });
+    await expect(client.request('/api/v1/protected')).rejects.toMatchObject({ status });
+    expect(await storage.getRefreshToken()).toBe('REFRESH');
+  });
+
+  it('keeps the login when the network drops during refresh, and recovers', async () => {
+    const storage = makeStorage({ access: 'OLD', refresh: 'REFRESH' });
+    fetchMock
+      .mockResolvedValueOnce(mockResponse({}, 401))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(mockResponse({}, 401))
+      .mockResolvedValueOnce(mockResponse({ accessToken: 'NEW' }, 200))
+      .mockResolvedValueOnce(mockResponse({ value: 42 }, 200));
+
+    const client = createApiClient({ baseUrl, storage });
+    await expect(client.request('/api/v1/protected')).rejects.toBeInstanceOf(TypeError);
+    expect(await storage.getRefreshToken()).toBe('REFRESH');
+    await expect(client.request('/api/v1/protected')).resolves.toEqual({ value: 42 });
+  });
+
+  it('ends the session when there is no refresh token (a support session)', async () => {
+    const storage = makeStorage({ access: 'SUPPORT' });
+    fetchMock.mockResolvedValueOnce(mockResponse({}, 401));
+
+    const client = createApiClient({ baseUrl, storage });
+    await expect(client.request('/api/v1/protected')).rejects.toMatchObject({ status: 401 });
+    expect(await storage.getAccessToken()).toBeNull();
+  });
+
+  it.each([400, 401, 403, 404])('clears tokens + throws 401 when refresh is rejected (%i)', async (status) => {
     const storage = makeStorage({ access: 'OLD', refresh: 'REFRESH' });
     fetchMock
       .mockResolvedValueOnce(mockResponse({}, 401))                                  // initial call
-      .mockResolvedValueOnce(mockResponse({}, 400));                                 // refresh fails
+      .mockResolvedValueOnce(mockResponse({}, status));                              // refresh rejected
 
     const client = createApiClient({ baseUrl, storage });
     await expect(client.request('/api/v1/protected')).rejects.toMatchObject({

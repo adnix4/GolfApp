@@ -14,6 +14,57 @@ function toSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
 }
 
+/**
+ * The slug while it is being typed: a trailing hyphen stays, or "clhs-boosters"
+ * could never be entered. toSlug() trims it on submit.
+ */
+function toSlugDraft(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 60);
+}
+
+interface FieldProps {
+  label: string; value: string; onChangeText: (v: string) => void;
+  placeholder?: string; secureTextEntry?: boolean;
+  keyboardType?: 'default' | 'email-address' | 'numeric';
+  autoCapitalize?: 'none' | 'words' | 'sentences';
+  hint?: string;
+  error?: string; onClearError: () => void; disabled: boolean;
+}
+
+// At module scope on purpose (EA1). Declared inside the screen it was a new
+// component type on every render, so React rebuilt the input after each letter
+// and the field lost focus.
+function Field({
+  label, value, onChangeText, placeholder, secureTextEntry,
+  keyboardType, autoCapitalize, hint, error, onClearError, disabled,
+}: FieldProps) {
+  const theme = useTheme();
+  const c     = useClasses();
+  return (
+    <View style={styles.fieldWrap}>
+      <Text style={c.fieldLabel}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label.replace(/\s*\*$/, '')}
+        style={[c.input, !!error && c.inputError]}
+        value={value}
+        onChangeText={v => {
+          onChangeText(v);
+          if (error) onClearError();
+        }}
+        placeholder={placeholder}
+        placeholderTextColor={neutral.placeholder}
+        secureTextEntry={secureTextEntry}
+        keyboardType={keyboardType}
+        autoCapitalize={autoCapitalize ?? 'sentences'}
+        autoCorrect={false}
+        editable={!disabled}
+      />
+      {hint && !error && <Text style={[styles.hint, { color: theme.mutedText }]}>{hint}</Text>}
+      {error ? <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{error}</Text> : null}
+    </View>
+  );
+}
+
 export default function RegisterScreen() {
   const theme  = useTheme();
   const c      = useClasses();
@@ -34,16 +85,13 @@ export default function RegisterScreen() {
   const handleOrgNameChange = useCallback((v: string) => {
     setOrgName(v);
     setOrgSlug(toSlug(v));
-    if (fieldErrors.orgName) setFieldErrors(p => ({ ...p, orgName: '' }));
-  }, [fieldErrors.orgName]);
+  }, []);
 
   function validate(): boolean {
     const errs: Record<string, string> = {};
     if (!displayName.trim()) errs.displayName = 'Your name is required.';
     if (!orgName.trim())     errs.orgName     = 'Organization name is required.';
-    if (!orgSlug.trim())     errs.orgSlug     = 'URL slug is required.';
-    else if (!/^[a-z0-9-]+$/.test(orgSlug))
-      errs.orgSlug = 'Slug must be lowercase letters, numbers, and hyphens only.';
+    if (!toSlug(orgSlug))    errs.orgSlug     = 'URL slug is required.';
     if (!email.trim())       errs.email       = 'Email is required.';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
       errs.email = 'Enter a valid email address.';
@@ -67,7 +115,7 @@ export default function RegisterScreen() {
         password,
         displayName: displayName.trim(),
         orgName:     orgName.trim(),
-        orgSlug:     orgSlug.trim(),
+        orgSlug:     toSlug(orgSlug),
         is501c3,
       });
       // AuthGate will redirect to /(app)/events after user state updates
@@ -87,41 +135,12 @@ export default function RegisterScreen() {
     }
   }
 
-  function Field({
-    label, value, onChangeText, placeholder, secureTextEntry,
-    keyboardType, autoCapitalize, errorKey, hint,
-  }: {
-    label: string; value: string; onChangeText: (v: string) => void;
-    placeholder?: string; secureTextEntry?: boolean;
-    keyboardType?: 'default' | 'email-address' | 'numeric';
-    autoCapitalize?: 'none' | 'words' | 'sentences';
-    errorKey: string; hint?: string;
-  }) {
-    const err = fieldErrors[errorKey];
-    return (
-      <View style={styles.fieldWrap}>
-        <Text style={c.fieldLabel}>{label}</Text>
-        <TextInput
-          accessibilityLabel={label.replace(/\s*\*$/, '')}
-          style={[c.input, !!err && c.inputError]}
-          value={value}
-          onChangeText={v => {
-            onChangeText(v);
-            if (fieldErrors[errorKey]) setFieldErrors(p => ({ ...p, [errorKey]: '' }));
-          }}
-          placeholder={placeholder}
-          placeholderTextColor={neutral.placeholder}
-          secureTextEntry={secureTextEntry}
-          keyboardType={keyboardType}
-          autoCapitalize={autoCapitalize ?? 'sentences'}
-          autoCorrect={false}
-          editable={!loading}
-        />
-        {hint && !err && <Text style={[styles.hint, { color: theme.mutedText }]}>{hint}</Text>}
-        {err ? <Text style={[styles.fieldError, { color: theme.statusText.danger }]}>{err}</Text> : null}
-      </View>
-    );
-  }
+  /** What every Field needs besides its own value: its error, and clearing it on edit. */
+  const fieldProps = (key: string) => ({
+    error:        fieldErrors[key],
+    onClearError: () => setFieldErrors(p => ({ ...p, [key]: '' })),
+    disabled:     loading,
+  });
 
   return (
     <ScrollView
@@ -162,7 +181,7 @@ export default function RegisterScreen() {
           onChangeText={setDisplayName}
           placeholder="Jane Smith"
           autoCapitalize="words"
-          errorKey="displayName"
+          {...fieldProps('displayName')}
         />
 
         <Field
@@ -171,16 +190,16 @@ export default function RegisterScreen() {
           onChangeText={handleOrgNameChange}
           placeholder="Clear Lake High School Boosters"
           autoCapitalize="words"
-          errorKey="orgName"
+          {...fieldProps('orgName')}
         />
 
         <Field
           label="Event URL Slug *"
           value={orgSlug}
-          onChangeText={v => { setOrgSlug(toSlug(v)); setFieldErrors(p => ({ ...p, orgSlug: '' })); }}
+          onChangeText={v => setOrgSlug(toSlugDraft(v))}
           placeholder="clhs-boosters"
           autoCapitalize="none"
-          errorKey="orgSlug"
+          {...fieldProps('orgSlug')}
           hint={`Your public event links will use: /e/${orgSlug || 'your-slug'}/EVENT-CODE`}
         />
 
@@ -191,7 +210,7 @@ export default function RegisterScreen() {
           placeholder="organizer@email.com"
           keyboardType="email-address"
           autoCapitalize="none"
-          errorKey="email"
+          {...fieldProps('email')}
         />
 
         <Field
@@ -200,7 +219,7 @@ export default function RegisterScreen() {
           onChangeText={setPassword}
           placeholder="At least 8 characters"
           secureTextEntry
-          errorKey="password"
+          {...fieldProps('password')}
         />
 
         <Field
@@ -209,7 +228,7 @@ export default function RegisterScreen() {
           onChangeText={setConfirmPw}
           placeholder="Repeat your password"
           secureTextEntry
-          errorKey="confirmPw"
+          {...fieldProps('confirmPw')}
         />
 
         {/* 501(c)3 toggle */}

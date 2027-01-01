@@ -60,7 +60,7 @@ Production hardening (added 2026-07-09, all documented in `.env.example`):
 | Variable | Notes |
 |----------|-------|
 | `CORS_ALLOWED_ORIGINS` | Comma-separated web + admin origins. Unset falls back to canonical domains, never allow-all |
-| `TRUST_FORWARDED_HEADERS` | `true` only behind a proxy/LB that owns `X-Forwarded-*` — enables real client IPs for rate limiting |
+| `TRUST_FORWARDED_HEADERS` | **Required (`true`) behind a proxy/LB**; leave unset when directly exposed. Without it behind a proxy, all clients share one rate-limit bucket and a few mistyped joins block everyone. Assumes one proxy hop (`Common/TrustedProxy.cs`) |
 | `DATA_PROTECTION_KEYS_PATH` | Persistent mounted volume for DataProtection keys |
 | `GFP_MIGRATE_ON_STARTUP` | `true` only if the host has no CI/CD migration step; failures crash startup on purpose |
 | `SUPER_ADMIN_EMAIL` / `_PASSWORD` / `_NAME` | Seeds the first platform admin on any environment (idempotent) |

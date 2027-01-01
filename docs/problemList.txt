@@ -9,13 +9,7 @@ Completed items are summarised in docs/completedFixes.txt (consolidated
 2026-12-11; full write-ups in git history before that date).
 
 P0 — BREAKS A LIVE EVENT, SMALL FIX, DO FIRST
-     From the 2027-01-01 Expo / React audit (repair plan below, batch 1):
-     EA1  organizer sign-up form loses focus after one letter
-     EA2  per-IP rate limits can be bypassed with a request header
-     EA3  script injection on the public event page (JSON-LD)
-     EA4  a network drop signs the organizer out
-     EA5  a stalled request blocks background score sync
-     Earlier items done (D14, D15, D16, D17, U1, U8).
+     Tier clear (D14, D15, D16, D17, U1, U8, EA1-EA5 done).
 
 P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
      D1   accounts / domain / Apple / Stripe / email — start now, rest waits
@@ -35,7 +29,7 @@ P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
 
 P2 — CORRECTNESS THE ORGANIZER WILL HIT ON THE DAY
      EA6  a failed score save is hidden from the golfer
-     EA7  public registration and /join can flood inboxes — after EA2
+     EA7  public registration and /join can flood inboxes
      EA9  the device ID skips email verification but is shared
      EA10 the golfer's session token sits in plain storage
      Earlier items done (U5, D11).
@@ -150,6 +144,9 @@ pilot; each is a decision or a small task.
   scorecard code reads off a phone's screen (D4). Needs the admin on https:
   browsers don't offer the camera otherwise. The check-in code in emails
   needs API_PUBLIC_URL set and real email delivery (D1).
+[ ] EA2 follow-up, at D3: set TRUST_FORWARDED_HEADERS=true and count the
+        proxies in front of the API. Common/TrustedProxy.cs assumes one; with
+        two, every golfer looks like one address and shares one rate limit.
 
 ## Deployment path — real-world pilot (2026-07-09)
 Goal: deploy Golf Fundraiser Pro for a real-world test event. Ordered phases;
@@ -509,46 +506,7 @@ means it was seen happening; "from code" means it was read, not run. Not
 covered: real phones, a deployed server, load, expo-doctor (not installed).
 Work in the batch order below; each batch is one PR with its own tests.
 
-BATCH 1 - P0, no decisions needed
-[ ] EA1. ORGANIZER SIGN-UP LOSES FOCUS AFTER ONE LETTER (reproduced)
-        Field is declared inside the screen in apps/admin/src/app/(public)/
-        register.tsx, so every keystroke remounts the inputs. Typing "Jane
-        Smith" in the web export left "J".
-        FIX: move Field to module scope; pass error, disabled and onClearError
-        as props. Turn on react-hooks/static-components as an error in
-        eslint.config.mjs (these are its only 6 reports).
-        DONE WHEN: a browser types a full name into every field.
-[ ] EA2. RATE LIMITS TRUST THE CALLER'S X-FORWARDED-FOR (from code)
-        RateLimitKeys.IpKey reads the header's first value even when
-        TRUST_FORWARDED_HEADERS is off, and infra/nginx.conf appends to what
-        the caller sent. Rotating it avoids the auth, join, donate,
-        brandExtract and failed-join limits.
-        FIX: use Connection.RemoteIpAddress only; UseForwardedHeaders already
-        sets it when opted in. RateLimitKeysTests asserts the old behaviour
-        and must change too. Check the host's proxy hop count at D3: a wrong
-        count puts every golfer in one bucket.
-        DONE WHEN: a test rotating the header still gets a 429.
-[ ] EA3. SCRIPT INJECTION THROUGH JSON-LD (serialization reproduced)
-        The public event page puts JSON.stringify(jsonLd) in a script tag. An
-        event, org or course name containing </script> breaks out of it.
-        FIX: one helper in apps/web/src/lib that escapes < as \u003c; use it
-        in the event page and the home page.
-        DONE WHEN: a unit test covers </script>, and the page shows no alert.
-[ ] EA4. A NETWORK DROP SIGNS THE ORGANIZER OUT (reproduced)
-        tryRefresh in packages/shared-types/src/apiClient.ts treats a dropped
-        connection, 429 and 503 like a rejected token and clears the login.
-        FIX: return refreshed / rejected / unavailable. Clear tokens only on
-        rejected (400, 401, 403, or no refresh token, which support sessions
-        rely on). On unavailable throw a retryable error and keep the tokens.
-        DONE WHEN: apiClient.test.ts covers each case.
-[ ] EA5. NO TIMEOUT ON MOBILE REQUESTS (from code)
-        Only the connectivity check has one, and Android's default is none. A
-        stalled upload keeps isSyncing true in backgroundSync.ts, so
-        background sync stops until the app restarts.
-        FIX: default AbortSignal.timeout in gfpFetch (about 20 s, longer for
-        score sync), combined with any caller signal; release isSyncing in a
-        finally.
-        DONE WHEN: a hung fetch times out and the next sync runs.
+BATCH 1 - P0: done 2027-01-01 (EA1-EA5, see completedFixes.txt)
 
 BATCH 2 - P2, scoring and abuse
 [ ] EA6. A FAILED SCORE SAVE IS HIDDEN (from code)
@@ -563,7 +521,7 @@ BATCH 2 - P2, scoring and abuse
         every call.
         FIX: a cooldown per player on resending codes (about 60 s) that keeps
         the attempt count, plus a registration policy per IP and a cap per
-        address. Size it for a venue sharing one IP. Needs EA2 first.
+        address. Size it for a venue sharing one IP.
 [ ] EA9. DEVICE ID ACTS AS PROOF BUT IS SHARED (from code)
         A matching device ID skips email verification at /join. Sync
         conflicts return it (ExistingDeviceId) to teammates, and the phone

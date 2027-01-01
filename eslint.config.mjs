@@ -65,6 +65,11 @@ export default [
       // the scorer with "Rendered more hooks than during the previous render".
       'react-hooks/rules-of-hooks': 'error',
 
+      // A component declared inside another is a new type on every render, so
+      // React remounts it: on the organizer sign-up form each field lost focus
+      // after one letter (problemList EA1).
+      'react-hooks/static-components': 'error',
+
       // Advisory for now: no hook in this repo has ever been checked for a
       // stale closure, and several effects narrow their deps deliberately.
       // Warnings surface in CI without failing it — promote to 'error' only
