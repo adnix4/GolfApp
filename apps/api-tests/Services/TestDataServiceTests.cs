@@ -5,6 +5,7 @@ using GolfFundraiserPro.Api.Data;
 using GolfFundraiserPro.Api.Domain.Entities;
 using GolfFundraiserPro.Api.Domain.Enums;
 using GolfFundraiserPro.Api.Features.Events;
+using GolfFundraiserPro.Api.Features.Scores;
 using WebAPI.Tests.Helpers;
 
 namespace WebAPI.Tests.Services;
@@ -106,6 +107,66 @@ public class TestDataServiceTests
         var test = c.Db.Scores.Where(s => s.IsTest).ToList();
         Assert.Equal(8 * 9, test.Count);
         Assert.All(test, s => Assert.InRange((int)s.GrossScore, 3, 5));
+    }
+
+    private static async Task<(Ctx C, List<Score> Scores)> SeedAs(EventFormat format, string config = "{}")
+    {
+        var c   = Build();
+        var evt = c.Db.Events.Single();
+        evt.Format = format;
+        evt.ConfigJson = config;
+        c.Db.SaveChanges();
+        await c.Svc.SeedTestDataAsync(c.OrgId, c.EventId);
+        return (c, c.Db.Scores.Where(s => s.IsTest).ToList());
+    }
+
+    [Theory]
+    [InlineData(EventFormat.Stroke, "{}")]
+    [InlineData(EventFormat.Stableford, "{\"maxHoleScore\":\"DoubleBogey\"}")]
+    [InlineData(EventFormat.BestBall, "{}")]
+    [InlineData(EventFormat.BestBall, "{\"bestBallRule\":\"OneTwoThree\"}")]
+    public async Task Seed_gives_every_golfer_a_ball_and_the_team_row_the_formats_total(EventFormat format, string config)
+    {
+        var (c, scores) = await SeedAs(format, config);
+        var rules  = ScoringRules.For(format, config);
+        var pars   = c.Db.CourseHoles.ToDictionary(h => (int)h.HoleNumber, h => (int)h.Par);
+        var roster = c.Db.Players.Where(p => p.IsTest).ToLookup(p => p.TeamId!.Value, p => p.Id);
+
+        Assert.Equal(8 * 9, scores.Count);
+        Assert.All(scores, s =>
+        {
+            var par   = pars[s.HoleNumber];
+            var shots = FormatScoring.ParseShotDetail(s.PlayerShotsJson);
+            Assert.Equal(roster[s.TeamId].Order(), shots.Keys.Order());
+            Assert.All(shots.Values, v =>
+            {
+                Assert.NotNull(v.Breakdown);   // the putt and GIR awards need the split
+                Assert.InRange(v.Total - par, -1, 2);
+            });
+            Assert.Equal(
+                FormatScoring.TeamHoleGross(rules, s.HoleNumber, par, FormatScoring.ParseShots(s.PlayerShotsJson), 0),
+                s.GrossScore);
+        });
+    }
+
+    [Fact]
+    public async Task Seed_credits_each_scramble_shot_to_a_golfer()
+    {
+        var (_, scores) = await SeedAs(EventFormat.Scramble);
+        Assert.All(scores, s =>
+        {
+            var shots = FormatScoring.ParseShotDetail(s.PlayerShotsJson).Values;
+            Assert.Equal(s.GrossScore, shots.Sum(v => v.Total));
+            Assert.Equal(1, shots.Sum(v => v.Breakdown!.Drive));
+        });
+    }
+
+    [Fact]
+    public async Task Seed_leaves_match_play_with_a_team_score_only()
+    {
+        var (_, scores) = await SeedAs(EventFormat.Match);
+        Assert.All(scores, s => Assert.Null(s.PlayerShotsJson));
+        Assert.All(scores, s => Assert.InRange((int)s.GrossScore, 2, 6));
     }
 
     [Theory]

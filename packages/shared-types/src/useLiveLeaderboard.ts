@@ -12,7 +12,7 @@
  * - On mount, opens a hub at `${baseUrl}/hubs/tournament` and JoinEvent(eventCode).
  * - Listens for 'LeaderboardRefreshed' { standings, individuals } and 'HoleInOneAlert'.
  *   `individuals` is the per-golfer board, sent only for Stroke Play (U8).
- * - Tracks connection state via onreconnecting/onreconnected/onclose.
+ * - Counts as connected only while it is in the event's group (keepHubStarted).
  * - Runs an HTTP poll fallback (default 15s) whenever the hub is disconnected.
  *   The initial HTTP fetch runs unconditionally so first paint isn't blocked
  *   on SignalR negotiation.
@@ -102,7 +102,7 @@ export interface UseLiveLeaderboardResult<TStanding, TIndividual = never> {
   individuals: TIndividual[] | null;
   /** True until the first standings update lands (HTTP or SignalR). */
   loading: boolean;
-  /** True while a SignalR connection is established. */
+  /** True while the hub is connected and in the event's group, so pushes arrive. */
   connected: boolean;
   /** True when the last HTTP poll failed and we have no live socket. */
   error: boolean;
@@ -123,6 +123,8 @@ const DEFAULT_POLL_MS = 15_000;
  * API caches the public board for 2 s (LeaderboardCache), so the read on
  * connect can return the board from before it. Once connected the poll stops,
  * so without this the page stays a score behind until the next one lands.
+ * Skipped if a push arrived meanwhile: that is the whole board, and this read
+ * could be the cached one from before it.
  */
 const CATCH_UP_MS = 2_500;
 
@@ -176,7 +178,18 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
    */
   // Both fetch paths land here: a bare array is the team standings, an
   // object also carries the per-golfer board.
-  const applyFetched = useCallback((fresh: LeaderboardFetchResult<TStanding, TIndividual>) => {
+  // Updates are numbered when they are asked for (a push: when it arrives), and
+  // one older than what is on screen is dropped. On a slow connection a read can
+  // finish after a push that is newer than it, and would put the board back.
+  const askedRef   = useRef(0);
+  const appliedRef = useRef(0);
+  const applyFetched = useCallback((fresh: LeaderboardFetchResult<TStanding, TIndividual> | null, seq: number) => {
+    if (seq < appliedRef.current) return;
+    setLoading(false);
+    if (!fresh) { setError(true); return; }
+    appliedRef.current = seq;
+    setLastUpdated(new Date());
+    setError(false);
     if (Array.isArray(fresh)) {
       setStandings(fresh);
     } else {
@@ -187,21 +200,14 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
 
   const refresh = useCallback(() => {
     if (!eventCode) return;
-    fetchRef.current(eventCode)
-      .then(fresh => {
-        if (fresh) {
-          applyFetched(fresh);
-          setLastUpdated(new Date());
-          setError(false);
-          setLoading(false);
-        } else {
-          setError(true);
-        }
-      })
-      .catch(() => setError(true));
+    const seq = ++askedRef.current;
+    fetchRef.current(eventCode).catch(() => null).then(fresh => applyFetched(fresh, seq));
   }, [eventCode, applyFetched]);
 
   const dismissHioAlert = useCallback(() => setHioAlert(null), []);
+
+  /** A push has arrived since the hub last went live. */
+  const pushedRef = useRef(false);
 
   // ── SignalR primary transport ───────────────────────────────────────────────
   useEffect(() => {
@@ -221,6 +227,8 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
 
     hub.on('LeaderboardRefreshed', (payload: { standings?: TStanding[]; individuals?: TIndividual[] | null }) => {
       if (!payload?.standings) return;
+      appliedRef.current = ++askedRef.current;
+      pushedRef.current = true;
       setStandings(payload.standings);
       setIndividuals(payload.individuals ?? null);
       setLastUpdated(new Date());
@@ -255,19 +263,12 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
       ...AUCTION_HUB_EVENTS,
     ]);
 
-    hub.onreconnecting(() => setLive(false));
-    hub.onreconnected(() => {
-      setLive(true);
-      hub.invoke('JoinEvent', eventCode).catch(() => {});
-    });
-    // A failed first start, or a drop the automatic reconnect gave up on, is
-    // retried with backoff (keepHubStarted); the HTTP poll covers the gap. A
-    // (re)start flips `connected`, which triggers the catch-up read below.
+    // A failed first start, a refused join, or a drop the automatic reconnect
+    // gave up on is retried with backoff (keepHubStarted); the HTTP poll covers
+    // the gap. Going live flips `connected`, which triggers the reads below.
     const keeper = keepHubStarted(hub, {
-      onStarted: () => {
-        setLive(true);
-        return hub.invoke('JoinEvent', eventCode).catch(() => {});
-      },
+      join:   () => hub.invoke('JoinEvent', eventCode),
+      onLive: () => { pushedRef.current = false; setLive(true); },
       onDown: () => setLive(false),
     });
 
@@ -296,29 +297,14 @@ export function useLiveLeaderboard<TStanding, TIndividual = never>(
     let cancelled = false;
 
     async function tick() {
-      try {
-        const fresh = await fetchRef.current(eventCode!);
-        if (cancelled) return;
-        if (fresh) {
-          applyFetched(fresh);
-          setLastUpdated(new Date());
-          setError(false);
-          setLoading(false);
-        } else {
-          setError(true);
-          setLoading(false);
-        }
-      } catch {
-        if (!cancelled) {
-          setError(true);
-          setLoading(false);
-        }
-      }
+      const seq = ++askedRef.current;
+      const fresh = await fetchRef.current(eventCode!).catch(() => null);
+      if (!cancelled) applyFetched(fresh, seq);
     }
 
     tick();
     const id = setInterval(() => { if (!connected) tick(); }, pollIntervalMs);
-    const catchUp = connected ? setTimeout(tick, CATCH_UP_MS) : undefined;
+    const catchUp = connected ? setTimeout(() => { if (!pushedRef.current) tick(); }, CATCH_UP_MS) : undefined;
     return () => {
       cancelled = true;
       clearInterval(id);

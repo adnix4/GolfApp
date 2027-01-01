@@ -98,19 +98,11 @@ pilot; each is a decision or a small task.
   new pickers and the phone's stepper limit and to-par per format have not
   been seen running on a screen (the scorecard UI per format still needs a
   device, D5). The web page names them since 2026-12-21 (U8c).
-- T9: the harness drives the web scores page on the hub and with the hub
-  blocked (T9b), but nothing drives a socket that drops mid-session and
-  reconnects, or the admin / mobile screens' own hub handlers.
-  useLiveLeaderboard's test file checks types only; it has no behaviour
-  tests (renderHook isn't set up in shared-types).
 - E2: status colours are on tokens (E5b). About 550 literals remain in
   mobile / admin / @gfp/ui, nearly all greys and white (#fff ×153, borders
   and dividers #e8e8e8 / #f0f0f0 / #e0e0e0 / #ccc / #ddd, text #555 / #333 /
   #111) with no neutral token family for them yet, plus the conflict orange
   #e67e22 (3).
-- T4b: seeded test data is a scramble card whatever the format: one team
-  gross per hole, no per-golfer shots, so a seeded Stroke event lists every
-  golfer unscored, and Best Ball / Stableford have no own-ball awards.
 - AX1-AX5, U2/U3, D20/D21: what phones and a real projector actually do is
   verified under AX6 / D4 / D5, and reset emails need D1 delivery.
 - U7i: the personalized lot list was checked against a local API and

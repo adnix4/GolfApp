@@ -96,21 +96,14 @@ export function useEventHub(
     hub.on('SponsorsChanged', () => { handlersRef.current.onNudge(); });
     silenceUnhandledHubEvents(hub, HANDLED);
 
-    const joined = () => {
-      setConnected(true);
-      handlersRef.current.onConnected();
-    };
-    hub.onreconnecting(() => setConnected(false));
-    hub.onreconnected(() => {
-      hub.invoke('JoinEvent', eventCode).then(joined).catch(() => setConnected(false));
-    });
-    // A failed first start (no signal at the clubhouse) or a drop the automatic
-    // reconnect gave up on (~42 s without signal on the course) is retried with
-    // backoff, never while the app is in the background (keepHubStarted). The
-    // status poll runs at full rate while the hub is down.
+    // A failed first start (no signal at the clubhouse), a refused join, or a
+    // drop the automatic reconnect gave up on (~42 s without signal on the
+    // course) is retried with backoff, never while the app is in the background
+    // (keepHubStarted). The status poll runs at full rate while the hub is down.
     const keeper = keepHubStarted(hub, {
-      onStarted: () => hub.invoke('JoinEvent', eventCode).then(joined, () => setConnected(false)),
-      onDown:    () => setConnected(false),
+      join:   () => hub.invoke('JoinEvent', eventCode),
+      onLive: () => { setConnected(true); handlersRef.current.onConnected(); },
+      onDown: () => setConnected(false),
     });
 
     return () => {

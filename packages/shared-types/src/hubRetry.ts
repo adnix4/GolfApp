@@ -1,5 +1,6 @@
 /**
- * Keeps a SignalR hub connection started for as long as a screen wants it.
+ * Keeps a SignalR hub connection started, and in its event's group, for as long
+ * as a screen wants it.
  *
  * `withAutomaticReconnect()` only covers a connection that was up and dropped,
  * and gives up about 42 s after the drop (retries at 0, 2, 10, 30 s). A first
@@ -19,13 +20,24 @@
  *   that has not run out.
  * - The screens keep their HTTP poll while the hub is down, so retrying slowly
  *   costs freshness of seconds, not minutes.
+ *
+ * The screen is told it is live only once it has JOINED the event's group. A
+ * connection that is up but outside the group hears nothing, and the server can
+ * refuse the join (it writes to the Redis backplane). Screens used to go live
+ * on connect and ignore a failed join: the board said "Live", no push ever
+ * came, and the poll that would have covered it was off. A refused join now
+ * closes the connection and goes back through the same backoff.
  */
 
 /** The parts of a HubConnection used here (a structural type, so tests can fake it). */
 export interface RetryableHub {
+  /** SignalR's HubConnectionState, whose values are these words. */
+  readonly state: string;
   start(): Promise<void>;
   stop(): Promise<void>;
   onclose(callback: (error?: Error) => void): void;
+  onreconnecting(callback: (error?: Error) => void): void;
+  onreconnected(callback: (connectionId?: string) => void): void;
 }
 
 /** Whether the screen is in front, and a way to hear when that changes. */
@@ -78,12 +90,14 @@ export function setHubForegroundSource(source: ForegroundSource): void {
 }
 
 export interface KeepHubStartedOptions {
+  /** Joins the event's group. Run after every start and every reconnect. */
+  join: () => Promise<unknown>;
   /**
-   * After each successful start. `retry` is false for the first attempt and
-   * true for any later one: anything pushed while the hub was down was missed.
+   * Connected and joined: pushes arrive from here on. Anything pushed before
+   * this was missed, so read the current state now.
    */
-  onStarted: (retry: boolean) => void | Promise<unknown>;
-  /** A start failed, or the connection closed for good. */
+  onLive: () => void;
+  /** Not live (any more): a start failed, or the connection dropped or closed. */
   onDown?: () => void;
   delaysMs?: readonly number[];
   random?: () => number;
@@ -103,7 +117,6 @@ export function keepHubStarted(hub: RetryableHub, options: KeepHubStartedOptions
   let active = true;
   let failures = 0;
   let everStarted = false;
-  let attempts = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let waitingForFront = false;
   // Settles (never rejects) when the start in flight does; stop() waits on it,
@@ -122,13 +135,11 @@ export function keepHubStarted(hub: RetryableHub, options: KeepHubStartedOptions
     timer = null;
     if (!active) return;
     if (!foreground.isForeground()) { waitingForFront = true; return; }
-    const retry = attempts++ > 0;
     inFlight = hub.start().then(
-      async () => {
+      () => {
         if (!active) return;
-        failures = 0;
         everStarted = true;
-        try { await options.onStarted(retry); } catch { /* the caller's own errors */ }
+        return enter();
       },
       () => {
         if (!active) return;
@@ -138,8 +149,28 @@ export function keepHubStarted(hub: RetryableHub, options: KeepHubStartedOptions
     );
   }
 
+  // The backoff resets only here, so a server that connects but refuses the
+  // join is not retried every couple of seconds.
+  async function enter() {
+    try {
+      await options.join();
+    } catch {
+      // Dropped mid-join: the automatic reconnect or onclose already has it.
+      if (active && hub.state === 'Connected') void hub.stop().catch(() => {});
+      return;
+    }
+    if (!active) return;
+    failures = 0;
+    options.onLive();
+  }
+
+  hub.onreconnecting(() => { if (active) options.onDown?.(); });
+  // A reconnect is a new connection to the server: it is in no group yet.
+  hub.onreconnected(() => { if (active) inFlight = enter(); });
+
   // Fires only for a connection that had started: a dropped one whose
-  // automatic reconnect gave up, or one stopped (ignored once inactive).
+  // automatic reconnect gave up, one whose join was refused (enter), or one
+  // stopped (ignored once inactive).
   hub.onclose(() => {
     if (!active || !everStarted) return;
     options.onDown?.();

@@ -8,7 +8,9 @@
 // SEED STRATEGY (server-side, one API call):
 //   • 8 teams named "Test Team Alpha" through "Test Team Hotel"
 //   • 4 players per team with deterministic fake names/emails
-//   • Scramble scores for all holes (par ± 1, realistic for charity events)
+//   • Scores for all holes in the event's own format: every golfer's ball for
+//     Stroke, Stableford and Best Ball; for a Scramble one team ball (par ± 1)
+//     and whose shots it used. Match play gets the team score only.
 //   • 5 donations ($25–$500)
 //   • Challenge results for each existing hole challenge
 //
@@ -26,6 +28,7 @@ using GolfFundraiserPro.Api.Common.Middleware;
 using GolfFundraiserPro.Api.Data;
 using GolfFundraiserPro.Api.Domain.Entities;
 using GolfFundraiserPro.Api.Domain.Enums;
+using GolfFundraiserPro.Api.Features.Scores;
 
 namespace GolfFundraiserPro.Api.Features.Events;
 
@@ -97,6 +100,7 @@ public class TestDataService
             for (int i = 1; i <= evt.Holes; i++) parMap[i] = 4;
         }
 
+        var rules     = ScoringRules.For(evt.Format, evt.ConfigJson);
         var rng       = new Random(42); // deterministic seed for reproducibility
         var nameIndex = 0;
         var runTag    = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); // unique per seed run
@@ -116,14 +120,16 @@ public class TestDataService
                 CheckInStatus = CheckInStatus.Pending,
             };
             teams.Add(team);
+            var golferIds = new List<Guid>();
 
             for (int p = 0; p < 4; p++)
             {
                 var (first, last) = FakeNames[nameIndex % FakeNames.Length];
                 nameIndex++;
+                golferIds.Add(Guid.NewGuid());
                 players.Add(new Player
                 {
-                    Id               = Guid.NewGuid(),
+                    Id               = golferIds[^1],
                     TeamId           = team.Id,
                     EventId          = eventId,
                     FirstName        = first,
@@ -135,23 +141,17 @@ public class TestDataService
                 });
             }
 
-            // Generate realistic scramble scores for all holes
             foreach (var (hole, par) in parMap)
             {
-                // Scramble scores: mostly par/birdie, occasional bogey
-                var delta = rng.Next(0, 10) switch
-                {
-                    < 2 => -1, // birdie
-                    < 7 =>  0, // par
-                    _ =>    1, // bogey
-                };
+                var (gross, shots) = SeedHole(rules, hole, par, golferIds, rng);
                 scores.Add(new Score
                 {
                     Id         = Guid.NewGuid(),
                     EventId    = eventId,
                     TeamId     = team.Id,
                     HoleNumber = (short)hole,
-                    GrossScore = (short)Math.Max(1, par + delta),
+                    GrossScore = gross,
+                    PlayerShotsJson = FormatScoring.SerializeShots(shots),
                     DeviceId   = "test-seed",
                     Source     = ScoreSource.AdminEntry,
                     IsTest     = true,
@@ -219,6 +219,60 @@ public class TestDataService
             eventId, teams.Count, scores.Count, donations.Count);
 
         return await GetSummaryAsync(orgId, eventId, ct);
+    }
+
+    /// <summary>
+    /// One hole as the event's format records it: who hit what, and the team
+    /// row's gross worked out by the same rules real scores go through. Without
+    /// the golfers' own strokes a Stroke board lists everyone unscored, and no
+    /// format has player awards to show.
+    /// </summary>
+    private static (short Gross, IReadOnlyDictionary<Guid, FormatScoring.GolferShots> Shots) SeedHole(
+        ScoringRules rules, int hole, int par, IReadOnlyList<Guid> golfers, Random rng)
+    {
+        var shots = new Dictionary<Guid, FormatScoring.GolferShots>();
+
+        if (rules.Format is EventFormat.Stroke or EventFormat.Stableford or EventFormat.BestBall)
+        {
+            // An amateur's own ball: mostly par or bogey, some birdies and doubles.
+            foreach (var golfer in golfers)
+            {
+                var b = Split(par + rng.Next(0, 10) switch { < 1 => -1, < 5 => 0, < 8 => 1, _ => 2 }, rng);
+                shots[golfer] = new FormatScoring.GolferShots(b.Total, b);
+            }
+            var capped = FormatScoring.CapShots(shots, rules, par);
+            var totals = capped.ToDictionary(kv => kv.Key, kv => kv.Value.Total);
+            return (FormatScoring.TeamHoleGross(rules, hole, par, totals, 0), capped);
+        }
+
+        // One team ball: mostly par or birdie, the occasional bogey.
+        var gross = par + rng.Next(0, 10) switch { < 2 => -1, < 7 => 0, _ => 1 };
+        if (rules.Format != EventFormat.Scramble) return ((short)gross, shots);
+
+        // Each shot the team used was one golfer's.
+        var ball = Split(gross, rng);
+        var used = golfers.ToDictionary(g => g, _ => (Drive: 0, Approach: 0, Putt: 0));
+        for (var i = 0; i < ball.Total; i++)
+        {
+            var g = golfers[rng.Next(golfers.Count)];
+            var u = used[g];
+            used[g] = i < ball.Drive                 ? (u.Drive + 1, u.Approach, u.Putt)
+                    : i < ball.Drive + ball.Approach ? (u.Drive, u.Approach + 1, u.Putt)
+                    :                                  (u.Drive, u.Approach, u.Putt + 1);
+        }
+        foreach (var (g, u) in used)
+        {
+            var b = new FormatScoring.ShotBreakdown(u.Drive, u.Approach, u.Putt);
+            if (b.Total > 0) shots[g] = new FormatScoring.GolferShots(b.Total, b);
+        }
+        return ((short)gross, shots);
+    }
+
+    /// <summary>A ball's strokes (2 or more) as a drive, one or two putts, and approaches between.</summary>
+    private static FormatScoring.ShotBreakdown Split(int strokes, Random rng)
+    {
+        var putts = Math.Min(rng.Next(1, 3), strokes - 1);
+        return new FormatScoring.ShotBreakdown(1, strokes - 1 - putts, putts);
     }
 
     // ── CLEAR REGISTRATION + SCORING TEST DATA ────────────────────────────────

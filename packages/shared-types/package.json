@@ -20,7 +20,10 @@
   "devDependencies": {
     "@microsoft/signalr": "^10.0.11",
     "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
+    "jsdom": "^29.1.1",
     "react": "*",
+    "react-dom": "*",
     "typescript": "^6.0.3"
   }
 }

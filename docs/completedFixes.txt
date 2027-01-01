@@ -516,3 +516,32 @@ URL1. PRODUCTION EMAILS COULD LINK GOLFERS TO LOCALHOST (2026-12-27) — join
      https://golffundraiser.pro. appsettings.Development.json keeps local
      links local. DEPLOYMENT.md lists APP_BASE_URL, ADMIN_BASE_URL and
      API_PUBLIC_URL (still localhost when unset: set it, D3).
+T9c. LIVE SCORES THAT DROP AND COME BACK (2026-12-31) — the last T9
+     follow-up, and what testing it found. useLiveLeaderboard, useLiveAuction
+     and the phone's useEventHub joined the event's group in three copies.
+     Fixed: (1) the two screen hooks went live on connect and ignored a failed
+     JoinEvent (it writes to the Redis backplane, so it can fail): the board
+     said "Live", no push came, and the poll was off. keepHubStarted now does
+     the join, reports live only after it, and closes and retries a refused
+     one with the same backoff; a reconnect rejoins the same way. (2) the
+     auction's read on connect could run before the join, so a bid landing in
+     between was missed until the next one. (3) a slow standings read that
+     finished after a newer push put the board back, and two overlapping
+     auction reads could finish out of order; updates are now numbered and an
+     older one is dropped. Tests: useLiveLeaderboard (11) and useLiveAuction
+     (7) run the real hooks against a scripted hub (liveHook.ts: renderHook on
+     react-dom + jsdom), where they only checked types before; hubRetry +3.
+     The harness's browser half now cuts the live tab's WebSocket, refuses the
+     first reconnect, scores a hole meanwhile, and expects it on the board and
+     the next hole as a push. It runs while the other tab waits for its poll,
+     so it adds no time. The admin has no hub handlers; the phone app's are
+     these same hooks, not yet seen dropping on a real phone (D5).
+T4d. SEEDED TEST DATA IN THE EVENT'S OWN FORMAT (2026-12-31) — "Seed Test
+     Data" gave every event a scramble card with no golfer's shots, so a Stroke
+     event listed every golfer unscored and no format had player awards to
+     preview. Stroke, Stableford and Best Ball now seed each golfer's ball
+     (drive / approach / putt), Scramble credits each team shot to a golfer,
+     and the team row comes from FormatScoring, so the scoring options (cap,
+     2 best balls, 1-2-3) hold. Match play still gets a team score only. Tests
+     +6. On a local API with a course attached: every award in the four formats
+     has standings (9, 11, 12, 14), and a Stroke board lists all 32 golfers.
