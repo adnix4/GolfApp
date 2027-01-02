@@ -81,6 +81,11 @@ if (string.Equals(aspnetEnv, "Development", StringComparison.OrdinalIgnoreCase))
 // QuestPDF community license (free for non-commercial / small commercial use)
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
+// ASP.NET only has a web root if the folder exists when the builder is made.
+// Uploads are not in git, so a fresh checkout has none, and without this every
+// logo or photo upload fails until someone makes it by hand.
+Directory.CreateDirectory(Path.Combine("wwwroot", "uploads"));
+
 var builder = WebApplication.CreateBuilder(args);
 
 // ── PRODUCTION SAFETY GUARDS ──────────────────────────────────────────────────

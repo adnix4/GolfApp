@@ -672,6 +672,8 @@ D25. LEAGUE EMAILS HAVE WORDING, AND A SCREEN TO CHANGE IT (2027-01-02) — pair
      the same picture) and the local folder held 151 files of 29 pictures. The
      six illustrated ones are in scripts/fixtures/auction-photos for tests and
      seeding; photos of real products stay out of this public repo.
+     Taking the four out showed that a fresh checkout without a wwwroot folder
+     failed every upload (TG7 had fixed only the image); the API now makes it.
 
 D26. TURNING A PHONE LOST WHAT YOU TYPED IN ADMIN (2027-01-02) — the admin frame
      returned one tree under 768px and another above it, so crossing that width
