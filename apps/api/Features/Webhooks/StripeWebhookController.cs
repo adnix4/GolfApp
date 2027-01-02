@@ -153,14 +153,19 @@ public class StripeWebhookController : ControllerBase
             .FirstOrDefaultAsync(w => w.Id == winnerId, ct);
         if (winner is null) return;
 
-        winner.ChargeStatus = ChargeStatus.Succeeded;
-        winner.ReceiptSent  = true;
+        // Stripe delivers an event again until it hears back, and sometimes after.
+        var receiptDue = !winner.ReceiptSent;
+
+        winner.ChargeStatus          = ChargeStatus.Succeeded;
+        winner.StripePaymentIntentId = pi.Id;
+        winner.SettlementMethod    ??= SettlementMethod.Card;
+        winner.ReceiptSent           = true;
         await _db.SaveChangesAsync(ct);
 
         _logger.LogInformation(
             "Auction winner {WinnerId} charged successfully (pi={Pi})", winnerId, pi.Id);
 
-        await SendAuctionReceiptAsync(winner, ct);
+        if (receiptDue) await SendAuctionReceiptAsync(winner, ct);
     }
 
     private async Task HandlePaymentFailedAsync(Event stripeEvent, CancellationToken ct)
@@ -174,6 +179,14 @@ public class StripeWebhookController : ControllerBase
 
         var winner = await _db.AuctionWinners.FirstOrDefaultAsync(w => w.Id == winnerId, ct);
         if (winner is null) return;
+
+        // News of an earlier attempt can arrive after the line was paid another
+        // way. Marking it Failed would have the desk collect twice.
+        if (Payments.PaymentsService.IsSettled(winner))
+        {
+            _logger.LogInformation("Late failure {Pi} ignored: winner {WinnerId} is settled", pi.Id, winnerId);
+            return;
+        }
 
         winner.ChargeStatus = ChargeStatus.Failed;
         await _db.SaveChangesAsync(ct);

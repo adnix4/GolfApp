@@ -26,7 +26,7 @@ namespace WebAPI.Tests.Services;
 /// The paid setup service: the offer, an organizer's request and its card
 /// payment (applied from a succeeded PaymentIntent, as the webhook and the
 /// confirm endpoint do), and the Super Admin moving it through the queue.
-/// Stripe isn't configured here, so no intent is created.
+/// Stripe is only configured where a test passes a FakeStripe.
 /// </summary>
 public class SetupRequestServiceTests
 {
@@ -40,11 +40,11 @@ public class SetupRequestServiceTests
         public Guid OtherOrgId;
     }
 
-    private static async Task<H> Build(bool offer = true)
+    private static async Task<H> Build(bool offer = true, FakeStripe? stripe = null)
     {
         var db = InMemoryDbFactory.Create(Guid.NewGuid().ToString(), ignoreTransactions: true);
         var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["JWT_SECRET"] = "test-jwt-secret-that-is-definitely-long-enough-32+" })
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["JWT_SECRET"] = "test-jwt-secret-that-is-definitely-long-enough-32+", ["STRIPE_SECRET_KEY"] = stripe is null ? null : "sk_test_fake" })
             .Build();
         var users = new UserManager<ApplicationUser>(
             new UserStore<ApplicationUser>(db), Options.Create(new IdentityOptions()), new PasswordHasher<ApplicationUser>(),
@@ -72,7 +72,7 @@ public class SetupRequestServiceTests
 
         var email = new EmailService(db, config, NullLogger<EmailService>.Instance);
         var svc = new SetupRequestService(db, settings, email, users, config, new NullWebHostEnvironment(),
-            NullLogger<SetupRequestService>.Instance);
+            NullLogger<SetupRequestService>.Instance, stripe?.Api());
         return new H { Db = db, Settings = settings, Service = svc, OrgId = orgId, OwnerId = owner.Id, OtherOrgId = other };
     }
 
@@ -190,6 +190,57 @@ public class SetupRequestServiceTests
         Assert.False(await h.Service.ApplyPaymentAsync(other, default));
         Assert.False(await h.Service.ApplyPaymentAsync(new PaymentIntent { Id = "pi_y", Status = "processing", Amount = 25000,
             Metadata = Succeeded(id, 25000).Metadata }, default));
+    }
+
+    [Fact]
+    public async Task Paying_by_card_reuses_the_open_payment_and_confirming_it_marks_the_request_paid()
+    {
+        var stripe = new FakeStripe();
+        var h = await Build(stripe: stripe);
+        var made = await h.Service.CreateAsync(h.OrgId, h.OwnerId, EventAsk(), default);
+        var id = made.Request.Id;
+        Assert.Equal("25000", Assert.Single(stripe.Calls).Form["amount"]);
+
+        var again = await h.Service.PayAsync(h.OrgId, id, default);
+        Assert.Equal(made.ClientSecret, again.ClientSecret);
+        Assert.Single(stripe.Calls, c => c.Method == "POST");
+
+        var pi = h.Db.SetupRequests.Single().StripePaymentIntentId!;
+        Dictionary<string, string> meta(Guid r) => new() { ["setup_request"] = "true", ["setup_request_id"] = r.ToString() };
+        stripe.Add(pi, new { id = pi, @object = "payment_intent", status = "succeeded", amount = 25000, metadata = meta(id) });
+        stripe.Add("pi_other", new { id = "pi_other", @object = "payment_intent", status = "succeeded", amount = 25000, metadata = meta(Guid.NewGuid()) });
+
+        await Assert.ThrowsAsync<ValidationException>(() => h.Service.ConfirmPaymentAsync(h.OrgId, id, "pi_other", default));
+        Assert.Equal("Paid", (await h.Service.ConfirmPaymentAsync(h.OrgId, id, pi, default)).Status);
+    }
+
+    [Fact]
+    public async Task With_Stripe_down_a_request_is_still_taken_and_can_be_paid_later()
+    {
+        var stripe = new FakeStripe { Down = true };
+        var h = await Build(stripe: stripe);
+        var made = await h.Service.CreateAsync(h.OrgId, h.OwnerId, EventAsk(), default);
+        Assert.Null(made.ClientSecret);
+        await Assert.ThrowsAsync<ValidationException>(() => h.Service.PayAsync(h.OrgId, made.Request.Id, default));
+        await Assert.ThrowsAsync<ValidationException>(() => h.Service.ConfirmPaymentAsync(h.OrgId, made.Request.Id, "pi_x", default));
+
+        stripe.Down = false;
+        Assert.NotNull((await h.Service.PayAsync(h.OrgId, made.Request.Id, default)).ClientSecret);
+    }
+
+    [Fact]
+    public async Task Cancelling_a_request_stops_its_open_payment_even_if_Stripe_cannot_be_told()
+    {
+        var stripe = new FakeStripe();
+        var h = await Build(stripe: stripe);
+        var first = (await h.Service.CreateAsync(h.OrgId, h.OwnerId, EventAsk(), default)).Request.Id;
+        await h.Service.CancelByOrganizerAsync(h.OrgId, first, default);
+        Assert.EndsWith("/cancel", stripe.Calls[^1].Path);
+
+        var second = (await h.Service.CreateAsync(h.OrgId, h.OwnerId, EventAsk("Fall Gala"), default)).Request.Id;
+        stripe.Down = true;
+        await h.Service.CancelByOrganizerAsync(h.OrgId, second, default);
+        Assert.All(h.Db.SetupRequests.ToList(), r => Assert.Equal(SetupRequestStatus.Cancelled, r.Status));
     }
 
     [Fact]

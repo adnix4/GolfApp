@@ -35,13 +35,15 @@ public class SetupRequestService
     private readonly IConfiguration _config;
     private readonly IHostEnvironment _env;
     private readonly ILogger<SetupRequestService> _log;
+    private readonly StripeApi _stripe;
 
     public SetupRequestService(
         ApplicationDbContext db, PlatformSettingsService settings, EmailService email,
         UserManager<ApplicationUser> users, IConfiguration config, IHostEnvironment env,
-        ILogger<SetupRequestService> log)
+        ILogger<SetupRequestService> log, StripeApi? stripe = null)
     {
         _db = db; _settings = settings; _email = email; _users = users; _config = config; _env = env; _log = log;
+        _stripe = stripe ?? new StripeApi(config);
     }
 
     private bool CardPaymentAvailable => PaymentsService.IsUsableStripeKey(_config["STRIPE_SECRET_KEY"]);
@@ -118,12 +120,11 @@ public class SetupRequestService
         if (!CardPaymentAvailable)
             throw new ValidationException("Card payment isn't available. The GFP team will contact you to arrange payment.");
 
-        StripeConfiguration.ApiKey = _config["STRIPE_SECRET_KEY"];
         if (row.StripePaymentIntentId is { } piId)
         {
             try
             {
-                var pi = await new PaymentIntentService().GetAsync(piId, cancellationToken: ct);
+                var pi = await _stripe.PaymentIntents.GetAsync(piId, cancellationToken: ct);
                 if (pi.Status == "succeeded")
                 {
                     await ApplyPaymentAsync(pi, ct);
@@ -152,11 +153,10 @@ public class SetupRequestService
     public async Task<SetupRequestResponse> ConfirmPaymentAsync(Guid orgId, Guid id, string paymentIntentId, CancellationToken ct)
     {
         await FindForOrgAsync(orgId, id, tracked: false, ct);
-        StripeConfiguration.ApiKey = _config["STRIPE_SECRET_KEY"];
         PaymentIntent pi;
         try
         {
-            pi = await new PaymentIntentService().GetAsync(paymentIntentId, cancellationToken: ct);
+            pi = await _stripe.PaymentIntents.GetAsync(paymentIntentId, cancellationToken: ct);
         }
         catch (StripeException ex)
         {
@@ -387,11 +387,10 @@ public class SetupRequestService
     /// <summary>A PaymentIntent for the request's price, or null (logged) if Stripe refuses.</summary>
     private async Task<string?> TryStartCardPaymentAsync(SetupRequest row, CancellationToken ct)
     {
-        StripeConfiguration.ApiKey = _config["STRIPE_SECRET_KEY"];
         var title = Title(row);
         try
         {
-            var pi = await new PaymentIntentService().CreateAsync(new PaymentIntentCreateOptions
+            var pi = await _stripe.PaymentIntents.CreateAsync(new PaymentIntentCreateOptions
             {
                 Amount             = row.PriceCents,
                 Currency           = "usd",
@@ -421,8 +420,7 @@ public class SetupRequestService
         if (row.StripePaymentIntentId is not { } piId || row.PaidAt is not null || !CardPaymentAvailable) return;
         try
         {
-            StripeConfiguration.ApiKey = _config["STRIPE_SECRET_KEY"];
-            await new PaymentIntentService().CancelAsync(piId, cancellationToken: ct);
+            await _stripe.PaymentIntents.CancelAsync(piId, cancellationToken: ct);
         }
         catch (StripeException ex)
         {

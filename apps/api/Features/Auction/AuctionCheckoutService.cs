@@ -128,6 +128,10 @@ public class AuctionCheckoutService
 
         foreach (var winner in outstanding)
         {
+            // Another desk, or the golfer's phone, may have settled it since.
+            await _db.Entry(winner).ReloadAsync(ct);
+            if (IsSettled(winner)) continue;
+
             if (req.Method == SettlementMethod.Card)
             {
                 try
@@ -140,8 +144,9 @@ public class AuctionCheckoutService
                 }
                 catch (Exception ex)
                 {
-                    winner.ChargeStatus = ChargeStatus.Failed;
-                    await _db.SaveChangesAsync(ct);
+                    await _db.Entry(winner).ReloadAsync(CancellationToken.None);
+                    if (!IsSettled(winner)) winner.ChargeStatus = ChargeStatus.Failed;
+                    await _db.SaveChangesAsync(CancellationToken.None);
                     _logger.LogWarning(
                         ex, "Checkout card charge failed for winner {WinnerId}", winner.Id);
                     failed++;
@@ -326,8 +331,7 @@ public class AuctionCheckoutService
     /// Settled = the money question is answered. A waived charge counts: the
     /// organizer decided nothing is owed, so the desk should stop chasing it.
     /// </summary>
-    private static bool IsSettled(AuctionWinner w) =>
-        w.ChargeStatus is ChargeStatus.Succeeded or ChargeStatus.Waived;
+    private static bool IsSettled(AuctionWinner w) => PaymentsService.IsSettled(w);
 
     /// <summary>A Fund-a-Need pledge — settled like any line, but nothing to hand over.</summary>
     private static bool IsPledge(AuctionWinner w) =>
