@@ -252,8 +252,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!session || !session.team || networkTier === 'offline') return;
     let cancelled = false;
-    const poll = async () => {
-      const synced = await attemptSync();
+    const poll = async (networkChanged = false) => {
+      const synced = await attemptSync({ networkChanged });
       // Pull authoritative server scores so admin corrections / resolved
       // conflicts flow back into the local scorecard (preserving unsynced edits).
       const sc     = await fetchTeamScores(session.event.eventCode, session.team!.id);
@@ -272,8 +272,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setSyncStatus('synced');
       }
     };
-    poll();
-    const id = setInterval(poll, POLL_INTERVAL_MS[networkTier]);
+    void poll(true);   // this effect reruns when the network comes back or changes
+    const id = setInterval(() => { void poll(); }, POLL_INTERVAL_MS[networkTier]);
     return () => { cancelled = true; clearInterval(id); };
   // deps are intentionally limited: poll/POLL_INTERVAL_MS are stable and excluding them avoids restarting the interval on every render
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the closure reads only event.id and team.id, both already deps

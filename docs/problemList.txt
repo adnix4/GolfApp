@@ -28,14 +28,14 @@ P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
           before D3 goes public (see Follow-ups)
 
 P2 — CORRECTNESS THE ORGANIZER WILL HIT ON THE DAY
-     TG4-TG7  the rest of the test gaps, worked in order (see Test gaps plan)
+     TG5-TG7  the rest of the test gaps, worked in order (see Test gaps plan)
      Earlier items done (U5, D11, EA6, EA7, EA9, EA10, TG2).
 
 P3 — PERFORMANCE BEFORE A REAL CROWD
      Tier clear (D18, PF1, EA12 done).
 
 P4 — FEATURES / POLISH
-     TG8  lower-priority test gaps, after TG4-TG7
+     TG8  lower-priority test gaps, after TG5-TG7
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
      AX6  device pass: VoiceOver, TalkBack, max text size on the scorer flow.
           ANDROID HALF DONE 2026-11-20 on an emulator (TalkBack speech log +
@@ -524,12 +524,6 @@ checks pass. A new test must be seen failing without its fix (or with the rule
 it guards removed) before it counts. Unit-test items TT4-TT11 stay in
 docs/TestingToDoList.txt; the ones an item below closes are named in it.
 
-[ ] TG4. BROWSER TESTS OF THE MAIN JOURNEYS
-        - A golfer registers, joins, scores a hole with no connection, and the
-          hole reaches the leaderboard when the connection returns.
-        - An organizer creates an event, checks golfers in and takes an
-          auction payment at the desk.
-        Today the browser half opens a few screens and no more.
 [ ] TG5. STRIPE (TT4, and the charging half of TT5)
         The code builds Stripe's classes directly in 10 places, so no success
         or failure path can be tested. Put them behind one injectable client,
