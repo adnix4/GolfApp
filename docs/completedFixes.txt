@@ -240,7 +240,8 @@ EA9. DEVICE ID ACTED AS PROOF BUT WAS SHARED (2027-01-01) — gone from the sync
      the golfer's email was enough to rejoin as them. The QR now carries a
      separate random card ID, which syncs also send so the phone can still
      correct a hole the desk imported. Not a hash: IDs from before EA9 are
-     guessable.
+     guessable. Organizer score responses dropped it as well, and a test keeps
+     it out of every API response.
 EA10. SESSION TOKEN IN PLAIN STORAGE (2027-01-01) — on phones the token lives in
      expo-secure-store, readable from the first unlock so background sync works
      while locked; older sessions move over on first load. If the store

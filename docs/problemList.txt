@@ -140,9 +140,6 @@ pilot; each is a decision or a small task.
 [ ] EA2 follow-up, at D3: set TRUST_FORWARDED_HEADERS=true and count the
         proxies in front of the API. Common/TrustedProxy.cs assumes one; with
         two, every golfer looks like one address and shares one rate limit.
-[ ] EA9 follow-up: the organizer score list (ScoreResponse.DeviceId) still
-        returns the phone's device ID to signed-in staff, and no screen uses it.
-        Drop the field, or the value for phone scores.
 [ ] EA10 follow-up, at D5: on a real iPhone and Android phone, update from the
         current build and check the golfer stays signed in and that scores
         still sync with the phone locked.
