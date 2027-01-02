@@ -454,8 +454,9 @@ public class AuctionService
             _ = Task.Run(() => SendOutbidNotificationAsync(
                 previousHighBidderId.Value, item.Title, item.CurrentHighBidCents, CancellationToken.None));
 
+        // The purchase above already marked the lot Closed; this records the buyer.
         if (closedByBuyNow)
-            await CloseItemInternalAsync(item, ct);
+            await CloseItemInternalAsync(item, lot => lot.Status == AuctionItemStatus.Closed, ct);
 
         return new BidResponse
         {
@@ -725,22 +726,18 @@ public class AuctionService
         if (!winnerInEvent)
             throw new ValidationException("The winner must be a golfer registered for this event.");
 
-        if (item.Status is AuctionItemStatus.Closed or AuctionItemStatus.Awarded)
-            throw new ValidationException("Item is already closed.");
-
-        item.Status = AuctionItemStatus.Awarded;
-
-        var winner = new AuctionWinner
+        // Two staff can tap Award for the same lot; only the first may sell it.
+        await _db.TakeTurnAsync(WriteTurn.AuctionLot(itemId), async () =>
         {
-            Id            = Guid.NewGuid(),
-            AuctionItemId = itemId,
-            PlayerId      = req.PlayerId,
-            AmountCents   = req.AmountCents,
-            ChargeStatus  = ChargeStatus.Pending,
-            CreatedAt     = DateTime.UtcNow,
-        };
-        _db.AuctionWinners.Add(winner);
-        await _db.SaveChangesAsync(ct);
+            var lot = await LockLotAsync(itemId, ct)
+                ?? throw new NotFoundException("AuctionItem", itemId);
+            if (lot.Status is AuctionItemStatus.Closed or AuctionItemStatus.Awarded)
+                throw new ValidationException("Item is already closed.");
+
+            lot.Status = AuctionItemStatus.Awarded;
+            AddWinner(itemId, req.PlayerId, req.AmountCents);
+            return await _db.SaveChangesAsync(ct);
+        }, ct);
 
         await _realTime.SendItemClosedAsync(item.Event.EventCode, itemId, req.AmountCents, ct);
 
@@ -762,10 +759,9 @@ public class AuctionService
                      && i.ClosesAt <= DateTime.UtcNow)
             .ToListAsync(ct);
 
+        // Checked again under the lock: a last-second bid may have extended it.
         foreach (var item in expired)
-        {
-            await CloseItemInternalAsync(item, ct);
-        }
+            await CloseItemInternalAsync(item, lot => IsOpen(lot) && lot.ClosesAt <= DateTime.UtcNow, ct);
     }
 
     // ── END AUCTION (organizer settlement) ────────────────────────────────────
@@ -813,6 +809,7 @@ public class AuctionService
 
         var closing = open.Except(parked).ToList();
 
+        var lotsClosed         = 0;
         var lotsSold           = 0;
         var winnersCreated     = 0;
         var outstandingCents   = 0;
@@ -820,15 +817,19 @@ public class AuctionService
 
         foreach (var item in closing)
         {
-            var resolved = await ResolveWinnersAsync(item, ct);
+            // Null when someone else closed it first: theirs to report, not ours.
+            var resolved = commit
+                ? await CloseItemInternalAsync(item, IsOpen, ct)
+                : await ResolveWinnersAsync(item, ct);
+            if (resolved is null) continue;
+
+            lotsClosed++;
             if (resolved.Count > 0) lotsSold++;
             winnersCreated += resolved.Count;
 
             // Pledges are owed at the desk like any win — nothing charges on close.
             outstandingCents += resolved.Sum(r => r.AmountCents);
             foreach (var (playerId, _) in resolved) playersWinning.Add(playerId);
-
-            if (commit) await CloseItemInternalAsync(item, ct);
         }
 
         var withoutCard = playersWinning.Count == 0
@@ -848,14 +849,14 @@ public class AuctionService
             _logger.LogInformation(
                 "Auction ended for event {EventId}: {Closed} lots closed ({Sold} sold), "
                 + "{Winners} winners owing {Cents}c, {Parked} live lots awaiting award",
-                eventId, closing.Count, lotsSold, winnersCreated, outstandingCents, parked.Count);
+                eventId, lotsClosed, lotsSold, winnersCreated, outstandingCents, parked.Count);
         }
 
         return new AuctionEndSummary
         {
-            LotsClosed          = closing.Count,
+            LotsClosed          = lotsClosed,
             LotsSold            = lotsSold,
-            LotsUnsold          = closing.Count - lotsSold,
+            LotsUnsold          = lotsClosed - lotsSold,
             WinnersCreated      = winnersCreated,
             OutstandingCents    = outstandingCents,
             WinnersWithoutCard  = withoutCard,
@@ -947,33 +948,36 @@ public class AuctionService
     /// happens with the cardholder standing there to answer it. Fund-a-Need
     /// pledges settle at the desk too (or in the app) — staff can charge the
     /// card on file there — they just have nothing to collect.
+    ///
+    /// The timer, End auction and an award can reach the same lot at the same
+    /// moment, and each would bill a winner. So <paramref name="mayClose"/> is
+    /// asked about the lot as it is once locked, and a lot somebody else has
+    /// already closed is left alone: null comes back and nobody is told twice.
     /// </summary>
-    private async Task CloseItemInternalAsync(AuctionItem item, CancellationToken ct)
+    private async Task<List<(Guid PlayerId, int AmountCents)>?> CloseItemInternalAsync(
+        AuctionItem item, Func<AuctionItem, bool> mayClose, CancellationToken ct)
     {
         var isDonation = item.AuctionType is AuctionType.DonationSilent or AuctionType.DonationLive;
-        var resolved   = await ResolveWinnersAsync(item, ct);
 
-        foreach (var (playerId, amountCents) in resolved)
+        var resolved = await _db.TakeTurnAsync(WriteTurn.AuctionLot(item.Id), async () =>
         {
-            _db.AuctionWinners.Add(new AuctionWinner
-            {
-                Id            = Guid.NewGuid(),
-                AuctionItemId = item.Id,
-                PlayerId      = playerId,
-                AmountCents   = amountCents,
-                ChargeStatus  = ChargeStatus.Pending,
-                CreatedAt     = DateTime.UtcNow,
-            });
-        }
+            var lot = await LockLotAsync(item.Id, ct);
+            if (lot is null || !mayClose(lot)) return null;
 
-        // A lot nobody bid on has no winner to charge and nothing to hand over.
-        // Calling that "Closed" made it indistinguishable from a sold lot, so the
-        // organizer had no way to see what failed to sell and could be re-offered.
-        item.Status = resolved.Count > 0
-            ? AuctionItemStatus.Closed
-            : AuctionItemStatus.Unsold;
+            var sold = await ResolveWinnersAsync(lot, ct);
+            foreach (var (playerId, amountCents) in sold) AddWinner(lot.Id, playerId, amountCents);
 
-        await _db.SaveChangesAsync(ct);
+            // A lot nobody bid on has no winner to charge and nothing to hand over.
+            // Calling that "Closed" made it indistinguishable from a sold lot, so the
+            // organizer had no way to see what failed to sell and could be re-offered.
+            lot.Status = sold.Count > 0
+                ? AuctionItemStatus.Closed
+                : AuctionItemStatus.Unsold;
+
+            await _db.SaveChangesAsync(ct);
+            return sold;
+        }, ct);
+        if (resolved is null) return null;
 
         if (!string.IsNullOrEmpty(item.Event?.EventCode))
         {
@@ -989,7 +993,33 @@ public class AuctionService
         // Everyone pays at checkout, so tell them — a winner what they won, a
         // pledger what they pledged.
         await NotifyWinnersAsync(item, isDonation, ct);
+        return resolved;
     }
+
+    private static bool IsOpen(AuctionItem i) =>
+        i.Status is AuctionItemStatus.Open or AuctionItemStatus.Extended;
+
+    /// <summary>
+    /// Loads a lot and holds its row, as PlaceBidTransactionalAsync does, so a
+    /// bid lands either before the sale or not at all. Call inside TakeTurnAsync.
+    /// </summary>
+    private Task<AuctionItem?> LockLotAsync(Guid itemId, CancellationToken ct) =>
+        _db.Database.IsRelational()
+            ? _db.AuctionItems
+                .FromSqlRaw("SELECT * FROM auction_items WHERE id = {0} FOR UPDATE", itemId)
+                .FirstOrDefaultAsync(ct)
+            : _db.AuctionItems.FirstOrDefaultAsync(i => i.Id == itemId, ct);
+
+    private void AddWinner(Guid itemId, Guid playerId, int amountCents) =>
+        _db.AuctionWinners.Add(new AuctionWinner
+        {
+            Id            = Guid.NewGuid(),
+            AuctionItemId = itemId,
+            PlayerId      = playerId,
+            AmountCents   = amountCents,
+            ChargeStatus  = ChargeStatus.Pending,
+            CreatedAt     = DateTime.UtcNow,
+        });
 
     // ── SESSIONS ───────────────────────────────────────────────────────────────
 
@@ -1082,18 +1112,17 @@ public class AuctionService
             .FirstOrDefaultAsync(s => s.EventId == eventId && s.IsActive, ct)
             ?? throw new NotFoundException("Active AuctionSession for event", eventId);
 
-        // Find next open live-auction item (by display order, after current)
-        var currentOrder = session.CurrentItemId.HasValue
-            ? (await _db.AuctionItems.FindAsync(new object[] { session.CurrentItemId.Value }, ct))?.DisplayOrder ?? -1
-            : -1;
-
-        var nextItem = await _db.AuctionItems
+        // The next open live lot after the current one, in the order the list
+        // shows them. Found by place in that list, not by a higher display
+        // order: the form starts every lot at 0, so lots usually share one.
+        var lots = await _db.AuctionItems
+            .AsNoTracking()
             .Where(i => i.EventId == eventId
-                     && (i.AuctionType == AuctionType.Live || i.AuctionType == AuctionType.DonationLive)
-                     && (i.Status == AuctionItemStatus.Open || i.Status == AuctionItemStatus.Extended)
-                     && i.DisplayOrder > currentOrder)
-            .OrderBy(i => i.DisplayOrder)
-            .FirstOrDefaultAsync(ct);
+                     && (i.AuctionType == AuctionType.Live || i.AuctionType == AuctionType.DonationLive))
+            .OrderBy(i => i.DisplayOrder).ThenBy(i => i.CreatedAt).ThenBy(i => i.Id)
+            .ToListAsync(ct);
+        var current  = lots.FindIndex(i => i.Id == session.CurrentItemId);   // -1: start at the top
+        var nextItem = lots.Skip(current + 1).FirstOrDefault(IsOpen);
 
         session.CurrentItemId            = nextItem?.Id;
         session.CurrentCalledAmountCents = nextItem?.StartingBidCents ?? 0;
@@ -1214,18 +1243,23 @@ public class AuctionService
 
     public async Task<int> RaiseHandAsync(Guid eventId, CancellationToken ct)
     {
-        var session = await _db.AuctionSessions
-            .FirstOrDefaultAsync(s => s.EventId == eventId && s.IsActive, ct)
-            ?? throw new NotFoundException("Active AuctionSession for event", eventId);
+        // A room raises its hands together; one at a time, or most go uncounted.
+        var count = await _db.TakeTurnAsync(WriteTurn.RaisedHands(eventId), async () =>
+        {
+            var session = await _db.AuctionSessions
+                .FirstOrDefaultAsync(s => s.EventId == eventId && s.IsActive, ct)
+                ?? throw new NotFoundException("Active AuctionSession for event", eventId);
 
-        session.CurrentBidderCount++;
-        await _db.SaveChangesAsync(ct);
+            session.CurrentBidderCount++;
+            await _db.SaveChangesAsync(ct);
+            return session.CurrentBidderCount;
+        }, ct);
 
         var evt = await _db.Events.FirstOrDefaultAsync(e => e.Id == eventId, ct);
         if (evt is not null)
-            await _realTime.SendBidderCountUpdatedAsync(evt.EventCode, session.CurrentBidderCount, ct);
+            await _realTime.SendBidderCountUpdatedAsync(evt.EventCode, count, ct);
 
-        return session.CurrentBidderCount;
+        return count;
     }
 
     // ── FAILED CHARGE RESOLUTION ───────────────────────────────────────────────
@@ -1269,7 +1303,18 @@ public class AuctionService
         winner.ChargeStatus = ChargeStatus.Pending;
         await _db.SaveChangesAsync(ct);
 
-        await _payments.ChargeWinnerAsync(winnerId, ct);
+        try
+        {
+            await _payments.ChargeWinnerAsync(winnerId, ct);
+        }
+        catch
+        {
+            // Back on the failed list, or nobody would know to chase it. Saved
+            // even if the organizer closed the page while the card was tried.
+            winner.ChargeStatus = ChargeStatus.Failed;
+            await _db.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
     }
 
     public async Task WaiveChargeAsync(Guid orgId, Guid winnerId, CancellationToken ct)

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Xunit;
 using GolfFundraiserPro.Api.Common.Middleware;
 using GolfFundraiserPro.Api.Features.Teams;
@@ -119,14 +121,26 @@ public class InviteTokenHelperTests
     // ── Different tokens per invocation ────────────────────────────────────
 
     [Fact]
-    public void Two_tokens_for_same_team_generated_at_same_time_are_identical()
+    public void Two_tokens_for_the_same_team_and_expiry_are_different()
     {
         var teamId = Guid.NewGuid();
         var now    = DateTimeOffset.UtcNow;
         var (t1, _) = InviteTokenHelper.Generate(teamId, Secret, now);
         var (t2, _) = InviteTokenHelper.Generate(teamId, Secret, now);
-        // same inputs → deterministic output (HMAC is deterministic)
-        Assert.Equal(t1, t2);
+        // Otherwise "new invite link" hands back the link it was meant to replace.
+        Assert.NotEqual(t1, t2);
+        Assert.True(t1.Length <= 128, "teams.invite_token holds 128 characters");
+    }
+
+    [Fact]
+    public void A_link_sent_before_the_random_part_was_added_still_works()
+    {
+        var teamId  = Guid.NewGuid();
+        var payload = Encoding.UTF8.GetBytes($"{teamId}:{DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds()}");
+        var token   = $"{B64(payload)}.{B64(HMACSHA256.HashData(Encoding.UTF8.GetBytes(Secret), payload))}";
+        Assert.Equal(teamId, InviteTokenHelper.Validate(token, Secret));
+
+        static string B64(byte[] b) => Convert.ToBase64String(b).Replace('+', '-').Replace('/', '_').TrimEnd('=');
     }
 
     [Fact]
