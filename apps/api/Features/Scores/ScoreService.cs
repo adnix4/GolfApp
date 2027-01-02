@@ -36,6 +36,34 @@ public class ScoreService
         SubmitScoreRequest request,
         CancellationToken ct = default)
     {
+        // In turn with the team's phones, which may be syncing this hole (TG1).
+        var (evt, team, score) = await _db.TakeTurnAsync(
+            WriteTurn.TeamScores(request.TeamId),
+            () => SaveScoreAsync(orgId, eventId, request, ct), ct);
+
+        // Phase 3: push real-time update to all connected leaderboard clients.
+        //
+        // Only once the hole is finished (U1). Per-stroke admin entry saves on
+        // every +/-, so publishing here would march the public leaderboard up
+        // one stroke at a time — and fire a hole-in-one alert (plus a push) the
+        // moment the first stroke made the team gross 1. Editing an
+        // already-complete hole still publishes immediately, which is right.
+        // SetHoleCompleteAsync is what broadcasts a hole the first time.
+        if (!string.IsNullOrEmpty(evt.EventCode) && !score.IsConflicted && score.CompletedAt is not null)
+        {
+            await _realTime.PublishScoreAsync(
+                evt.EventCode, eventId,
+                score.TeamId, score.HoleNumber, score.GrossScore,
+                team.Name, ct);
+        }
+
+        return MapToScoreResponse(score, team.Name);
+    }
+
+    /// <summary>The database half of <see cref="SubmitAsync"/>. Runs inside the team's turn.</summary>
+    private async Task<(Event Event, Team Team, Score Score)> SaveScoreAsync(
+        Guid orgId, Guid eventId, SubmitScoreRequest request, CancellationToken ct)
+    {
         var evt = await _db.Events
             .FirstOrDefaultAsync(e => e.Id == eventId && e.OrgId == orgId, ct);
 
@@ -123,24 +151,7 @@ public class ScoreService
         }
 
         await _db.SaveChangesAsync(ct);
-
-        // Phase 3: push real-time update to all connected leaderboard clients.
-        //
-        // Only once the hole is finished (U1). Per-stroke admin entry saves on
-        // every +/-, so publishing here would march the public leaderboard up
-        // one stroke at a time — and fire a hole-in-one alert (plus a push) the
-        // moment the first stroke made the team gross 1. Editing an
-        // already-complete hole still publishes immediately, which is right.
-        // SetHoleCompleteAsync is what broadcasts a hole the first time.
-        if (!string.IsNullOrEmpty(evt.EventCode) && !score.IsConflicted && score.CompletedAt is not null)
-        {
-            await _realTime.PublishScoreAsync(
-                evt.EventCode, eventId,
-                score.TeamId, score.HoleNumber, score.GrossScore,
-                team.Name, ct);
-        }
-
-        return MapToScoreResponse(score, team.Name);
+        return (evt, team, score);
     }
 
     // ── LIST ───────────────────────────────────────────────────────────────────
@@ -471,6 +482,26 @@ public class ScoreService
         if (payload.V != 1)
             throw new ValidationException($"Unsupported QR payload version {payload.V}.");
 
+        // An unreadable team ID is reported by the import, after the event checks.
+        var hasTeamId = Guid.TryParse(payload.Tid, out var teamId);
+        var (evt, response) = await _db.TakeTurnAsync(
+            WriteTurn.TeamScores(teamId),
+            () => ImportCardAsync(orgId, eventId, payload, hasTeamId, teamId, ct), ct);
+
+        // A connected board doesn't poll, so without this it never showed an
+        // imported card. Conflicts count too: they take a hole off the board.
+        // No accepted scores are passed, so the whole round arriving at once
+        // can't raise hole-in-one alerts.
+        if (response.ScoresImported + response.Conflicts > 0 && !string.IsNullOrEmpty(evt.EventCode))
+            await _realTime.PublishLeaderboardAsync(evt.EventCode, eventId, [], ct);
+
+        return response;
+    }
+
+    /// <summary>The database half of a card import. Runs inside the team's turn.</summary>
+    private async Task<(Event Event, QrCollectResponse Response)> ImportCardAsync(
+        Guid orgId, Guid eventId, QrPayload payload, bool hasTeamId, Guid teamId, CancellationToken ct)
+    {
         // ── 2. VERIFY EVENT ──────────────────────────────────────────────────
         var evt = await _db.Events
             .FirstOrDefaultAsync(e => e.Id == eventId && e.OrgId == orgId, ct);
@@ -485,7 +516,7 @@ public class ScoreService
             throw new ValidationException("QR score collection is only available for Active, Scoring, or Completed events.");
 
         // ── 3. VERIFY TEAM ───────────────────────────────────────────────────
-        if (!Guid.TryParse(payload.Tid, out var teamId))
+        if (!hasTeamId)
             throw new ValidationException("QR payload contains an invalid team ID.");
 
         var team = await _db.Teams
@@ -570,21 +601,14 @@ public class ScoreService
             "QR collect for event {EventId} team '{TeamName}': {Imported} imported, {Conflicts} conflicts",
             eventId, team.Name, imported, conflicts.Count);
 
-        // A connected board doesn't poll, so without this it never showed an
-        // imported card. Conflicts count too: they take a hole off the board.
-        // No accepted scores are passed, so the whole round arriving at once
-        // can't raise hole-in-one alerts.
-        if (imported + conflicts.Count > 0 && !string.IsNullOrEmpty(evt.EventCode))
-            await _realTime.PublishLeaderboardAsync(evt.EventCode, eventId, [], ct);
-
-        return new QrCollectResponse
+        return (evt, new QrCollectResponse
         {
             TeamId          = teamId,
             TeamName        = team.Name,
             ScoresImported  = imported,
             Conflicts       = conflicts.Count,
             ConflictDetails = conflicts,
-        };
+        });
     }
 
     // ── PRIVATE ────────────────────────────────────────────────────────────────

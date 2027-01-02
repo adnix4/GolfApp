@@ -501,6 +501,25 @@ public class MobileService
         BatchSyncRequest request,
         CancellationToken ct = default)
     {
+        // Two phones on one team often finish a hole together, and a phone
+        // resends after a lost reply: one sync per team at a time (TG1).
+        var (evt, response, acceptedScores) = await _db.TakeTurnAsync(
+            WriteTurn.TeamScores(request.TeamId), () => MergeBatchAsync(request, ct), ct);
+
+        // Phase 3: push real-time update to connected leaderboard clients
+        if (acceptedScores.Count > 0 && !string.IsNullOrEmpty(evt.EventCode))
+        {
+            await _realTime.PublishLeaderboardAsync(evt.EventCode, request.EventId, acceptedScores, ct);
+        }
+
+        return response;
+    }
+
+    /// <summary>The database half of a batch sync. Runs inside the team's turn.</summary>
+    private async Task<(Event Event, BatchSyncResponse Response,
+        List<(Guid TeamId, string TeamName, short HoleNumber, short GrossScore)> Accepted)>
+        MergeBatchAsync(BatchSyncRequest request, CancellationToken ct)
+    {
         var evt = await _db.Events
             .FirstOrDefaultAsync(e => e.Id == request.EventId, ct);
 
@@ -639,18 +658,12 @@ public class MobileService
             "Batch sync for team {TeamId}: {Accepted} accepted, {Conflicts} conflicts",
             request.TeamId, accepted, conflicts.Count);
 
-        // Phase 3: push real-time update to connected leaderboard clients
-        if (acceptedScores.Count > 0 && !string.IsNullOrEmpty(evt.EventCode))
-        {
-            await _realTime.PublishLeaderboardAsync(evt.EventCode, request.EventId, acceptedScores, ct);
-        }
-
-        return new BatchSyncResponse
+        return (evt, new BatchSyncResponse
         {
             Accepted        = accepted,
             Conflicts       = conflicts.Count,
             ConflictDetails = conflicts,
-        };
+        }, acceptedScores);
     }
 
     // ── TEAM SCORECARD PULL ───────────────────────────────────────────────────

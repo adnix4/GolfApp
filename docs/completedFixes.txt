@@ -653,3 +653,19 @@ QR1. STAFF SCAN CHECK-IN AND SCORECARD CODES (2026-12-31) — the check-in QR
      the phone's two codes and expects the phone to hear it was checked in,
      then types two USB scans in a row: the field first lost focus after
      every scan, so only the first of a run registered.
+
+## Test gaps (TG)
+
+TG1. SIMULTANEOUS REQUESTS (2027-01-01) — "look, then save" broke when two
+     requests arrived together. Two phones syncing one new hole stored it
+     twice, after which every sync and the staff scorecard failed for that
+     team; teams took more golfers than they hold, and events more teams than
+     their limit. Such writes now take turns (Data/WriteTurn.cs: a Postgres
+     lock per team's scores and per event's places, used by sync, typed
+     scores, card import, registration, invites, the desk and free agents),
+     and the database allows one score per team and hole (Phase25, which first
+     merges duplicates: the first score stays and a different one is flagged
+     for the desk). League scores got the same. Tests: e2e phase "Simultaneous
+     requests" and doubled league scores, each seen failing with the turns
+     switched off; the merge was checked once by hand on a database holding
+     duplicates. E2e runs no longer contact the real email service.

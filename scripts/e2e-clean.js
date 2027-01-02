@@ -399,6 +399,13 @@ async function phaseBoot() {
     DATABASE_URL: E2E_PG_URL,
     REDIS_URL:    E2E_REDIS_URL,
     STRIPE_WEBHOOK_SECRET: E2E_WHSEC,
+    // Never the developer's email key: a run registers dozens of golfers and
+    // would email each one. A space counts as set, so .env.local can't fill it
+    // in, and the API reads it as "email is not set up" (as on a CI runner).
+    SENDGRID_API_KEY: ' ',
+    // Lets a phase act as many callers (X-Forwarded-For). Requests without the
+    // header still all come from one address, which phaseVenueNat relies on.
+    TRUST_FORWARDED_HEADERS: 'true',
     ASPNETCORE_ENVIRONMENT: 'Development',
   });
   startService('web', 'npm', ['run', 'dev'], path.join(ROOT, 'apps/web'));
@@ -1002,7 +1009,9 @@ async function phaseLeague(ctx) {
   // 4 × 18 hole scores, then the server's own per-member totals.
   for (const [name, m] of Object.entries(LEAGUE_CARD)) {
     for (let hole = 1; hole <= 18; hole++) {
-      await api('POST', `${R}/scores`, { token, body: { memberId: ids[name], holeNumber: hole, grossScore: m.gross(hole) } });
+      // Twice at once, as a double tap or a resend would: still one score (TG1).
+      const body = { memberId: ids[name], holeNumber: hole, grossScore: m.gross(hole) };
+      await Promise.all([api('POST', `${R}/scores`, { token, body }), api('POST', `${R}/scores`, { token, body })]);
     }
   }
   const cards = Object.fromEntries((await api('GET', `${R}/scorecards`, { token }))
@@ -2120,6 +2129,10 @@ async function checkBidQuoteCharges(ctx) {
   pass('bid quotes billed as quoted', c.dim(`${ctx.bidQuoteLots.length} lots · bid, max, buy-now, last chance, pledge`));
 }
 
+// Phases in their own files. They get what they need from here.
+const shared = { phase, pass, fail, dim: c.dim, http, api, API, setupScoringEvent, syncAs };
+const phaseSimultaneous = require('./e2e/simultaneous')(shared);
+
 // ── main ──────────────────────────────────────────────────────────────────────
 (async () => {
   const t0 = Date.now();
@@ -2145,6 +2158,7 @@ async function checkBidQuoteCharges(ctx) {
       await phaseWebhooks(ctx);
       await phaseFormats(ctx);
       await phaseConflict(ctx);
+      await phaseSimultaneous(ctx);
       await phaseSignalR(ctx);
       await phaseLeague(ctx);
       await phaseQrTransfer(ctx);

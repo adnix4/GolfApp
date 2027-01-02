@@ -1097,8 +1097,9 @@ namespace GolfFundraiserPro.Api.Data.Migrations
 
                     b.HasIndex("MemberId");
 
-                    b.HasIndex("RoundId", "MemberId")
-                        .HasDatabaseName("IX_league_scores_round_member");
+                    b.HasIndex("RoundId", "MemberId", "HoleNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_league_scores_round_member_hole");
 
                     b.ToTable("league_scores");
                 });
@@ -1528,6 +1529,7 @@ namespace GolfFundraiserPro.Api.Data.Migrations
                         .HasDatabaseName("IX_scores_event_id");
 
                     b.HasIndex("TeamId", "HoleNumber")
+                        .IsUnique()
                         .HasDatabaseName("IX_scores_team_id_hole_number");
 
                     b.ToTable("scores");

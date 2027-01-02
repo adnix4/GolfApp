@@ -283,8 +283,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             score.HasIndex(s => s.EventId)
                  .HasDatabaseName("IX_scores_event_id");
 
-            // Index for fast team scorecard lookups
+            // Fast team scorecard lookups, and one row per team and hole: two
+            // phones syncing the same new hole at once used to store it twice,
+            // which broke every later sync for the team (TG1, see WriteTurn).
             score.HasIndex(s => new { s.TeamId, s.HoleNumber })
+                 .IsUnique()
                  .HasDatabaseName("IX_scores_team_id_hole_number");
 
             score.HasOne(s => s.Event)
@@ -681,8 +684,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         {
             score.Property(s => s.Id).ValueGeneratedNever();
 
-            score.HasIndex(s => new { s.RoundId, s.MemberId })
-                 .HasDatabaseName("IX_league_scores_round_member");
+            // One row per member and hole in a round (TG1).
+            score.HasIndex(s => new { s.RoundId, s.MemberId, s.HoleNumber })
+                 .IsUnique()
+                 .HasDatabaseName("IX_league_scores_round_member_hole");
 
             score.HasOne(s => s.Round)
                  .WithMany(r => r.Scores)
