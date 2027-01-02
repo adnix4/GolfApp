@@ -735,3 +735,17 @@ TG6. PHONE SESSION LOGIC (2027-01-01) — restoring, editing, sending, pulling,
      fetched before the phone's own hole arrived put the old number back. A
      score the phone couldn't save vanished at the next refresh. Tests:
      sessionStore.test.ts, each fault put back and seen caught.
+TG7. DEPLOYS (2027-01-01) — CI now builds the API's Docker image on every pull
+     request and starts it as a deploy would (job "API Image Deploys",
+     scripts/image-check.js, about 40 s after the build): on an empty database,
+     and on one that version 012412fc left in December with an event and a
+     league in it, 6 migrations behind (scripts/fixtures/old-database.sql).
+     With migrations off it must refuse to start on that one and change
+     nothing; with them on, every migration in the source runs, no row is
+     lost, and duplicate scores are merged as Phase25 promises. PDFs, QR codes
+     and an SVG logo are drawn inside the image. It showed that saving an
+     upload to local disk worked only because four test photos are committed
+     under wwwroot: without that folder every logo and photo upload failed.
+     The image now makes the folder, and no longer carries those photos or
+     this computer's build output (Dockerfile.dockerignore). Seen failing on
+     an image with the start rule, a migration and the merge broken.

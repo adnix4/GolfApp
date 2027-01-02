@@ -1,0 +1,8 @@
+# What `docker build -f apps/api/Dockerfile .` may copy from the repo root: the
+# API only, and never this computer's own build output, which would replace the
+# packages restored inside the image and break the publish step.
+**
+!apps/api/**
+apps/api/bin
+apps/api/obj
+apps/api/wwwroot/uploads

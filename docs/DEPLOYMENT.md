@@ -75,6 +75,13 @@ missing. Migration failure with `GFP_MIGRATE_ON_STARTUP=true` also crashes
 startup so the platform keeps the previous deployment serving. With it off, the
 API refuses to start on a database that is missing migrations.
 
+CI starts the image on an empty database and on an old one with data before any
+merge (`scripts/image-check.js`). To run it here:
+
+```
+docker build -f apps/api/Dockerfile -t gfp-api:check . && node scripts/image-check.js gfp-api:check
+```
+
 Migrations without the startup flag:
 
 ```
