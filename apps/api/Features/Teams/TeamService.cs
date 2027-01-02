@@ -400,6 +400,11 @@ public class TeamService
         if (!eventExists)
             throw new NotFoundException("Event", eventId);
 
+        // The team must be in THIS event. Team ids are on public leaderboards, so
+        // checking only the event let any organizer read any team's emails (TG2).
+        if (!await _db.Teams.AnyAsync(t => t.Id == teamId && t.EventId == eventId, ct))
+            throw new NotFoundException("Team", teamId);
+
         return await GetTeamByIdInternalAsync(teamId, ct);
     }
 

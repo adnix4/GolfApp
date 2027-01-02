@@ -269,6 +269,14 @@ public class LeagueService
         if (!Enum.TryParse<MemberStatus>(req.Status, ignoreCase: true, out var status))
             status = MemberStatus.Active;
 
+        // Ids in the request must be this organization's own (TG2).
+        if (req.FlightId is not null
+            && !await _db.Flights.AnyAsync(f => f.Id == req.FlightId && f.SeasonId == seasonId, ct))
+            throw new NotFoundException("Flight not found in this season.");
+        if (req.PlayerId is not null
+            && !await _db.Players.AnyAsync(p => p.Id == req.PlayerId && p.Event.OrgId == orgId, ct))
+            throw new NotFoundException("Player", req.PlayerId.Value);
+
         var member = new LeagueMember
         {
             Id            = Guid.NewGuid(),
@@ -369,6 +377,7 @@ public class LeagueService
         Guid orgId, Guid leagueId, Guid seasonId, Guid memberId, CancellationToken ct)
     {
         await GetOwnedSeasonAsync(orgId, leagueId, seasonId, ct);
+        await RequireMembersAsync(seasonId, [memberId], ct);
         return await _db.HandicapHistories
             .Include(h => h.Round)
             .Where(h => h.MemberId == memberId)
@@ -421,6 +430,9 @@ public class LeagueService
         Guid orgId, Guid leagueId, Guid seasonId, CreateRoundRequest req, CancellationToken ct)
     {
         await GetOwnedSeasonAsync(orgId, leagueId, seasonId, ct);
+        if (req.CourseId is not null
+            && !await _db.Courses.AnyAsync(c => c.Id == req.CourseId && c.OrgId == orgId, ct))
+            throw new NotFoundException("Course", req.CourseId.Value);
 
         var round = new LeagueRound
         {
@@ -462,6 +474,8 @@ public class LeagueService
         SavePairingsRequest req, CancellationToken ct)
     {
         await GetOwnedRoundAsync(orgId, leagueId, seasonId, roundId, ct);
+        // The tee sheet prints, and the emails go to, whoever is listed here (TG2).
+        await RequireMembersAsync(seasonId, req.Groups.SelectMany(g => g.MemberIds), ct);
 
         var existing = await _db.LeaguePairings
             .Where(p => p.RoundId == roundId)
@@ -1317,6 +1331,14 @@ public class LeagueService
         var league = await _db.Leagues.FirstOrDefaultAsync(
             l => l.Id == leagueId && l.OrgId == orgId, ct);
         return league ?? throw new NotFoundException("League not found.");
+    }
+
+    /// <summary>404 unless every one of these members is in the season.</summary>
+    private async Task RequireMembersAsync(Guid seasonId, IEnumerable<Guid> memberIds, CancellationToken ct)
+    {
+        var ids   = memberIds.Distinct().ToList();
+        var found = await _db.LeagueMembers.CountAsync(m => m.SeasonId == seasonId && ids.Contains(m.Id), ct);
+        if (found != ids.Count) throw new NotFoundException("Member not found in this season.");
     }
 
     private async Task<Season> GetOwnedSeasonAsync(

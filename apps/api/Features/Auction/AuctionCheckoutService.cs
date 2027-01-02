@@ -275,8 +275,10 @@ public class AuctionCheckoutService
     {
         var winners = await LoadCollectableWinnersAsync(eventId, playerId, ct);
 
+        // Only a golfer of this event: the id alone would show anyone's (TG2).
         var player = winners.FirstOrDefault()?.Player
-            ?? await _db.Players.FirstOrDefaultAsync(p => p.Id == playerId, ct);
+            ?? await _db.Players.FirstOrDefaultAsync(p => p.Id == playerId && p.EventId == eventId, ct)
+            ?? throw new NotFoundException("Player", playerId);
 
         return new CheckoutCartResponse
         {
