@@ -9,7 +9,9 @@ Completed items are summarised in docs/completedFixes.txt (consolidated
 2026-12-11; full write-ups in git history before that date).
 
 P0 — BREAKS A LIVE EVENT, SMALL FIX, DO FIRST
-     Tier clear (D14, D15, D16, D17, U1, U8, EA1-EA5 done).
+     TG1  two phones sending the same hole at once can stop a team's scoring;
+          teams and events can go over their limits (see Test gaps plan)
+     Earlier items done (D14, D15, D16, D17, U1, U8, EA1-EA5).
 
 P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
      D1   accounts / domain / Apple / Stripe / email — start now, rest waits
@@ -28,12 +30,14 @@ P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
           before D3 goes public (see Follow-ups)
 
 P2 — CORRECTNESS THE ORGANIZER WILL HIT ON THE DAY
-     Tier clear (U5, D11, EA6, EA7, EA9, EA10 done).
+     TG2-TG7  the rest of the test gaps, worked in order (see Test gaps plan)
+     Earlier items done (U5, D11, EA6, EA7, EA9, EA10).
 
 P3 — PERFORMANCE BEFORE A REAL CROWD
      Tier clear (D18, PF1, EA12 done).
 
 P4 — FEATURES / POLISH
+     TG8  lower-priority test gaps, after TG2-TG7
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
      AX6  device pass: VoiceOver, TalkBack, max text size on the scorer flow.
           ANDROID HALF DONE 2026-11-20 on an emulator (TalkBack speech log +
@@ -503,6 +507,63 @@ BATCH 2 - P2: done 2027-01-01 (EA6, EA7, EA9, EA10, see completedFixes.txt)
 BATCH 3 - P1: done 2027-01-01 (EA8, EA11, see completedFixes.txt)
 
 BATCH 4 - P3/P4: done 2027-01-01 (EA12, EA13, EA14, see completedFixes.txt)
+
+## Test gaps plan (2027-01-01)
+From the evaluation of every test in the repo: 1,239 API tests, 1,175 front-end
+tests, 85 script tests and the full e2e run all pass, but e2e calls 69 of the
+API's 207 endpoints and no unit test sends two requests at once. Worked in
+order, one branch, commit and pull request per item, each merged only when its
+checks pass. A new test must be seen failing without its fix (or with the rule
+it guards removed) before it counts. Unit-test items TT4-TT11 stay in
+docs/TestingToDoList.txt; the ones an item below closes are named in it.
+
+[ ] TG1. SIMULTANEOUS REQUESTS (bugs found by trying them on real Postgres)
+        - Two syncs of the same new hole at once save it twice. Every later
+          sync from that team then answers 500, so does the staff scorecard,
+          and the leaderboard counts the hole twice (6 of 6 tries).
+        - Six golfers taking a team's last spot at once all got in (9 on a
+          team of 4, in 4 of 5 tries).
+        - With maxTeams 2, 6 to 8 teams got in when 8 registered at once.
+        Fix: one row per team and hole enforced by the database, with a
+        migration that first merges duplicates already stored; score writes
+        take turns per team; anything that fills a spot takes turns per event.
+        League scores have the same gap and get the same fix. Tests: an e2e
+        phase that sends the requests at the same moment. Also here: stop e2e
+        runs from contacting the real email service.
+[ ] TG2. ACCESS RULES
+        A one-off check found no way for one organization to reach another's
+        data, but nothing guards that. Add to e2e: every signed-in endpoint,
+        read from the API's own list so a new one is covered by default, called
+        (a) signed out, (b) by another organization with the first one's ids,
+        and (c) by event staff on organizer-only and Super Admin endpoints.
+[ ] TG3. EVENT-DAY FLOWS WITH NO TEST
+        e2e on Postgres for: running a live auction (next item, called amount,
+        award, end), the checkout desk, failed charges (retry, waive), shotgun
+        holes and tee times, editing the course, free agents and auto-pair,
+        team edit and a new invite link, challenges and their winners.
+[ ] TG4. BROWSER TESTS OF THE MAIN JOURNEYS
+        - A golfer registers, joins, scores a hole with no connection, and the
+          hole reaches the leaderboard when the connection returns.
+        - An organizer creates an event, checks golfers in and takes an
+          auction payment at the desk.
+        Today the browser half opens a few screens and no more.
+[ ] TG5. STRIPE (TT4, and the charging half of TT5)
+        The code builds Stripe's classes directly in 10 places, so no success
+        or failure path can be tested. Put them behind one injectable client,
+        then test paid, declined, needs-approval, refunded and Stripe-down.
+[ ] TG6. PHONE SESSION LOGIC (TT6)
+        session.tsx restores, syncs and merges scores with no unit test. Move
+        that sequence into a plain module and test it: restore, merge with a
+        desk correction, unsent holes kept, polling stops when it should.
+[ ] TG7. DEPLOYS
+        CI builds the API image only after a merge and never starts it. Start
+        it in CI against an empty database and one that is behind and holds
+        data, and check the rule that it refuses to start on a database that
+        is behind when migrations are off (D3a was checked by hand).
+[ ] TG8. LOWER PRIORITY
+        League substitutes, absences, head-to-head and PDFs (TT9); paid setup
+        requests; sending from the email builder; the block on private network
+        addresses when a logo is imported.
 
 ## Accessibility audit (2026-11-18)
 Code-level audit of apps/mobile, apps/admin, packages/ui and apps/web against
