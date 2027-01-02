@@ -30,6 +30,12 @@ public static class WriteTurn
     public static string LeagueScores(Guid roundId, Guid memberId) =>
         $"league-scores:{roundId:N}:{memberId:N}";
 
+    /// <summary>Anything that sells an auction lot: award, timer, End auction, buy-now.</summary>
+    public static string AuctionLot(Guid itemId) => $"auction-lot:{itemId:N}";
+
+    /// <summary>Counting raised hands in an event's live auction.</summary>
+    public static string RaisedHands(Guid eventId) => $"raised-hands:{eventId:N}";
+
     public static async Task<T> TakeTurnAsync<T>(
         this ApplicationDbContext db, string key, Func<Task<T>> work, CancellationToken ct = default)
     {

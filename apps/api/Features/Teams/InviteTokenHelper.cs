@@ -7,7 +7,12 @@ namespace GolfFundraiserPro.Api.Features.Teams;
 /// <summary>
 /// Pure HMAC-SHA256 invite-token helper — no DI, no DB, fully unit-testable.
 ///
-/// Format: base64url(teamId:expiresAtUnixSeconds).base64url(HMAC-SHA256)
+/// Format: base64url(teamId:expiresAtUnixSeconds:random).base64url(HMAC-SHA256)
+///
+/// The random part makes every link its own. Team links expire when the event
+/// starts, so without it a "new" link was the old one again and a leaked link
+/// could not be replaced. Links sent before it was added have two parts and
+/// still work.
 ///
 /// Tokens are self-verifying: the team ID and expiry are embedded in the
 /// payload so no DB lookup is needed to validate them.
@@ -36,7 +41,8 @@ public static class InviteTokenHelper
         // must match what Validate will read back out of the token.
         var expiresUnix = new DateTimeOffset(DateTime.SpecifyKind(expiresAtUtc, DateTimeKind.Utc)).ToUnixTimeSeconds();
         var expiresAt   = DateTimeOffset.FromUnixTimeSeconds(expiresUnix).UtcDateTime;
-        var payload     = $"{teamId}:{expiresUnix}";
+        var random      = Convert.ToHexString(RandomNumberGenerator.GetBytes(4));
+        var payload     = $"{teamId}:{expiresUnix}:{random}";   // whole token: 119 of the column's 128
 
         var keyBytes   = Encoding.UTF8.GetBytes(secret);
         var payBytes   = Encoding.UTF8.GetBytes(payload);
@@ -64,7 +70,7 @@ public static class InviteTokenHelper
             var payloadBytes = FromBase64Url(parts[0]);
             var payload      = Encoding.UTF8.GetString(payloadBytes);
             var payParts     = payload.Split(':');
-            if (payParts.Length != 2)
+            if (payParts.Length is not (2 or 3))
                 throw new ValidationException("Invalid invite token format.");
 
             var teamId       = Guid.Parse(payParts[0]);

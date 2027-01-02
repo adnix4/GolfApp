@@ -131,10 +131,17 @@ async function http(url, init) {
   return { status: res.status, json, text, headers: res.headers };
 }
 
-async function api(method, p, { body, token, expect = [200, 201, 204] } = {}) {
+// `golfer: true` sends from an address of its own, as a golfer registering at
+// home would; otherwise the whole run shares one address and its limits.
+let golfers = 0;
+async function api(method, p, { body, token, golfer, expect = [200, 201, 204] } = {}) {
   const r = await http(API + p, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      ...(golfer ? { 'X-Forwarded-For': `10.40.${Math.floor(++golfers / 250)}.${(golfers % 250) + 1}` } : {}),
+    },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!expect.includes(r.status)) {
@@ -559,7 +566,8 @@ async function setupScoringEvent(ctx, format, players) {
   if (!join.sessionToken) fail(`${format} join`, 'no sessionToken returned');
   const byName = Object.fromEntries((join.team?.players ?? []).map(p => [`${p.firstName} ${p.lastName}`, p.id]));
   return { eventId: ev.id, code: ev.eventCode, teamId: join.team?.id ?? team.id ?? team.teamId,
-           deviceId, sessionToken: join.sessionToken, playerIds: players.map(n => byName[n]), join };
+           deviceId, sessionToken: join.sessionToken, playerIds: players.map(n => byName[n]), join,
+           emails: players.map((_, i) => `e2e.${tag}.${i}@example.com`) };
 }
 
 function syncAs(e, scores, extra = {}) {
@@ -2130,9 +2138,10 @@ async function checkBidQuoteCharges(ctx) {
 }
 
 // Phases in their own files. They get what they need from here.
-const shared = { phase, pass, fail, dim: c.dim, http, api, API, setupScoringEvent, syncAs };
+const shared = { phase, pass, fail, dim: c.dim, http, api, API, setupScoringEvent, syncAs, sleep, E2E_PARS };
 const phaseSimultaneous = require('./e2e/simultaneous')(shared);
 const phaseAccess = require('./e2e/access')(shared);
+const phaseEventDay = require('./e2e/event-day')(shared);
 
 // ── main ──────────────────────────────────────────────────────────────────────
 (async () => {
@@ -2161,6 +2170,7 @@ const phaseAccess = require('./e2e/access')(shared);
       await phaseConflict(ctx);
       await phaseSimultaneous(ctx);
       await phaseAccess(ctx);
+      await phaseEventDay(ctx);
       await phaseSignalR(ctx);
       await phaseLeague(ctx);
       await phaseQrTransfer(ctx);

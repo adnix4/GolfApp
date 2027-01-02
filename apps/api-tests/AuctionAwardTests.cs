@@ -195,4 +195,43 @@ public class AuctionAwardTests
 
         Assert.Empty(offenders);
     }
+
+    [Fact]
+    public async Task Next_lot_visits_lots_that_share_a_display_order()
+    {
+        // The form starts every lot at 0, so sharing one is the usual case.
+        var (svc, db, orgId, first, playerId) = await SeedAsync();
+        var eventId = (await db.AuctionItems.SingleAsync()).EventId;
+        var second  = AddLiveItem(db, eventId);
+        var third   = AddLiveItem(db, eventId);
+        await db.SaveChangesAsync();
+        (await db.AuctionItems.SingleAsync(i => i.Id == first)).CreatedAt  = DateTime.UtcNow.AddMinutes(-3);
+        (await db.AuctionItems.SingleAsync(i => i.Id == second)).CreatedAt = DateTime.UtcNow.AddMinutes(-2);
+        await db.SaveChangesAsync();
+
+        await svc.StartSessionAsync(orgId, eventId, default);
+        Assert.Equal(first, (await svc.AdvanceItemAsync(orgId, eventId, default)).CurrentItemId);
+
+        // Selling the lot on stage must not lose the place in the list.
+        await svc.AwardItemAsync(orgId, first, new AwardRequest { PlayerId = playerId, AmountCents = 5_000 }, default);
+        Assert.Equal(second, (await svc.AdvanceItemAsync(orgId, eventId, default)).CurrentItemId);
+        Assert.Equal(third, (await svc.AdvanceItemAsync(orgId, eventId, default)).CurrentItemId);
+        Assert.Null((await svc.AdvanceItemAsync(orgId, eventId, default)).CurrentItemId);
+    }
+
+    [Fact]
+    public async Task A_failed_retry_stays_on_the_failed_list()
+    {
+        var (svc, db, orgId, itemId, playerId) = await SeedAsync();
+        var eventId = (await db.AuctionItems.SingleAsync()).EventId;
+        await svc.AwardItemAsync(orgId, itemId, new AwardRequest { PlayerId = playerId, AmountCents = 5_000 }, default);
+        var winner = await db.AuctionWinners.SingleAsync();
+        winner.ChargeStatus = ChargeStatus.Failed;
+        await db.SaveChangesAsync();
+
+        // No saved card, so the charge throws.
+        await Assert.ThrowsAsync<ValidationException>(() => svc.RechargeWinnerAsync(orgId, winner.Id, default));
+
+        Assert.Equal(winner.Id, Assert.Single(await svc.GetFailedChargesAsync(orgId, eventId, default)).WinnerId);
+    }
 }

@@ -682,3 +682,16 @@ TG2. ACCESS RULES (2027-01-01) — nothing guarded who may call what, and the ne
      one signed out, with the wrong role, and with another organization's ids
      in the address (alone and behind one's own event) and in the body, and the
      golfer routes with another golfer's session.
+TG3. EVENT-DAY FLOWS (2027-01-01) — none of them had a test, and five were
+     broken. "Next lot" skipped every lot sharing a display order, which the
+     form starts at 0, so a live auction went from the first lot to the end.
+     End auction tapped twice, or landing with the timer, sold each lot twice
+     and billed golfers double; two staff awarding one lot made two winners.
+     A lot is now sold once, holding the same lock bids take. Of 20 hands
+     raised together 3 were counted. A failed retry dropped the charge off the
+     failed list. "New invite link" handed back the old link, because both
+     expire at the event's start, so a leaked link could not be replaced;
+     links now have a random part, and links already sent still work. Tests:
+     e2e phase "Event-day flows" (live auction, End auction, the timer, the
+     checkout desk, failed charges, shotgun holes, tee times, course and team
+     edits, invite links, free agents, challenges), seen failing on each.

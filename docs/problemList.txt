@@ -28,14 +28,14 @@ P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
           before D3 goes public (see Follow-ups)
 
 P2 — CORRECTNESS THE ORGANIZER WILL HIT ON THE DAY
-     TG3-TG7  the rest of the test gaps, worked in order (see Test gaps plan)
+     TG4-TG7  the rest of the test gaps, worked in order (see Test gaps plan)
      Earlier items done (U5, D11, EA6, EA7, EA9, EA10, TG2).
 
 P3 — PERFORMANCE BEFORE A REAL CROWD
      Tier clear (D18, PF1, EA12 done).
 
 P4 — FEATURES / POLISH
-     TG8  lower-priority test gaps, after TG3-TG7
+     TG8  lower-priority test gaps, after TG4-TG7
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
      AX6  device pass: VoiceOver, TalkBack, max text size on the scorer flow.
           ANDROID HALF DONE 2026-11-20 on an emulator (TalkBack speech log +
@@ -84,7 +84,8 @@ entry it came from; the full reasoning is in git history for that entry.
 - "LOOK, THEN SAVE" TAKES A TURN (TG1). Code that counts or looks a row up and
   then adds one based on the answer goes through WriteTurn.TakeTurnAsync, and
   anything that must be unique also gets a unique index. Emails, Stripe and
-  live updates go after the turn, never inside it.
+  live updates go after the turn, never inside it. An auction lot is sold in
+  one place only, holding the row lock bids take (TG3).
 - EVERY ID IN A REQUEST IS CHECKED, NOT JUST THE FIRST (TG2). Owning the event
   doesn't make the team, golfer, sponsor or course named with it yours: look
   each up together with its event, season or organization. A new endpoint goes
@@ -523,11 +524,6 @@ checks pass. A new test must be seen failing without its fix (or with the rule
 it guards removed) before it counts. Unit-test items TT4-TT11 stay in
 docs/TestingToDoList.txt; the ones an item below closes are named in it.
 
-[ ] TG3. EVENT-DAY FLOWS WITH NO TEST
-        e2e on Postgres for: running a live auction (next item, called amount,
-        award, end), the checkout desk, failed charges (retry, waive), shotgun
-        holes and tee times, editing the course, free agents and auto-pair,
-        team edit and a new invite link, challenges and their winners.
 [ ] TG4. BROWSER TESTS OF THE MAIN JOURNEYS
         - A golfer registers, joins, scores a hole with no connection, and the
           hole reaches the leaderboard when the connection returns.
