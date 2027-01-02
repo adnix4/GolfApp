@@ -284,6 +284,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<Features.Orgs.OrgMembersService>(); // staff invites (D20)
 
         // Phase 4: Payments + Auction
+        services.AddSingleton<Features.Payments.StripeApi>();
         services.AddScoped<Features.Payments.PaymentsService>();
         services.AddScoped<Features.Auction.AuctionService>();
         services.AddScoped<Features.Auction.AuctionCheckoutService>();

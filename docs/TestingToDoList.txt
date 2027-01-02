@@ -45,9 +45,9 @@ Security-sensitive code with no unit tests
          EventStatusRules.cs. Safe to delete in a cleanup.
 
 Money paths
-[ ] TT4  Stripe wrapper: put the 10 direct Stripe SDK constructions behind an
-         injectable interface, then unit-test payment success/failure paths.
-[ ] TT5  AuctionService closing and charging gaps (42% of 833 lines).
+[x] TT4  Stripe wrapper: done as TG5 (2027-01-01), StripePaymentsTests.
+[x] TT5  AuctionService closing and charging: done as TG3 (closing, e2e) and
+         TG5 (charging), 2027-01-01.
 
 Orchestration
 [ ] TT6  Mobile session.tsx (389 lines): extract the pull/merge/poll

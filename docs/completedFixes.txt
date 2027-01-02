@@ -707,3 +707,16 @@ TG4. BROWSER JOURNEYS (2027-01-01) — the browser half opened a few screens and
      offline waited for the retry timer after the signal came back, 60 s in
      the test and up to 8 minutes after a run of failures; the phone now sends
      as soon as its network returns (0.3 s). Tests: scripts/e2e/journeys.js.
+TG5. STRIPE (2027-01-01) — every Stripe call now goes through one injectable
+     client (StripeApi), so tests can answer for Stripe (FakeStripe, in Stripe's
+     own format). That showed nine faults. Two desks charging one winner at
+     once charged the card twice, and so did trying again after Stripe's
+     answer was lost or while a slow charge was still with the bank. News of
+     an earlier decline reopened a line already paid. Stripe repeating a
+     message sent the receipt again. A replaced card kept the old customer, so
+     it could never be charged. A golfer could save a card another golfer had
+     entered, given its setup id. Retrying a refused card was a server error;
+     it now says what the bank said and what to do. And with Stripe
+     unreachable, a team registering was saved but shown an error. Tests:
+     StripePaymentsTests and the card half of SetupRequestServiceTests. Left
+     open: refunds made in Stripe are not recorded here (D24).

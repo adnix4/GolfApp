@@ -1300,21 +1300,8 @@ public class AuctionService
         if (winner.ChargeStatus != ChargeStatus.Failed)
             throw new ValidationException("Only failed charges can be re-attempted.");
 
-        winner.ChargeStatus = ChargeStatus.Pending;
-        await _db.SaveChangesAsync(ct);
-
-        try
-        {
-            await _payments.ChargeWinnerAsync(winnerId, ct);
-        }
-        catch
-        {
-            // Back on the failed list, or nobody would know to chase it. Saved
-            // even if the organizer closed the page while the card was tried.
-            winner.ChargeStatus = ChargeStatus.Failed;
-            await _db.SaveChangesAsync(CancellationToken.None);
-            throw;
-        }
+        // Stays Failed, and so on the failed list, until the card is charged.
+        await _payments.ChargeWinnerAsync(winnerId, ct);
     }
 
     public async Task WaiveChargeAsync(Guid orgId, Guid winnerId, CancellationToken ct)

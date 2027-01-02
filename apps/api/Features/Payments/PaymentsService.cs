@@ -10,15 +10,18 @@ public class PaymentsService
     private readonly ApplicationDbContext _db;
     private readonly IConfiguration _config;
     private readonly ILogger<PaymentsService> _logger;
+    private readonly StripeApi _stripe;
 
     public PaymentsService(
         ApplicationDbContext db,
         IConfiguration config,
-        ILogger<PaymentsService> logger)
+        ILogger<PaymentsService> logger,
+        StripeApi? stripe = null)
     {
         _db     = db;
         _config = config;
         _logger = logger;
+        _stripe = stripe ?? new StripeApi(config);
     }
 
     /// <summary>
@@ -86,7 +89,6 @@ public class PaymentsService
         if (!IsStripeConfigured)
             throw new Common.Middleware.ValidationException(
                 "Cards can't be saved for this event yet. Please pay by cash or check at the desk.");
-        StripeConfiguration.ApiKey = _config["STRIPE_SECRET_KEY"];
     }
 
     private async Task<string> CreateSetupIntentAtStripeAsync(Player player, CancellationToken ct)
@@ -101,8 +103,7 @@ public class PaymentsService
         }
         else
         {
-            var customerService = new CustomerService();
-            var customer = await customerService.CreateAsync(new CustomerCreateOptions
+            var customer = await _stripe.Customers.CreateAsync(new CustomerCreateOptions
             {
                 Email    = player.Email,
                 Name     = $"{player.FirstName} {player.LastName}",
@@ -113,8 +114,7 @@ public class PaymentsService
             await _db.SaveChangesAsync(ct);
         }
 
-        var setupService = new SetupIntentService();
-        var intent = await setupService.CreateAsync(new SetupIntentCreateOptions
+        var intent = await _stripe.SetupIntents.CreateAsync(new SetupIntentCreateOptions
         {
             Customer           = stripeCustomerId,
             PaymentMethodTypes = new List<string> { "card" },
@@ -176,12 +176,16 @@ public class PaymentsService
         PaymentMethod pm;
         try
         {
-            intent = await new SetupIntentService().GetAsync(setupIntentId, cancellationToken: ct);
+            intent = await _stripe.SetupIntents.GetAsync(setupIntentId, cancellationToken: ct);
 
             if (intent.Status != "succeeded")
                 throw new Common.Middleware.ValidationException($"SetupIntent status is '{intent.Status}', expected 'succeeded'.");
 
-            pm = await new PaymentMethodService().GetAsync(intent.PaymentMethodId, cancellationToken: ct);
+            // The id comes from the caller, and anyone's card could be behind it.
+            if (intent.Metadata is null || !intent.Metadata.TryGetValue("player_id", out var owner) || owner != playerId.ToString())
+                throw new Common.Middleware.ValidationException("This card setup could not be verified. Please enter the card again.");
+
+            pm = await _stripe.PaymentMethods.GetAsync(intent.PaymentMethodId, cancellationToken: ct);
         }
         catch (StripeException ex)
         {
@@ -206,6 +210,7 @@ public class PaymentsService
         }
         else
         {
+            existing.StripeCustomerId      = intent.CustomerId;
             existing.StripePaymentMethodId = pm.Id;
             existing.CardBrand             = pm.Card?.Brand;
             existing.CardLast4             = pm.Card?.Last4;
@@ -220,9 +225,16 @@ public class PaymentsService
     }
 
     /// <summary>
-    /// Charges an auction winner off-session using their saved card.
-    /// Creates a Stripe PaymentIntent with confirm:true, off_session:true.
+    /// Charges an auction winner off-session using their saved card, and records
+    /// the outcome on the line. Throws a ValidationException saying what to do
+    /// when the card isn't charged; the line is then Failed, and still owed.
     /// </summary>
+    /// <remarks>
+    /// Never bills a line twice. Two desks at once, or a retry after Stripe's
+    /// answer was lost, send the same idempotency key, and Stripe then repeats
+    /// its first answer instead of charging again. A refused attempt leaves its
+    /// intent id on the line, which makes the next attempt's key a new one.
+    /// </remarks>
     public async Task<string> ChargeWinnerAsync(
         Guid winnerId, CancellationToken ct = default)
     {
@@ -231,40 +243,88 @@ public class PaymentsService
             .FirstOrDefaultAsync(w => w.Id == winnerId, ct)
             ?? throw new Common.Middleware.NotFoundException("AuctionWinner", winnerId);
 
+        // The caller may have read this line before someone else settled it.
+        await _db.Entry(winner).ReloadAsync(ct);
+        if (IsSettled(winner)) return winner.StripePaymentIntentId ?? string.Empty;
+
         var sc = await _db.StripeCustomers.FirstOrDefaultAsync(s => s.PlayerId == winner.PlayerId, ct)
             ?? throw new Common.Middleware.ValidationException("Player has no saved payment method.");
 
-        StripeConfiguration.ApiKey = _config["STRIPE_SECRET_KEY"]
-            ?? throw new InvalidOperationException("STRIPE_SECRET_KEY not configured");
-
-        var piService = new PaymentIntentService();
-        var pi = await piService.CreateAsync(new PaymentIntentCreateOptions
+        // From here the work finishes even if the page that asked is closed: the
+        // card may be charged, and that has to be written down.
+        PaymentIntent pi;
+        try
         {
-            Amount              = winner.AmountCents,
-            Currency            = "usd",
-            Customer            = sc.StripeCustomerId,
-            PaymentMethod       = sc.StripePaymentMethodId,
-            Confirm             = true,
-            OffSession          = true,
-            Metadata            = new Dictionary<string, string>
+            // An earlier attempt may have gone through, or still be with the bank.
+            if (winner.StripePaymentIntentId is { } earlierId)
             {
-                ["winner_id"]        = winnerId.ToString(),
-                ["auction_item_id"]  = winner.AuctionItemId.ToString(),
-                ["player_id"]        = winner.PlayerId.ToString(),
+                var earlier = await _stripe.PaymentIntents.GetAsync(earlierId, cancellationToken: CancellationToken.None);
+                if (earlier.Status == "succeeded")
+                {
+                    await RecordChargeAsync(winner, earlier.Id, Domain.Enums.ChargeStatus.Succeeded);
+                    return earlier.Id;
+                }
+                if (earlier.Status == "processing")
+                    throw new Common.Middleware.ValidationException(
+                        "The bank is still working on the last charge. Check again in a few minutes.");
             }
+
+            pi = await _stripe.PaymentIntents.CreateAsync(new PaymentIntentCreateOptions
+            {
+                Amount              = winner.AmountCents,
+                Currency            = "usd",
+                Customer            = sc.StripeCustomerId,
+                PaymentMethod       = sc.StripePaymentMethodId,
+                Confirm             = true,
+                OffSession          = true,
+                Metadata            = new Dictionary<string, string>
+                {
+                    ["winner_id"]        = winnerId.ToString(),
+                    ["auction_item_id"]  = winner.AuctionItemId.ToString(),
+                    ["player_id"]        = winner.PlayerId.ToString(),
+                }
+            }, new RequestOptions
+            {
+                IdempotencyKey = $"winner-{winnerId:N}-{winner.StripePaymentIntentId ?? "first"}-{sc.StripePaymentMethodId}",
+            }, CancellationToken.None);
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogWarning(ex, "Auction winner {WinnerId} was not charged", winnerId);
+            await RecordChargeAsync(winner, ex.StripeError?.PaymentIntent?.Id, Domain.Enums.ChargeStatus.Failed);
+            throw new Common.Middleware.ValidationException(NotCharged(ex));
+        }
+
+        await RecordChargeAsync(winner, pi.Id, pi.Status switch
+        {
+            "succeeded" => Domain.Enums.ChargeStatus.Succeeded,
+            "requires_action" or "requires_payment_method" => Domain.Enums.ChargeStatus.Failed,
+            _ => winner.ChargeStatus,   // still processing: the webhook will say
         });
-
-        winner.StripePaymentIntentId = pi.Id;
-
-        if (pi.Status == "succeeded")
-            winner.ChargeStatus = Domain.Enums.ChargeStatus.Succeeded;
-        else if (pi.Status == "requires_action")
-            winner.ChargeStatus = Domain.Enums.ChargeStatus.Failed;
-
-        await _db.SaveChangesAsync(ct);
-
         return pi.Id;
     }
+
+    /// <summary>A failure never replaces a payment that landed in the meantime.</summary>
+    private async Task RecordChargeAsync(AuctionWinner winner, string? intentId, Domain.Enums.ChargeStatus outcome)
+    {
+        await _db.Entry(winner).ReloadAsync(CancellationToken.None);
+        if (IsSettled(winner)) return;
+        winner.StripePaymentIntentId = intentId ?? winner.StripePaymentIntentId;
+        winner.ChargeStatus          = outcome;
+        await _db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>Nothing more is owed on the line: paid, or waived by the organizer.</summary>
+    internal static bool IsSettled(AuctionWinner w) =>
+        w.ChargeStatus is Domain.Enums.ChargeStatus.Succeeded or Domain.Enums.ChargeStatus.Waived;
+
+    private static string NotCharged(StripeException ex) => ex.StripeError switch
+    {
+        { Code: "authentication_required" } =>
+            "The bank wants the cardholder to approve this payment, which can't be done here. Take another card, cash or check.",
+        { Type: "card_error" } => $"The card was not charged: it was declined. ({ex.StripeError.Message}) Take another card, cash or check.",
+        _ => "The card could not be charged right now. Please try again, or take cash or check.",
+    };
 
     /// <summary>
     /// Creates a Stripe PaymentIntent covering the per-golfer entry fee for one or
@@ -281,14 +341,10 @@ public class PaymentsService
         var payer = await _db.Players.FirstOrDefaultAsync(p => p.Id == playerIds[0], ct)
             ?? throw new Common.Middleware.NotFoundException("Player", playerIds[0]);
 
-        StripeConfiguration.ApiKey = _config["STRIPE_SECRET_KEY"]
-            ?? throw new InvalidOperationException("STRIPE_SECRET_KEY not configured");
-
         // Ensure Stripe customer exists for the payer
         if (string.IsNullOrEmpty(payer.StripeCustomerId))
         {
-            var customerService = new CustomerService();
-            var customer = await customerService.CreateAsync(new CustomerCreateOptions
+            var customer = await _stripe.Customers.CreateAsync(new CustomerCreateOptions
             {
                 Email    = payer.Email,
                 Name     = $"{payer.FirstName} {payer.LastName}",
@@ -298,8 +354,7 @@ public class PaymentsService
             await _db.SaveChangesAsync(ct);
         }
 
-        var piService = new PaymentIntentService();
-        var pi = await piService.CreateAsync(new PaymentIntentCreateOptions
+        var pi = await _stripe.PaymentIntents.CreateAsync(new PaymentIntentCreateOptions
         {
             Amount             = feePerPlayerCents * playerIds.Count,
             Currency           = "usd",
@@ -363,13 +418,10 @@ public class PaymentsService
     /// </summary>
     public async Task<bool> ConfirmEntryFeeAsync(string paymentIntentId, CancellationToken ct = default)
     {
-        StripeConfiguration.ApiKey = _config["STRIPE_SECRET_KEY"]
-            ?? throw new InvalidOperationException("STRIPE_SECRET_KEY not configured");
-
         PaymentIntent pi;
         try
         {
-            pi = await new PaymentIntentService().GetAsync(paymentIntentId, cancellationToken: ct);
+            pi = await _stripe.PaymentIntents.GetAsync(paymentIntentId, cancellationToken: ct);
         }
         catch (StripeException ex)
         {
@@ -414,11 +466,9 @@ public class PaymentsService
         if (!IsUsableStripeKey(apiKey))
             throw new Common.Middleware.ValidationException("Online donations are not available for this event.");
 
-        StripeConfiguration.ApiKey = apiKey;
-
         try
         {
-            var pi = await new PaymentIntentService().CreateAsync(new PaymentIntentCreateOptions
+            var pi = await _stripe.PaymentIntents.CreateAsync(new PaymentIntentCreateOptions
             {
                 Amount             = donation.AmountCents,
                 Currency           = "usd",
@@ -490,13 +540,10 @@ public class PaymentsService
     /// </summary>
     public async Task<bool> ConfirmDonationAsync(string paymentIntentId, CancellationToken ct = default)
     {
-        StripeConfiguration.ApiKey = _config["STRIPE_SECRET_KEY"]
-            ?? throw new InvalidOperationException("STRIPE_SECRET_KEY not configured");
-
         PaymentIntent pi;
         try
         {
-            pi = await new PaymentIntentService().GetAsync(paymentIntentId, cancellationToken: ct);
+            pi = await _stripe.PaymentIntents.GetAsync(paymentIntentId, cancellationToken: ct);
         }
         catch (StripeException ex)
         {
