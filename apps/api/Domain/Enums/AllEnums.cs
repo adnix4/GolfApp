@@ -516,6 +516,9 @@ public enum EmailTriggerType
     /// <summary>Phase 5: sent when a player's handicap index is recalculated after a round.</summary>
     HandicapUpdate,
 
+    /// <summary>Sent to each golfer in a league round's groups when its pairings are locked.</summary>
+    PairingsReady,
+
     /// <summary>Sent to the previous high bidder when they are outbid on a silent auction item.</summary>
     OutbidNotice,
 

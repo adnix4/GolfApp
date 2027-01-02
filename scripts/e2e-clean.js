@@ -410,6 +410,8 @@ async function phaseBoot() {
     // would email each one. A space counts as set, so .env.local can't fill it
     // in, and the API reads it as "email is not set up" (as on a CI runner).
     SENDGRID_API_KEY: ' ',
+    SUPER_ADMIN_EMAIL: SUPER_ADMIN.email,
+    SUPER_ADMIN_PASSWORD: SUPER_ADMIN.password,
     // Lets a phase act as many callers (X-Forwarded-For). Requests without the
     // header still all come from one address, which phaseVenueNat relies on.
     TRUST_FORWARDED_HEADERS: 'true',
@@ -2160,11 +2162,14 @@ async function checkBidQuoteCharges(ctx) {
 }
 
 // Phases in their own files. They get what they need from here.
+// The API creates this account at start, in the throwaway database only.
+const SUPER_ADMIN = { email: 'e2e.super@example.com', password: 'E2eSuper!2026#pw' };
 const shared = { phase, pass, fail, dim: c.dim, http, api, API, setupScoringEvent, syncAs, sleep, E2E_PARS,
-  watchedPage, sees, press, WEB };
+  watchedPage, sees, press, WEB, superAdmin: SUPER_ADMIN };
 const phaseSimultaneous = require('./e2e/simultaneous')(shared);
 const phaseAccess = require('./e2e/access')(shared);
 const phaseEventDay = require('./e2e/event-day')(shared);
+const phaseBackOffice = require('./e2e/back-office')(shared);
 const journeys = require('./e2e/journeys')(shared);
 
 // ── main ──────────────────────────────────────────────────────────────────────
@@ -2197,6 +2202,7 @@ const journeys = require('./e2e/journeys')(shared);
       await phaseEventDay(ctx);
       await phaseSignalR(ctx);
       await phaseLeague(ctx);
+      await phaseBackOffice(ctx);
       await phaseQrTransfer(ctx);
       await phaseCheckinQr(ctx);
       await phaseAccounts(ctx);

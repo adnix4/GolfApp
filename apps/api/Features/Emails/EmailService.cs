@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using SendGrid;
 using SendGrid.Helpers.Mail;
@@ -143,7 +144,7 @@ public class EmailService
         }
 
         var subject  = ApplyTokens(template.Subject, dynamicData);
-        var htmlBody = ApplyTokens(template.HtmlBody, dynamicData);
+        var htmlBody = ApplyTokensToHtml(template.HtmlBody, dynamicData);
 
         await SendRawAsync(toEmail, toName, subject, htmlBody, ct);
     }
@@ -174,7 +175,7 @@ public class EmailService
         try
         {
             var subject  = ApplyTokens(template.Subject, sampleData);
-            var htmlBody = ApplyTokens(template.HtmlBody, sampleData);
+            var htmlBody = ApplyTokensToHtml(template.HtmlBody, sampleData);
             await SendRawAsync(request.ToEmail, "Test User", subject, htmlBody, ct);
             return new SendTestEmailResponse { Success = true, Message = $"Test email sent to {request.ToEmail}." };
         }
@@ -213,7 +214,7 @@ public class EmailService
         var fromEmail = _config["SENDGRID_FROM_EMAIL"] ?? "noreply@golffundraiser.pro";
         var fromName  = _config["SENDGRID_FROM_NAME"]  ?? "Golf Fundraiser Pro";
 
-        var client  = new SendGridClient(apiKey);
+        var client  = CreateClient(apiKey);
         var from    = new EmailAddress(fromEmail, fromName);
         var to      = new EmailAddress(toEmail, toName);
         var message = MailHelper.CreateSingleEmail(from, to, subject, null, htmlBody);
@@ -232,12 +233,19 @@ public class EmailService
         _logger.LogInformation("Email '{Subject}' sent to {Email}", subject, toEmail);
     }
 
+    /// <summary>The unit tests answer as SendGrid here.</summary>
+    protected virtual ISendGridClient CreateClient(string apiKey) => new SendGridClient(apiKey);
+
     internal static string ApplyTokens(string template, Dictionary<string, string> data)
     {
         foreach (var (key, value) in data)
             template = template.Replace($"{{{{{key}}}}}", value, StringComparison.OrdinalIgnoreCase);
         return template;
     }
+
+    /// <summary>For a body: names come from people, so they go in as text, never as markup.</summary>
+    internal static string ApplyTokensToHtml(string template, Dictionary<string, string> data) =>
+        ApplyTokens(template, data.ToDictionary(kv => kv.Key, kv => WebUtility.HtmlEncode(kv.Value)));
 
     private static EmailTemplateResponse MapToResponse(EmailTemplate t) => new()
     {
