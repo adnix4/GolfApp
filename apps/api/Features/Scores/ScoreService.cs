@@ -621,7 +621,6 @@ public class ScoreService
         HoleNumber    = s.HoleNumber,
         GrossScore    = s.GrossScore,
         Putts         = s.Putts,
-        DeviceId      = s.DeviceId,
         SubmittedAt   = s.SubmittedAt,
         SyncedAt      = s.SyncedAt,
         Source        = s.Source.ToString(),

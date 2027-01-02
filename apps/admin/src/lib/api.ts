@@ -506,7 +506,7 @@ export interface Player {
 export interface Score {
   id: string; eventId: string; teamId: string; teamName: string;
   holeNumber: number; grossScore: number; putts: number | null;
-  deviceId: string; submittedAt: string; source: string; isConflicted: boolean;
+  submittedAt: string; source: string; isConflicted: boolean;
   proposedScore: number | null;
 }
 

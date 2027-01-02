@@ -319,7 +319,6 @@ export interface ScoreDTO {
    * recorded the split, a plain total when it was typed on the admin scorecard.
    */
   playerShots: Record<UUID, number | { drive: number; approach: number; putt: number }> | null;
-  deviceId:    string;
   submittedAt: ISOTimestamp;
   syncedAt:    ISOTimestamp | null;
   source:      ScoreSource;

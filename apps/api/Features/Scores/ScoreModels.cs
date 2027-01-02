@@ -110,7 +110,6 @@ public record ScoreResponse
     public short    HoleNumber   { get; init; }
     public short    GrossScore   { get; init; }
     public short?   Putts        { get; init; }
-    public string   DeviceId     { get; init; } = string.Empty;
     public DateTime SubmittedAt  { get; init; }
     public DateTime? SyncedAt   { get; init; }
     public string   Source       { get; init; } = string.Empty;
