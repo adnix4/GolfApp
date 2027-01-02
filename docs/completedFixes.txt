@@ -669,3 +669,16 @@ TG1. SIMULTANEOUS REQUESTS (2027-01-01) — "look, then save" broke when two
      requests" and doubled league scores, each seen failing with the turns
      switched off; the merge was checked once by hand on a database holding
      duplicates. E2e runs no longer contact the real email service.
+TG2. ACCESS RULES (2027-01-01) — nothing guarded who may call what, and the new
+     check found that seven requests looked at the event or season being yours
+     and then trusted a second id. Any organizer could read any team's golfers
+     (names, emails, phones; team ids are on public leaderboards) or any
+     golfer's checkout through an event of their own; a league's handicap
+     history could be read, and another organization's golfer, flight, member,
+     course or challenge sponsor attached to one's own records. Each id is now
+     checked against the event, season or organization. Tests: every endpoint's
+     access is written in apps/api-tests/Fixtures/endpoint-access.txt, which a
+     unit test keeps equal to the code; the e2e phase "Access rules" calls each
+     one signed out, with the wrong role, and with another organization's ids
+     in the address (alone and behind one's own event) and in the body, and the
+     golfer routes with another golfer's session.

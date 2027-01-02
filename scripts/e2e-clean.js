@@ -2132,6 +2132,7 @@ async function checkBidQuoteCharges(ctx) {
 // Phases in their own files. They get what they need from here.
 const shared = { phase, pass, fail, dim: c.dim, http, api, API, setupScoringEvent, syncAs };
 const phaseSimultaneous = require('./e2e/simultaneous')(shared);
+const phaseAccess = require('./e2e/access')(shared);
 
 // ── main ──────────────────────────────────────────────────────────────────────
 (async () => {
@@ -2159,6 +2160,7 @@ const phaseSimultaneous = require('./e2e/simultaneous')(shared);
       await phaseFormats(ctx);
       await phaseConflict(ctx);
       await phaseSimultaneous(ctx);
+      await phaseAccess(ctx);
       await phaseSignalR(ctx);
       await phaseLeague(ctx);
       await phaseQrTransfer(ctx);

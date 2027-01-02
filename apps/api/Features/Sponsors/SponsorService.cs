@@ -243,6 +243,11 @@ public class SponsorService
     {
         var challenge = await GetChallengeAsync(orgId, eventId, challengeId, ct);
 
+        // As on create: a sponsor of this event, not any organization's (TG2).
+        if (request.SponsorId.HasValue
+            && !await _db.Sponsors.AnyAsync(s => s.Id == request.SponsorId.Value && s.EventId == eventId, ct))
+            throw new NotFoundException("Sponsor", request.SponsorId.Value);
+
         if (request.HoleNumber.HasValue)          challenge.HoleNumber          = request.HoleNumber;
         if (request.ChallengeType.HasValue)       challenge.ChallengeType        = request.ChallengeType.Value;
         if (request.Description      is not null) challenge.Description          = request.Description;

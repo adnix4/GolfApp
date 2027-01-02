@@ -28,14 +28,14 @@ P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
           before D3 goes public (see Follow-ups)
 
 P2 — CORRECTNESS THE ORGANIZER WILL HIT ON THE DAY
-     TG2-TG7  the rest of the test gaps, worked in order (see Test gaps plan)
-     Earlier items done (U5, D11, EA6, EA7, EA9, EA10).
+     TG3-TG7  the rest of the test gaps, worked in order (see Test gaps plan)
+     Earlier items done (U5, D11, EA6, EA7, EA9, EA10, TG2).
 
 P3 — PERFORMANCE BEFORE A REAL CROWD
      Tier clear (D18, PF1, EA12 done).
 
 P4 — FEATURES / POLISH
-     TG8  lower-priority test gaps, after TG2-TG7
+     TG8  lower-priority test gaps, after TG3-TG7
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
      AX6  device pass: VoiceOver, TalkBack, max text size on the scorer flow.
           ANDROID HALF DONE 2026-11-20 on an emulator (TalkBack speech log +
@@ -85,6 +85,10 @@ entry it came from; the full reasoning is in git history for that entry.
   then adds one based on the answer goes through WriteTurn.TakeTurnAsync, and
   anything that must be unique also gets a unique index. Emails, Stripe and
   live updates go after the turn, never inside it.
+- EVERY ID IN A REQUEST IS CHECKED, NOT JUST THE FIRST (TG2). Owning the event
+  doesn't make the team, golfer, sponsor or course named with it yours: look
+  each up together with its event, season or organization. A new endpoint goes
+  in endpoint-access.txt, and the e2e sweep then tries it.
 - /health DOES NOT PROBE DB OR REDIS (D2). It answers "the process is up", not
   "the API can serve". If D6 wants dependency health, that is a new task.
 - TESTING THE PRODUCTION STARTUP GUARDS: `dotnet run` applies
@@ -519,12 +523,6 @@ checks pass. A new test must be seen failing without its fix (or with the rule
 it guards removed) before it counts. Unit-test items TT4-TT11 stay in
 docs/TestingToDoList.txt; the ones an item below closes are named in it.
 
-[ ] TG2. ACCESS RULES
-        A one-off check found no way for one organization to reach another's
-        data, but nothing guards that. Add to e2e: every signed-in endpoint,
-        read from the API's own list so a new one is covered by default, called
-        (a) signed out, (b) by another organization with the first one's ids,
-        and (c) by event staff on organizer-only and Super Admin endpoints.
 [ ] TG3. EVENT-DAY FLOWS WITH NO TEST
         e2e on Postgres for: running a live auction (next item, called amount,
         award, end), the checkout desk, failed charges (retry, waive), shotgun
