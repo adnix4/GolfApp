@@ -24,8 +24,8 @@ const PG = 'gfp-postgres', REDIS = 'gfp-redis';
 const EMPTY = 'gfp_image_empty', OLD = 'gfp_image_old';
 /** The organizer in scripts/fixtures/old-database.sql. */
 const OLIVE = { email: 'organizer@example.com', password: 'OldEvent!2026#pw' };
-/** Duplicate scores in the fixture, which Phase25 merges. Every other row must survive. */
-const MERGED = { scores: 2, league_scores: 1 };
+/** Duplicates in the fixture, which Phase25 (scores) and Phase26 (templates) merge. Every other row must survive. */
+const MERGED = { scores: 2, league_scores: 1, email_templates: 1 };
 
 const docker = (...args) => execFileSync('docker', args, { cwd: ROOT, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
 const sleep  = ms => new Promise(r => setTimeout(r, ms));
@@ -167,6 +167,9 @@ async function oldDatabase() {
     holes === '1|3|f|-\n2|5|t|6', holes);
   const gus = psql(OLD, `SELECT count(*), max(gross_score) FROM league_scores s JOIN league_members m ON m.id = s.member_id WHERE m.first_name = 'Gus' AND hole_number = 1`);
   check('a league score stored twice keeps the last one', gus === '1|9', gus);
+
+  const email = psql(OLD, `SELECT subject, message FROM email_templates`);
+  check('a saved HTML email keeps its words as text', email === 'Your score|Hi {{FIRST_NAME}}\n\nGross {{GROSS_SCORE}}\nWell played', email);
 
   const token = (await call(id, 'POST', '/auth/login', { body: OLIVE })).json?.accessToken;
   check('the organizer can still sign in', !!token);

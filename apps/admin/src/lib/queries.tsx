@@ -13,10 +13,10 @@
  * eventKeys.leaderboard(id)) instead of patching local state.
  */
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
 import {
-  eventsApi, teamsApi, playersApi, challengesApi, awardsApi, sponsorsApi, auctionApi, checkoutApi, emailBuilderApi, leagueApi, superAdminApi, scoresApi, defaultsApi, setupRequestsApi,
+  eventsApi, teamsApi, playersApi, challengesApi, awardsApi, sponsorsApi, auctionApi, checkoutApi, emailBuilderApi, leagueApi, leagueEmailsApi, superAdminApi, scoresApi, defaultsApi, setupRequestsApi,
   type LeaderboardEntry, type IndividualLeaderboardEntry, type Team, type Player,
   type HoleChallenge, type AwardsResponse, type Sponsor, type AuctionItem, type AuctionSession,
   type FundraisingTotals, type FailedCharge, type CheckoutDeskRow, type EmailBuilderData,
@@ -62,6 +62,9 @@ export const eventKeys = {
 /** Lists above any one event, keyed outside ['event', id]. */
 export const orgKeys = {
   events: ['events'] as const,
+  leagueEmails: ['league-emails'] as const,
+  leagueEmailPreview: (trigger: string, subject: string, message: string) =>
+    ['league-emails', 'preview', trigger, subject, message] as const,
 };
 
 /**
@@ -297,6 +300,22 @@ export function useSeasonList(leagueId: string) {
     queryKey: leagueKeys.seasons(leagueId),
     queryFn:  () => leagueApi.getSeasons(leagueId),
     enabled:  !!leagueId,
+  });
+}
+
+/** The emails league golfers get, in this org's wording. */
+export function useLeagueEmails() {
+  return useQuery({ queryKey: orgKeys.leagueEmails, queryFn: () => leagueEmailsApi.list() });
+}
+
+/** A draft as it would arrive. Keeps the last preview on screen while the next one loads. */
+export function useLeagueEmailPreview(trigger: string, subject: string, message: string) {
+  return useQuery({
+    queryKey: orgKeys.leagueEmailPreview(trigger, subject, message),
+    queryFn:  () => leagueEmailsApi.preview(trigger, { subject, message }),
+    enabled:  !!trigger && !!subject.trim() && !!message.trim(),
+    placeholderData: keepPreviousData,
+    retry:    false,
   });
 }
 

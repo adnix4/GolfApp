@@ -484,8 +484,8 @@ public enum MemberStatus
 /// <summary>
 /// The trigger event that causes an email template to be sent.
 /// Maps to the email_templates.trigger_type column. See spec Foundation §4.1.
-/// Phase 5 additions are marked — their templates exist in the DB from Phase 1
-/// but are only triggered once the league engine is deployed.
+/// Only the league emails (RoundResult, HandicapUpdate, PairingsReady) are sent
+/// from a template; see Features/Emails/EmailTemplates.cs.
 /// </summary>
 public enum EmailTriggerType
 {

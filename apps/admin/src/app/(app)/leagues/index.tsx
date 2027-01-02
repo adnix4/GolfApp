@@ -3,7 +3,7 @@ import {
   View, Text, FlatList, Pressable, TextInput, StyleSheet,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useTheme, useClasses, AsyncSection, FormModal, PrimaryButton, MoneyInput, Heading } from '@gfp/ui';
+import { useTheme, useClasses, AsyncSection, FormModal, PrimaryButton, SecondaryButton, MoneyInput, Heading } from '@gfp/ui';
 import { checkNumber, dollarsToCents, centsToDollarsInput, NUMBER_LIMITS } from '@gfp/shared-types';
 import { useQueryClient } from '@tanstack/react-query';
 import { leagueApi, setupRequestsApi, BUILT_IN_DEFAULTS, type PlatformDefaults } from '@/lib/api';
@@ -128,11 +128,18 @@ export default function LeaguesScreen() {
       {/* Header */}
       <View style={[styles.header, { borderBottomColor: theme.colors.accent }]}>
         <Heading level={1} style={[styles.title, { color: theme.colors.primary }]}>Leagues</Heading>
-        <PrimaryButton
-          label="+ New League"
-          size="sm"
-          onPress={() => setShowCreate(true)}
-        />
+        <View style={styles.headerActions}>
+          <SecondaryButton
+            label="League Emails"
+            size="sm"
+            onPress={() => router.push('/(app)/leagues/emails' as never)}
+          />
+          <PrimaryButton
+            label="+ New League"
+            size="sm"
+            onPress={() => setShowCreate(true)}
+          />
+        </View>
       </View>
 
       <SetupServiceBar kind="League" />
@@ -272,7 +279,8 @@ const styles = StyleSheet.create({
   setupNote: { borderWidth: 1, borderRadius: radius.md, padding: spacing[3], marginBottom: spacing[3], fontSize: fontSize.sm, fontWeight: '600' },
   root:         { flex: 1 },
   formError:    { fontSize: fontSize.xs, marginTop: spacing[3] },
-  header:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing[5], borderBottomWidth: 1 },
+  header:       { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], alignItems: 'center', justifyContent: 'space-between', padding: spacing[5], borderBottomWidth: 1 },
+  headerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   title:        { fontSize: fontSize.title, fontWeight: '700' },
   list:         { padding: spacing[3] },
   card:         { borderRadius: radius.lg, padding: spacing[4], borderWidth: 1, marginBottom: spacing[2] },

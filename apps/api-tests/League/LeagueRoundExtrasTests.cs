@@ -79,9 +79,9 @@ public class LeagueRoundExtrasTests
         public Task<List<PairingGroupResponse>> Pair(Guid round, int size = 2) =>
             Svc.GeneratePairingsAsync(Org, League, Id, round, size, default);
 
-        public void Template(EmailTriggerType trigger, string subject, string body)
+        public void Template(EmailTriggerType trigger, string subject, string body, bool active = true)
         {
-            Db.EmailTemplates.Add(new EmailTemplate { Id = Guid.NewGuid(), OrgId = Org, TriggerType = trigger, Subject = subject, HtmlBody = body, IsActive = true });
+            Db.EmailTemplates.Add(new EmailTemplate { Id = Guid.NewGuid(), OrgId = Org, TriggerType = trigger, Subject = subject, Message = body, IsActive = active });
             Db.SaveChanges();
         }
 
@@ -110,6 +110,7 @@ public class LeagueRoundExtrasTests
                 new SkinsCalculator(db), new PairingEngine(db), services.GetRequiredService<IServiceScopeFactory>(),
                 NullLogger<LeagueService>.Instance),
         };
+        db.Organizations.Add(new Organization { Id = s.Org, Name = "Club", Slug = "club" });
         db.Leagues.Add(new GolfFundraiserPro.Api.Domain.Entities.League { Id = s.League, OrgId = s.Org, Name = "L", Format = format, HandicapCap = 36 });
         db.Seasons.Add(new GolfFundraiserPro.Api.Domain.Entities.Season { Id = s.Id, LeagueId = s.League, Name = "Spring" });
         db.SaveChanges();
@@ -308,8 +309,33 @@ public class LeagueRoundExtrasTests
         Assert.Equal(
             [("chris.ames@example.com", "Round 2", "1:05 PM Hole 10 with Chris"),
              ("chris.birch@example.com", "Round 2", "1:05 PM Hole 10 with Chris"),
-             ("dee.golfer@example.com", "Round 2", "TBD see sheet with solo")],
-            (await s.Mails(3)).Select(m => (m.To, m.Subject, m.Html)));
+             ("dee.golfer@example.com", "Round 2", "TBD TBD with no one else yet")],
+            (await s.Mails(3)).Select(m => (m.To, m.Subject, m.Text!)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_league_that_wrote_no_templates_gets_the_built_in_wording_unless_it_is_switched_off(bool resultsOff)
+    {
+        var s = Build();
+        if (resultsOff) s.Template(EmailTriggerType.RoundResult, "x", "x", active: false);
+        var round = s.Round();
+        var ann = s.Member("Ann", hcp: 0);
+
+        await s.Svc.SavePairingsAsync(s.Org, s.League, s.Id, round, new SavePairingsRequest { Lock = true, Groups = [new() { MemberIds = [ann] }] }, default);
+        Assert.Equal("Round 1 pairings: L", Assert.Single(await s.Mails(1)).Subject);
+
+        await s.Svc.OpenScoringAsync(s.Org, s.League, s.Id, round, default);
+        for (short h = 1; h <= 18; h++)
+            await s.Svc.SubmitScoreAsync(s.Org, s.League, s.Id, round, new SubmitLeagueScoreRequest { MemberId = ann, HoleNumber = h, GrossScore = 5 }, default);
+        await s.Svc.CloseRoundAsync(s.Org, s.League, s.Id, round, 0, default);
+
+        // Results go out before handicaps, so once the handicap email is here so is any result.
+        var subjects = (await s.Mails(resultsOff ? 2 : 3)).Select(m => m.Subject).ToList();
+        Assert.Contains(subjects, x => x.StartsWith("Your L handicap is now "));
+        Assert.Equal(!resultsOff, subjects.Contains("Your L round on May 1, 2027"));
+        Assert.DoesNotContain("{{", string.Concat(s.Wire.Mails.Select(m => m.Subject + m.Html)));
     }
 
     [Fact]
@@ -329,7 +355,7 @@ public class LeagueRoundExtrasTests
 
         var mails = await s.Mails(4);
         Assert.Equal(["abe.golfer@example.com", "abe.golfer@example.com", "bea.golfer@example.com", "bea.golfer@example.com"], mails.Select(m => m.To));
-        Assert.Equal(2, mails.Count(m => (m.Subject, m.Html) == ("May 1, 2027", "90/90/18")));
-        Assert.Equal(2, mails.Count(m => m.Subject == "Handicap" && m.Html.StartsWith("0.0 to ")));
+        Assert.Equal(2, mails.Count(m => (m.Subject, m.Text) == ("May 1, 2027", "90/90/18")));
+        Assert.Equal(2, mails.Count(m => m.Subject == "Handicap" && m.Text!.StartsWith("0.0 to ")));
     }
 }

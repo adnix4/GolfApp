@@ -15,44 +15,43 @@ namespace WebAPI.Tests.Services;
 /// </summary>
 public class EmailSendingTests
 {
-    private static readonly Dictionary<string, string> Ava = new() { ["FIRST_NAME"] = "Ava <b>& Co</b>" };
+    private static (EmailService Svc, FakeSendGrid Wire, Guid Org) Templates()
+    {
+        var db = InMemoryDbFactory.Create();
+        var org = Guid.NewGuid();
+        db.Organizations.Add(new Organization { Id = org, Name = "Boosters", Slug = "boosters" });
+        db.SaveChanges();
+        var wire = new FakeSendGrid();
+        return (wire.Service(db), wire, org);
+    }
 
     [Fact]
     public async Task A_template_goes_out_from_the_configured_sender_with_names_as_plain_text()
     {
-        var db = InMemoryDbFactory.Create();
-        var wire = new FakeSendGrid();
-        var svc = wire.Service(db);
-        var org = Guid.NewGuid();
-        await svc.UpsertTemplateAsync(org, new UpsertEmailTemplateRequest
-        {
-            TriggerType = EmailTriggerType.RoundResult, Subject = "Hi {{FIRST_NAME}}",
-            HtmlBody = "<p>{{FIRST_NAME}}</p>", IsActive = true,
-        });
+        var (svc, wire, org) = Templates();
+        await svc.SaveTemplateAsync(org, EmailTriggerType.RoundResult, new() { Subject = "Hi {{FIRST_NAME}}", Message = "{{FIRST_NAME}}, from {{ORG_NAME}}" });
 
-        await svc.SendAsync(org, EmailTriggerType.RoundResult, "ava@example.com", "Ava", Ava);
+        var email = await svc.PrepareAsync(org, EmailTriggerType.RoundResult);
+        await svc.SendAsync(email!, "ava@example.com", "Ava", new() { ["FIRST_NAME"] = "Ava <b>& Co</b>" });
 
         var mail = Assert.Single(wire.Mails);
         Assert.Equal(("ava@example.com", "events@club.example", "Club Events", "Bearer SG.test"),
             (mail.To, mail.From, mail.FromName, mail.Auth));
         Assert.Equal("Hi Ava <b>& Co</b>", mail.Subject);                          // a subject is not HTML
-        Assert.Equal("<p>Ava &lt;b&gt;&amp; Co&lt;/b&gt;</p>", mail.Html);         // a body is
+        Assert.Equal("Ava <b>& Co</b>, from Boosters", mail.Text);                 // nor is the text part
+        Assert.Contains(">Ava &lt;b&gt;&amp; Co&lt;/b&gt;, from Boosters</p>", mail.Html);
     }
 
     [Fact]
-    public async Task A_refusal_by_SendGrid_is_an_error_and_a_test_send_reports_it()
+    public async Task A_refusal_by_SendGrid_is_an_error()
     {
-        var wire = new FakeSendGrid { Refuses = { "bad@example.com" } };
-        var svc = wire.Service(InMemoryDbFactory.Create());
-        var org = Guid.NewGuid();
-        await svc.UpsertTemplateAsync(org, new UpsertEmailTemplateRequest
-            { TriggerType = EmailTriggerType.Reminder, Subject = "{{EVENT_NAME}}", HtmlBody = "<p>x</p>", IsActive = true });
+        var (svc, wire, org) = Templates();
+        wire.Refuses.Add("bad@example.com");
+        var email = await svc.PrepareAsync(org, EmailTriggerType.RoundResult);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            svc.SendTransactionalAsync("bad@example.com", "Bad", "S", "<p>x</p>"));
-        Assert.False((await svc.SendTestAsync(org, new() { ToEmail = "bad@example.com", TriggerType = EmailTriggerType.Reminder })).Success);
-        Assert.True((await svc.SendTestAsync(org, new() { ToEmail = "ok@example.com", TriggerType = EmailTriggerType.Reminder })).Success);
-        Assert.Equal("Sample Golf Tournament", Assert.Single(wire.Mails).Subject);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.SendTransactionalAsync("bad@example.com", "Bad", "S", "<p>x</p>"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.SendAsync(email!, "bad@example.com", "Bad", []));
+        Assert.Empty(wire.Mails);
     }
 
     // ── email builder ─────────────────────────────────────────────────────────

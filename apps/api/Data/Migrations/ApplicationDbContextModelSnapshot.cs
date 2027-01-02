@@ -592,14 +592,14 @@ namespace GolfFundraiserPro.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("HtmlBody")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("html_body");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("message");
 
                     b.Property<Guid>("OrgId")
                         .HasColumnType("uuid")
@@ -618,7 +618,8 @@ namespace GolfFundraiserPro.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OrgId");
+                    b.HasIndex("OrgId", "TriggerType")
+                        .IsUnique();
 
                     b.ToTable("email_templates");
                 });

@@ -400,6 +400,29 @@ export const emailBuilderApi = {
   },
 };
 
+/** One of the emails league golfers get, as this org has it worded. */
+export interface LeagueEmail {
+  triggerType: string; name: string; sentWhen: string;
+  subject: string; message: string; isActive: boolean;
+  defaultSubject: string; defaultMessage: string;
+  tokens: { name: string; label: string; sample: string }[];
+}
+
+export const leagueEmailsApi = {
+  /** canSend is false while the server has no email provider. */
+  list: () => request<{ canSend: boolean; templates: LeagueEmail[] }>('/api/v1/email-templates'),
+
+  save: (trigger: string, payload: { subject: string; message: string; isActive: boolean }) =>
+    request<LeagueEmail>(`/api/v1/email-templates/${trigger}`, { method: 'PUT', body: payload }),
+
+  /** The draft as it would arrive, with sample details filled in. Saves nothing. */
+  preview: (trigger: string, payload: { subject: string; message: string }) =>
+    request<{ subject: string; html: string }>(`/api/v1/email-templates/${trigger}/preview`, { method: 'POST', body: payload }),
+
+  sendTest: (trigger: string, payload: { subject: string; message: string; toEmail: string }) =>
+    request<{ success: boolean; message: string }>(`/api/v1/email-templates/${trigger}/test`, { method: 'POST', body: payload }),
+};
+
 export interface EmailBuilderData {
   eventName:        string;
   orgName:          string;

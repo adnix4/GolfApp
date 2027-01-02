@@ -654,6 +654,34 @@ QR1. STAFF SCAN CHECK-IN AND SCORECARD CODES (2026-12-31) — the check-in QR
      then types two USB scans in a row: the field first lost focus after
      every scan, so only the first of a run registered.
 
+D25. LEAGUE EMAILS HAVE WORDING, AND A SCREEN TO CHANGE IT (2027-01-02) — pairings,
+     round results and handicap changes reached nobody, because each needed a
+     stored template and no screen wrote one. Each now has built-in wording
+     (Features/Emails/EmailTemplates.cs), sent unless the organizer changed it
+     or switched that email off. Admin: Leagues → League Emails, one set for
+     all an org's leagues: subject, message, buttons that add a golfer's
+     details, a preview drawn by the code that sends, a test to yourself. The
+     message is plain text; the logo and color are added (EmailLayout), so
+     neither a name nor the wording can break the page. A detail an email has
+     no value for ({{FRIST_NAME}}) is refused by name instead of reaching a
+     golfer. Only these three can be edited: every other email has its wording
+     in code. Phase26 renames html_body to message, keeps the words of any old
+     HTML row, and allows one template per org and email. A roster now costs
+     one template lookup, not one per golfer.
+     Also: the auction test photos. Four were committed under wwwroot (three
+     the same picture) and the local folder held 151 files of 29 pictures. The
+     six illustrated ones are in scripts/fixtures/auction-photos for tests and
+     seeding; photos of real products stay out of this public repo.
+     Taking the four out showed that a fresh checkout without a wwwroot folder
+     failed every upload (TG7 had fixed only the image); the API now makes it.
+
+D26. TURNING A PHONE LOST WHAT YOU TYPED IN ADMIN (2027-01-02) — the admin frame
+     returned one tree under 768px and another above it, so crossing that width
+     unmounted the page: a half-filled form, an open popup and the selected tab
+     were gone. It is one tree now and only the navigation differs. The
+     browser e2e types in a form and crosses 768px both ways; seen failing on
+     the old frame.
+
 ## Test gaps (TG)
 From the evaluation of every test on 2027-01-01. One branch, commit and pull
 request per item (#276-#282, then TG8).

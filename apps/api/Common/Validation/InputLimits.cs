@@ -42,6 +42,9 @@ public static class InputLimits
     /// <summary>Email HTML bodies built in the admin email builder.</summary>
     public const int MaxHtmlLength = 500_000;
 
+    /// <summary>The plain-text message of a league email.</summary>
+    public const int MaxEmailMessageLength = 5_000;
+
     /// <summary>Theme JSON blobs (colors and a few settings).</summary>
     public const int MaxThemeJsonLength = 10_000;
 

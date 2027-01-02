@@ -920,8 +920,8 @@ public class Donation
 // ─────────────────────────────────────────────────────────────────────────────
 // EMAIL TEMPLATE
 // Maps to the "email_templates" table.
-// Templates are org-branded and stored in the database (not as static files).
-// This allows organizers to customise email copy in the admin dashboard.
+// The wording an org saved on the admin's League Emails screen, one per
+// trigger. No row: the built-in wording in Features/Emails/EmailTemplates.cs.
 // ─────────────────────────────────────────────────────────────────────────────
 [Table("email_templates")]
 public class EmailTemplate
@@ -940,13 +940,11 @@ public class EmailTemplate
     public string Subject { get; set; } = string.Empty;
 
     /// <summary>
-    /// Full HTML email body with theme placeholders like {{PRIMARY_COLOR}}.
-    /// At send time, buildEmailVars() from @gfp/theme substitutes the org's
-    /// actual hex values. The QR code and player-specific data are injected
-    /// by the Email feature service at send time.
+    /// Plain text with {{TOKENS}}, a blank line between paragraphs. EmailLayout
+    /// puts the org's logo and color around it when it is sent.
     /// </summary>
-    [Column("html_body")]
-    public string HtmlBody { get; set; } = string.Empty;
+    [Column("message")]
+    public string Message { get; set; } = string.Empty;
 
     /// <summary>
     /// If false, this template is disabled — the trigger fires but no email is sent.

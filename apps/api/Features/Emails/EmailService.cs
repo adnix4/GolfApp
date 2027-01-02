@@ -1,7 +1,7 @@
-using System.Net;
 using Microsoft.EntityFrameworkCore;
 using SendGrid;
 using SendGrid.Helpers.Mail;
+using GolfFundraiserPro.Api.Common;
 using GolfFundraiserPro.Api.Common.Middleware;
 using GolfFundraiserPro.Api.Data;
 using GolfFundraiserPro.Api.Domain.Entities;
@@ -37,154 +37,94 @@ public class EmailService
     public virtual bool IsConfigured =>
         !string.IsNullOrWhiteSpace(_config["SENDGRID_API_KEY"]);
 
-    // ── TEMPLATE CRUD ──────────────────────────────────────────────────────────
+    // ── TEMPLATES (the admin's League Emails screen) ───────────────────────────
 
-    public async Task<EmailTemplateResponse> UpsertTemplateAsync(
-        Guid orgId,
-        UpsertEmailTemplateRequest request,
-        CancellationToken ct = default)
+    public async Task<EmailTemplatesResponse> GetTemplatesAsync(Guid orgId, CancellationToken ct = default)
     {
-        var existing = await _db.EmailTemplates
-            .FirstOrDefaultAsync(t => t.OrgId == orgId && t.TriggerType == request.TriggerType, ct);
-
-        if (existing is not null)
+        var stored = await _db.EmailTemplates.AsNoTracking().Where(t => t.OrgId == orgId).ToListAsync(ct);
+        return new EmailTemplatesResponse
         {
-            existing.Subject  = request.Subject;
-            existing.HtmlBody = request.HtmlBody;
-            existing.IsActive = request.IsActive;
-
-            await _db.SaveChangesAsync(ct);
-            _logger.LogInformation(
-                "Updated email template {TriggerType} for org {OrgId}", request.TriggerType, orgId);
-            return MapToResponse(existing);
-        }
-
-        var template = new EmailTemplate
-        {
-            Id          = Guid.NewGuid(),
-            OrgId       = orgId,
-            TriggerType = request.TriggerType,
-            Subject     = request.Subject,
-            HtmlBody    = request.HtmlBody,
-            IsActive    = request.IsActive,
+            CanSend   = IsConfigured,
+            Templates = EmailTemplates.All
+                .Select(d => MapToResponse(d, stored.FirstOrDefault(t => t.TriggerType == d.Trigger))).ToList(),
         };
-
-        _db.EmailTemplates.Add(template);
-        await _db.SaveChangesAsync(ct);
-
-        _logger.LogInformation(
-            "Created email template {TriggerType} for org {OrgId}", request.TriggerType, orgId);
-
-        return MapToResponse(template);
     }
 
-    public async Task<List<EmailTemplateResponse>> GetAllAsync(
-        Guid orgId, CancellationToken ct = default)
+    public async Task<EmailTemplateResponse> SaveTemplateAsync(
+        Guid orgId, EmailTriggerType trigger, SaveEmailTemplateRequest request, CancellationToken ct = default)
     {
-        var templates = await _db.EmailTemplates
-            .Where(t => t.OrgId == orgId)
-            .OrderBy(t => t.TriggerType)
-            .ToListAsync(ct);
+        var email = Editable(trigger);
+        var (subject, message) = Checked(email, request);
 
-        return templates.Select(MapToResponse).ToList();
-    }
-
-    public async Task<EmailTemplateResponse> GetByTriggerAsync(
-        Guid orgId, EmailTriggerType triggerType, CancellationToken ct = default)
-    {
-        var template = await _db.EmailTemplates
-            .FirstOrDefaultAsync(t => t.OrgId == orgId && t.TriggerType == triggerType, ct);
-
+        var template = await _db.EmailTemplates.FirstOrDefaultAsync(t => t.OrgId == orgId && t.TriggerType == trigger, ct);
         if (template is null)
-            throw new NotFoundException($"EmailTemplate for trigger {triggerType}", orgId);
-
-        return MapToResponse(template);
-    }
-
-    public async Task DeleteTemplateAsync(
-        Guid orgId, EmailTriggerType triggerType, CancellationToken ct = default)
-    {
-        var template = await _db.EmailTemplates
-            .FirstOrDefaultAsync(t => t.OrgId == orgId && t.TriggerType == triggerType, ct);
-
-        if (template is null)
-            throw new NotFoundException($"EmailTemplate for trigger {triggerType}", orgId);
-
-        _db.EmailTemplates.Remove(template);
-        await _db.SaveChangesAsync(ct);
-
-        _logger.LogInformation(
-            "Deleted email template {TriggerType} for org {OrgId}", triggerType, orgId);
-    }
-
-    // ── SEND HELPERS (called by background jobs) ───────────────────────────────
-
-    /// <summary>
-    /// Sends an email via SendGrid using the org's stored HTML template for the given trigger.
-    /// Substitutes {{TOKEN}} placeholders with values from dynamicData.
-    /// Silently skips if the template is missing or inactive.
-    /// </summary>
-    public async Task SendAsync(
-        Guid orgId,
-        EmailTriggerType triggerType,
-        string toEmail,
-        string toName,
-        Dictionary<string, string> dynamicData,
-        CancellationToken ct = default)
-    {
-        var template = await _db.EmailTemplates
-            .FirstOrDefaultAsync(t => t.OrgId == orgId && t.TriggerType == triggerType, ct);
-
-        if (template is null || !template.IsActive)
         {
-            _logger.LogDebug(
-                "Skipping {TriggerType} email to {Email} — template missing or inactive",
-                triggerType, toEmail);
-            return;
+            template = new EmailTemplate { Id = Guid.NewGuid(), OrgId = orgId, TriggerType = trigger };
+            _db.EmailTemplates.Add(template);
         }
+        (template.Subject, template.Message, template.IsActive) = (subject, message, request.IsActive);
+        await _db.SaveChangesAsync(ct);
 
-        var subject  = ApplyTokens(template.Subject, dynamicData);
-        var htmlBody = ApplyTokensToHtml(template.HtmlBody, dynamicData);
-
-        await SendRawAsync(toEmail, toName, subject, htmlBody, ct);
+        _logger.LogInformation("Saved email template {TriggerType} for org {OrgId}", trigger, orgId);
+        return MapToResponse(email, template);
     }
 
-    /// <summary>Sends a test email with sample placeholder values.</summary>
+    public async Task<EmailPreviewResponse> PreviewAsync(
+        Guid orgId, EmailTriggerType trigger, EmailDraftRequest request, CancellationToken ct = default)
+    {
+        var (subject, message, html) = await SampleAsync(orgId, trigger, request, ct);
+        return new EmailPreviewResponse { Subject = subject, Html = html };
+    }
+
+    /// <summary>Sends the draft with sample details. A failure is an answer for the organizer, not an error.</summary>
     public async Task<SendTestEmailResponse> SendTestAsync(
-        Guid orgId,
-        SendTestEmailRequest request,
-        CancellationToken ct = default)
+        Guid orgId, EmailTriggerType trigger, SendTestEmailRequest request, CancellationToken ct = default)
     {
-        var template = await _db.EmailTemplates
-            .FirstOrDefaultAsync(t => t.OrgId == orgId && t.TriggerType == request.TriggerType, ct);
-
-        if (template is null)
-            throw new NotFoundException($"EmailTemplate for trigger {request.TriggerType}", orgId);
-
-        var sampleData = new Dictionary<string, string>
-        {
-            ["FIRST_NAME"]  = "Test",
-            ["LAST_NAME"]   = "User",
-            ["EVENT_NAME"]  = "Sample Golf Tournament",
-            ["TEAM_NAME"]   = "Sample Team",
-            ["ORG_NAME"]    = "Sample Organization",
-            ["CHECKIN_URL"] = "https://golffundraiser.pro/checkin/sample",
-            ["INVITE_URL"]  = "https://golffundraiser.pro/invite/sample",
-        };
-
+        var (subject, message, html) = await SampleAsync(orgId, trigger, request, ct);
+        if (!IsConfigured)
+            return new SendTestEmailResponse { Message = "Nothing was sent: email isn't switched on for this GFP server yet." };
         try
         {
-            var subject  = ApplyTokens(template.Subject, sampleData);
-            var htmlBody = ApplyTokensToHtml(template.HtmlBody, sampleData);
-            await SendRawAsync(request.ToEmail, "Test User", subject, htmlBody, ct);
-            return new SendTestEmailResponse { Success = true, Message = $"Test email sent to {request.ToEmail}." };
+            await SendRawAsync(request.ToEmail, request.ToEmail, $"[Test] {subject}", html, ct, message);
+            return new SendTestEmailResponse { Success = true, Message = $"Test sent to {request.ToEmail}." };
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            _logger.LogError(ex,
-                "Test email send failed for org {OrgId}, trigger {TriggerType}", orgId, request.TriggerType);
-            return new SendTestEmailResponse { Success = false, Message = ex.Message };
+            _logger.LogError(ex, "Test email failed for org {OrgId}, trigger {TriggerType}", orgId, trigger);
+            return new SendTestEmailResponse { Message = "The test could not be sent. Check the address, then try again." };
         }
+    }
+
+    // ── SENDING FROM A TEMPLATE (called by background jobs) ────────────────────
+
+    /// <summary>A template loaded once, ready to go to a whole roster.</summary>
+    public sealed record PreparedEmail(string Subject, string Message, EmailBrand Brand);
+
+    /// <summary>
+    /// The organization's wording for this email, or the built-in wording when
+    /// it has saved none. Null when there is nothing to send: the organization
+    /// switched this email off, or this server can't send email at all.
+    /// </summary>
+    public async Task<PreparedEmail?> PrepareAsync(Guid orgId, EmailTriggerType trigger, CancellationToken ct = default)
+    {
+        var email = EmailTemplates.Find(trigger)
+            ?? throw new ArgumentException($"{trigger} has no template.", nameof(trigger));
+        if (!IsConfigured) return null;
+
+        var template = await _db.EmailTemplates.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.OrgId == orgId && t.TriggerType == trigger, ct);
+        if (template is { IsActive: false }) return null;
+
+        return new PreparedEmail(
+            template?.Subject ?? email.DefaultSubject, template?.Message ?? email.DefaultMessage, await BrandAsync(orgId, ct));
+    }
+
+    /// <summary>Sends a prepared email to one person, with <paramref name="data"/> in place of its {{TOKENS}}.</summary>
+    public async Task SendAsync(
+        PreparedEmail email, string toEmail, string toName, Dictionary<string, string> data, CancellationToken ct = default)
+    {
+        var (subject, message, html) = Fill(email, data);
+        await SendRawAsync(toEmail, toName, subject, html, ct, message);
     }
 
     /// <summary>
@@ -206,7 +146,7 @@ public class EmailService
     private async Task SendRawAsync(
         string toEmail, string toName,
         string subject, string htmlBody,
-        CancellationToken ct)
+        CancellationToken ct, string? plainText = null)
     {
         var apiKey = _config["SENDGRID_API_KEY"]
             ?? throw new InvalidOperationException("SENDGRID_API_KEY not configured.");
@@ -217,7 +157,7 @@ public class EmailService
         var client  = CreateClient(apiKey);
         var from    = new EmailAddress(fromEmail, fromName);
         var to      = new EmailAddress(toEmail, toName);
-        var message = MailHelper.CreateSingleEmail(from, to, subject, null, htmlBody);
+        var message = MailHelper.CreateSingleEmail(from, to, subject, plainText, htmlBody);
 
         var response = await client.SendEmailAsync(message, ct);
 
@@ -236,24 +176,56 @@ public class EmailService
     /// <summary>The unit tests answer as SendGrid here.</summary>
     protected virtual ISendGridClient CreateClient(string apiKey) => new SendGridClient(apiKey);
 
-    internal static string ApplyTokens(string template, Dictionary<string, string> data)
+    private async Task<EmailBrand> BrandAsync(Guid orgId, CancellationToken ct)
     {
-        foreach (var (key, value) in data)
-            template = template.Replace($"{{{{{key}}}}}", value, StringComparison.OrdinalIgnoreCase);
-        return template;
+        var org = await _db.Organizations.AsNoTracking().Where(o => o.Id == orgId)
+            .Select(o => new { o.Name, o.LogoUrl, o.ThemeJson }).FirstOrDefaultAsync(ct)
+            ?? throw new NotFoundException("Organization", orgId);
+        return new EmailBrand(org.Name, EmailBranding.ToAbsoluteUrl(org.LogoUrl, AccountLinks.ApiBaseUrl(_config)),
+            EmailBranding.PrimaryColor(org.ThemeJson));
     }
 
-    /// <summary>For a body: names come from people, so they go in as text, never as markup.</summary>
-    internal static string ApplyTokensToHtml(string template, Dictionary<string, string> data) =>
-        ApplyTokens(template, data.ToDictionary(kv => kv.Key, kv => WebUtility.HtmlEncode(kv.Value)));
-
-    private static EmailTemplateResponse MapToResponse(EmailTemplate t) => new()
+    private async Task<(string Subject, string Message, string Html)> SampleAsync(
+        Guid orgId, EmailTriggerType trigger, EmailDraftRequest draft, CancellationToken ct)
     {
-        Id          = t.Id,
-        OrgId       = t.OrgId,
-        TriggerType = t.TriggerType.ToString(),
-        Subject     = t.Subject,
-        HtmlBody    = t.HtmlBody,
-        IsActive    = t.IsActive,
+        var email = Editable(trigger);
+        var (subject, message) = Checked(email, draft);
+        return Fill(new PreparedEmail(subject, message, await BrandAsync(orgId, ct)),
+            email.Tokens.ToDictionary(t => t.Name, t => t.Sample));
+    }
+
+    private static (string Subject, string Message, string Html) Fill(PreparedEmail email, Dictionary<string, string> data)
+    {
+        var all = new Dictionary<string, string>(data) { ["ORG_NAME"] = email.Brand.OrgName };
+        var message = EmailTemplates.Fill(email.Message, all);
+        return (EmailTemplates.Fill(email.Subject, all), message, EmailLayout.Render(email.Brand, message));
+    }
+
+    private static EmailDefinition Editable(EmailTriggerType trigger) =>
+        EmailTemplates.Find(trigger) ?? throw new NotFoundException("This email's wording can't be changed.");
+
+    private static (string Subject, string Message) Checked(EmailDefinition email, EmailDraftRequest draft)
+    {
+        var unknown = EmailTemplates.Unknown(email, draft.Subject, draft.Message);
+        if (unknown.Count > 0)
+            throw new ValidationException(
+                $"{string.Join(" and ", unknown)} can't be filled in for this email, so golfers would see it as it is. " +
+                "Remove it, or use one of the details listed.");
+        // A subject is one line; a pasted line break makes SendGrid refuse the email.
+        return (string.Join(' ', draft.Subject.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)),
+            draft.Message.Trim().ReplaceLineEndings("\n"));
+    }
+
+    private static EmailTemplateResponse MapToResponse(EmailDefinition email, EmailTemplate? stored) => new()
+    {
+        TriggerType    = email.Trigger.ToString(),
+        Name           = email.Name,
+        SentWhen       = email.SentWhen,
+        Subject        = stored?.Subject ?? email.DefaultSubject,
+        Message        = stored?.Message ?? email.DefaultMessage,
+        IsActive       = stored?.IsActive ?? true,
+        DefaultSubject = email.DefaultSubject,
+        DefaultMessage = email.DefaultMessage,
+        Tokens         = email.Tokens,
     };
 }

@@ -382,6 +382,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         {
             template.Property(t => t.Id).ValueGeneratedNever();
             template.Property(t => t.TriggerType).HasConversion<string>();
+            template.HasIndex(t => new { t.OrgId, t.TriggerType }).IsUnique();
 
             template.HasOne(t => t.Organization)
                     .WithMany(o => o.EmailTemplates)
