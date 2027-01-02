@@ -18,8 +18,11 @@
 #   The build context is the monorepo root so the Dockerfile can COPY
 #   from both apps/api/ and packages/ if needed.
 #
+#   apps/api/Dockerfile.dockerignore limits what it may copy.
+#
 # USED BY:
 #   • .github/workflows/deploy-api.yml — builds this image for production deploy
+#   • .github/workflows/ci.yml (api-image) — builds and starts it on every PR
 #   • Local: `docker build -f apps/api/Dockerfile -t gfp-api .`
 #            `docker run -p 5000:5000 --env-file .env.local gfp-api`
 #
@@ -74,6 +77,10 @@ WORKDIR /app
 # Copy the published output from the build stage.
 # Only the compiled DLLs and static assets — not source code.
 COPY --from=build /app/publish .
+
+# Uploads go here unless Storage__Provider=S3. ASP.NET only has a web root if the
+# folder exists when it starts; without it every logo or photo upload fails.
+RUN mkdir -p wwwroot/uploads
 
 # ── ENVIRONMENT ───────────────────────────────────────────────────────────────
 # Set the environment to Production by default.

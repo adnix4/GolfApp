@@ -28,14 +28,13 @@ P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
           before D3 goes public (see Follow-ups)
 
 P2 — CORRECTNESS THE ORGANIZER WILL HIT ON THE DAY
-     TG7  the last of the main test gaps (see Test gaps plan)
-     Earlier items done (U5, D11, EA6, EA7, EA9, EA10, TG2-TG6).
+     Tier clear (U5, D11, EA6, EA7, EA9, EA10, TG2-TG7 done).
 
 P3 — PERFORMANCE BEFORE A REAL CROWD
      Tier clear (D18, PF1, EA12 done).
 
 P4 — FEATURES / POLISH
-     TG8  lower-priority test gaps, after TG7
+     TG8  lower-priority test gaps
      D24  refunds made in Stripe are not recorded — after D1
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
      AX6  device pass: VoiceOver, TalkBack, max text size on the scorer flow.
@@ -98,6 +97,9 @@ entry it came from; the full reasoning is in git history for that entry.
   doesn't make the team, golfer, sponsor or course named with it yours: look
   each up together with its event, season or organization. A new endpoint goes
   in endpoint-access.txt, and the e2e sweep then tries it.
+- THE OLD DATABASE IN scripts/fixtures STAYS OLD (TG7). Every new migration is
+  tried on it in CI. One that deletes rows on purpose says so in MERGED
+  (scripts/image-check.js); don't regenerate the file.
 - /health DOES NOT PROBE DB OR REDIS (D2). It answers "the process is up", not
   "the API can serve". If D6 wants dependency health, that is a new task.
 - TESTING THE PRODUCTION STARTUP GUARDS: `dotnet run` applies
@@ -539,11 +541,6 @@ checks pass. A new test must be seen failing without its fix (or with the rule
 it guards removed) before it counts. Unit-test items TT4-TT11 stay in
 docs/TestingToDoList.txt; the ones an item below closes are named in it.
 
-[ ] TG7. DEPLOYS
-        CI builds the API image only after a merge and never starts it. Start
-        it in CI against an empty database and one that is behind and holds
-        data, and check the rule that it refuses to start on a database that
-        is behind when migrations are off (D3a was checked by hand).
 [ ] TG8. LOWER PRIORITY
         League substitutes, absences, head-to-head and PDFs (TT9); paid setup
         requests; sending from the email builder; the block on private network
