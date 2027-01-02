@@ -673,6 +673,13 @@ D25. LEAGUE EMAILS HAVE WORDING, AND A SCREEN TO CHANGE IT (2027-01-02) — pair
      six illustrated ones are in scripts/fixtures/auction-photos for tests and
      seeding; photos of real products stay out of this public repo.
 
+D26. TURNING A PHONE LOST WHAT YOU TYPED IN ADMIN (2027-01-02) — the admin frame
+     returned one tree under 768px and another above it, so crossing that width
+     unmounted the page: a half-filled form, an open popup and the selected tab
+     were gone. It is one tree now and only the navigation differs. The
+     browser e2e types in a form and crosses 768px both ways; seen failing on
+     the old frame.
+
 ## Test gaps (TG)
 From the evaluation of every test on 2027-01-01. One branch, commit and pull
 request per item (#276-#282, then TG8).

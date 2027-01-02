@@ -124,116 +124,110 @@ export default function AppLayout() {
 
   const banner = support ? <SupportBanner orgName={support.orgName} onExit={handleExitSupport} /> : null;
 
-  // ── Mobile: horizontal top bar ─────────────────────────────────────────────
-  if (isMobile) {
-    return (
-      <View style={styles.rootColumn}>
-        {/* Two rows: four links, the email and Sign out don't fit one phone-width
-            line (they printed over each other at 390px). */}
-        <View style={[styles.topBar, { backgroundColor: theme.colors.primary }]}>
-          <View style={styles.topIdentityRow}>
-            <View style={styles.topLogoRow}>
-              <GfpLogo variant="onDark" size={26} />
-              <Text style={[styles.topLogo, { color: theme.colors.surface }]}>GFP</Text>
-            </View>
-            {/* Identity/logout text derives from buttonLabel (readable-on-primary):
-                accent has no validated contrast against the primary bar. */}
-            <Text style={[styles.topEmail, { color: theme.buttonLabel, opacity: 0.8 }]} numberOfLines={1}>
-              {identityLabel}
-            </Text>
+  // Mobile: a top bar in two rows, as four links, the email and Sign out don't
+  // fit one phone-width line (they printed over each other at 390px).
+  // Tablet / desktop: a sidebar.
+  const nav = isMobile ? (
+    <View style={[styles.topBar, { backgroundColor: theme.colors.primary }]}>
+      <View style={styles.topIdentityRow}>
+        <View style={styles.topLogoRow}>
+          <GfpLogo variant="onDark" size={26} />
+          <Text style={[styles.topLogo, { color: theme.colors.surface }]}>GFP</Text>
+        </View>
+        {/* Identity/logout text derives from buttonLabel (readable-on-primary):
+            accent has no validated contrast against the primary bar. */}
+        <Text style={[styles.topEmail, { color: theme.buttonLabel, opacity: 0.8 }]} numberOfLines={1}>
+          {identityLabel}
+        </Text>
+        <Pressable
+          onPress={handleLogout}
+          style={[styles.topLogout, { borderColor: theme.buttonLabel }]}
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
+        >
+          <Text style={[styles.topLogoutText, { color: theme.buttonLabel }]}>Sign out</Text>
+        </Pressable>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topNav}>
+        {navItems.map(item => {
+          const isActive = item.segment === activeSegment;
+          return (
             <Pressable
-              onPress={handleLogout}
-              style={[styles.topLogout, { borderColor: theme.buttonLabel }]}
-              accessibilityRole="button"
-              accessibilityLabel="Sign out"
+              key={item.href}
+              style={[styles.topNavItem, isActive && styles.topNavItemActive]}
+              onPress={() => router.push(item.href as any)}
+              accessibilityRole="link"
+              accessibilityLabel={item.label}
+              aria-current={isActive ? 'page' : undefined}
             >
-              <Text style={[styles.topLogoutText, { color: theme.buttonLabel }]}>Sign out</Text>
+              <Text style={[styles.topNavLabel, { color: theme.colors.surface }]}>
+                {item.label}
+              </Text>
             </Pressable>
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topNav}>
-            {navItems.map(item => {
-              const isActive = item.segment === activeSegment;
-              return (
-                <Pressable
-                  key={item.href}
-                  style={[styles.topNavItem, isActive && styles.topNavItemActive]}
-                  onPress={() => router.push(item.href as any)}
-                  accessibilityRole="link"
-                  accessibilityLabel={item.label}
-                  aria-current={isActive ? 'page' : undefined}
-                >
-                  <Text style={[styles.topNavLabel, { color: theme.colors.surface }]}>
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          );
+        })}
+      </ScrollView>
+    </View>
+  ) : (
+    <View style={[styles.sidebar, { backgroundColor: theme.colors.primary }]}>
+      <View style={styles.logoBox}>
+        <View style={styles.logoRow}>
+          <GfpLogo variant="onDark" size={40} />
+          <Text style={[styles.logoText, { color: theme.colors.surface }]}>GFP</Text>
         </View>
-        {banner}
-        <View style={[styles.content, { backgroundColor: theme.pageBackground }]}>
-          <Slot />
-        </View>
+        <Text style={[styles.logoSub,  { color: theme.buttonLabel, opacity: 0.75 }]}>Admin</Text>
       </View>
-    );
-  }
 
-  // ── Tablet / Desktop: sidebar ─────────────────────────────────────────────
+      <View style={styles.nav}>
+        {navItems.map(item => {
+          const isActive = item.segment === activeSegment;
+          return (
+            <Pressable
+              key={item.href}
+              style={[
+                styles.navItem,
+                isActive && { backgroundColor: 'rgba(255,255,255,0.15)' },
+              ]}
+                onPress={() => router.push(item.href as any)}
+              accessibilityRole="link"
+              accessibilityLabel={item.label}
+              aria-current={isActive ? 'page' : undefined}
+            >
+              <Text style={[styles.navLabel, { color: theme.colors.surface }]}>
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={styles.bottomBox}>
+        {/* buttonLabel (readable-on-primary) instead of accent — accent has
+            no validated contrast against the primary sidebar. */}
+        <Text style={[styles.userEmail, { color: theme.buttonLabel, opacity: 0.8 }]} numberOfLines={1}>
+          {identityLabel}
+        </Text>
+        <Pressable
+          style={({ pressed }) => [
+            styles.logoutBtn,
+            { borderColor: theme.buttonLabel },
+            pressed && { opacity: 0.7 },
+          ]}
+          onPress={handleLogout}
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
+        >
+          <Text style={[styles.logoutText, { color: theme.buttonLabel }]}>Sign out</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+
+  // One tree at every width, so <Slot /> keeps its place: a second return for
+  // mobile remounted the page, and turning a phone lost a half-filled form (D26).
   return (
-    <View style={styles.root}>
-      <View style={[styles.sidebar, { backgroundColor: theme.colors.primary }]}>
-        <View style={styles.logoBox}>
-          <View style={styles.logoRow}>
-            <GfpLogo variant="onDark" size={40} />
-            <Text style={[styles.logoText, { color: theme.colors.surface }]}>GFP</Text>
-          </View>
-          <Text style={[styles.logoSub,  { color: theme.buttonLabel, opacity: 0.75 }]}>Admin</Text>
-        </View>
-
-        <View style={styles.nav}>
-          {navItems.map(item => {
-            const isActive = item.segment === activeSegment;
-            return (
-              <Pressable
-                key={item.href}
-                style={[
-                  styles.navItem,
-                  isActive && { backgroundColor: 'rgba(255,255,255,0.15)' },
-                ]}
-                  onPress={() => router.push(item.href as any)}
-                accessibilityRole="link"
-                accessibilityLabel={item.label}
-                aria-current={isActive ? 'page' : undefined}
-              >
-                <Text style={[styles.navLabel, { color: theme.colors.surface }]}>
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={styles.bottomBox}>
-          {/* buttonLabel (readable-on-primary) instead of accent — accent has
-              no validated contrast against the primary sidebar. */}
-          <Text style={[styles.userEmail, { color: theme.buttonLabel, opacity: 0.8 }]} numberOfLines={1}>
-            {identityLabel}
-          </Text>
-          <Pressable
-            style={({ pressed }) => [
-              styles.logoutBtn,
-              { borderColor: theme.buttonLabel },
-              pressed && { opacity: 0.7 },
-            ]}
-            onPress={handleLogout}
-            accessibilityRole="button"
-            accessibilityLabel="Sign out"
-          >
-            <Text style={[styles.logoutText, { color: theme.buttonLabel }]}>Sign out</Text>
-          </Pressable>
-        </View>
-      </View>
-
+    <View style={isMobile ? styles.rootColumn : styles.root}>
+      {nav}
       <View style={[styles.content, { backgroundColor: theme.pageBackground }]}>
         {banner}
         <Slot />
