@@ -21,9 +21,15 @@ public class PlayerService
         _logger   = logger;
     }
 
-    public async Task<PlayerResponse> AddAsync(
+    public Task<PlayerResponse> AddAsync(
         Guid orgId, Guid eventId,
-        AddPlayerRequest request, CancellationToken ct = default)
+        AddPlayerRequest request, CancellationToken ct = default) =>
+        // In turn with golfers registering themselves: both fill team spots (TG1).
+        _db.TakeTurnAsync(WriteTurn.EventPlaces(eventId),
+            () => AddInTurnAsync(orgId, eventId, request, ct), ct);
+
+    private async Task<PlayerResponse> AddInTurnAsync(
+        Guid orgId, Guid eventId, AddPlayerRequest request, CancellationToken ct)
     {
         var evt = await _db.Events
             .FirstOrDefaultAsync(e => e.Id == eventId && e.OrgId == orgId, ct);
@@ -119,9 +125,18 @@ public class PlayerService
         return MapToPlayerResponse(player);
     }
 
-    public async Task<PlayerResponse> UpdateAsync(
+    public Task<PlayerResponse> UpdateAsync(
         Guid orgId, Guid eventId, Guid playerId,
-        UpdatePlayerRequest request, CancellationToken ct = default)
+        UpdatePlayerRequest request, CancellationToken ct = default) =>
+        // Only moving a golfer onto a team fills a spot (TG1).
+        request.TeamId.HasValue
+            ? _db.TakeTurnAsync(WriteTurn.EventPlaces(eventId),
+                () => UpdateInTurnAsync(orgId, eventId, playerId, request, ct), ct)
+            : UpdateInTurnAsync(orgId, eventId, playerId, request, ct);
+
+    private async Task<PlayerResponse> UpdateInTurnAsync(
+        Guid orgId, Guid eventId, Guid playerId,
+        UpdatePlayerRequest request, CancellationToken ct)
     {
         await VerifyEventOwnershipAsync(orgId, eventId, ct);
 

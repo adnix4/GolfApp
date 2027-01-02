@@ -705,7 +705,16 @@ public class LeagueService
 
     private const int MaxGrossPerHole = LeagueLimits.MaxGrossPerHole;
 
-    public async Task SubmitScoreAsync(
+    public Task SubmitScoreAsync(
+        Guid orgId, Guid leagueId, Guid seasonId, Guid roundId,
+        SubmitLeagueScoreRequest req, CancellationToken ct) =>
+        _db.TakeTurnAsync(WriteTurn.LeagueScores(roundId, req.MemberId), async () =>
+        {
+            await SaveLeagueScoreAsync(orgId, leagueId, seasonId, roundId, req, ct);
+            return true;
+        }, ct);
+
+    private async Task SaveLeagueScoreAsync(
         Guid orgId, Guid leagueId, Guid seasonId, Guid roundId,
         SubmitLeagueScoreRequest req, CancellationToken ct)
     {

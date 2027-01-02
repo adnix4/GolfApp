@@ -9,9 +9,7 @@ Completed items are summarised in docs/completedFixes.txt (consolidated
 2026-12-11; full write-ups in git history before that date).
 
 P0 — BREAKS A LIVE EVENT, SMALL FIX, DO FIRST
-     TG1  two phones sending the same hole at once can stop a team's scoring;
-          teams and events can go over their limits (see Test gaps plan)
-     Earlier items done (D14, D15, D16, D17, U1, U8, EA1-EA5).
+     Tier clear (D14, D15, D16, D17, U1, U8, EA1-EA5, TG1 done).
 
 P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
      D1   accounts / domain / Apple / Stripe / email — start now, rest waits
@@ -83,6 +81,10 @@ entry it came from; the full reasoning is in git history for that entry.
 - A ROTATED REFRESH TOKEN IS REPLAYABLE FOR 30s (D17), knowingly traded to stop
   concurrent-refresh logouts. Reuse outside the window logs "Possible token
   theft" — wire that into D6's monitoring.
+- "LOOK, THEN SAVE" TAKES A TURN (TG1). Code that counts or looks a row up and
+  then adds one based on the answer goes through WriteTurn.TakeTurnAsync, and
+  anything that must be unique also gets a unique index. Emails, Stripe and
+  live updates go after the turn, never inside it.
 - /health DOES NOT PROBE DB OR REDIS (D2). It answers "the process is up", not
   "the API can serve". If D6 wants dependency health, that is a new task.
 - TESTING THE PRODUCTION STARTUP GUARDS: `dotnet run` applies
@@ -517,19 +519,6 @@ checks pass. A new test must be seen failing without its fix (or with the rule
 it guards removed) before it counts. Unit-test items TT4-TT11 stay in
 docs/TestingToDoList.txt; the ones an item below closes are named in it.
 
-[ ] TG1. SIMULTANEOUS REQUESTS (bugs found by trying them on real Postgres)
-        - Two syncs of the same new hole at once save it twice. Every later
-          sync from that team then answers 500, so does the staff scorecard,
-          and the leaderboard counts the hole twice (6 of 6 tries).
-        - Six golfers taking a team's last spot at once all got in (9 on a
-          team of 4, in 4 of 5 tries).
-        - With maxTeams 2, 6 to 8 teams got in when 8 registered at once.
-        Fix: one row per team and hole enforced by the database, with a
-        migration that first merges duplicates already stored; score writes
-        take turns per team; anything that fills a spot takes turns per event.
-        League scores have the same gap and get the same fix. Tests: an e2e
-        phase that sends the requests at the same moment. Also here: stop e2e
-        runs from contacting the real email service.
 [ ] TG2. ACCESS RULES
         A one-off check found no way for one organization to reach another's
         data, but nothing guards that. Add to e2e: every signed-in endpoint,

@@ -94,6 +94,55 @@ public class TeamService
         RegisterTeamRequest request,
         CancellationToken ct = default)
     {
+        // One registration per event at a time, so the team limit is counted
+        // after the last team was saved (TG1).
+        var (evt, team, players) = await _db.TakeTurnAsync(
+            WriteTurn.EventPlaces(eventId),
+            () => CreateTeamAsync(orgId, eventId, request, ct), ct);
+
+        _logger.LogInformation(
+            "Registered team '{Name}' ({PlayerCount} players) for event {EventId}",
+            team.Name, players.Count, eventId);
+
+        // Ask them to set the app up now rather than at the registration desk.
+        // Fire-and-forget: a mail outage must never fail a registration, and the
+        // day-before reminder sweep catches anyone this misses.
+        _ = Task.Run(() => SendJoinWelcomeAsync(evt, players, CancellationToken.None));
+
+        var inviteUrl = BuildInviteUrl(evt, team);
+        var teamResp  = await GetTeamByIdInternalAsync(team.Id, ct);
+
+        // Entry fee is per golfer — the captain pays for everyone registered here
+        // in one PaymentIntent (fee × roster size).
+        string? entryFeeClientSecret = null;
+        int?    entryFeeTotalCents   = null;
+        var fee = ReadEntryFeeFromConfig(evt.ConfigJson);
+        if (fee is > 0)
+        {
+            entryFeeTotalCents   = fee.Value * players.Count;
+            entryFeeClientSecret = await TryCreateEntryFeeIntentAsync(
+                players.Select(p => p.Id).ToList(), fee.Value, evt.Name, ct);
+        }
+
+        return new RegistrationConfirmResponse
+        {
+            Team                 = teamResp,
+            InviteUrl            = team.InviteToken is not null ? inviteUrl : null,
+            InviteExpiresAt      = team.InviteExpiresAt,
+            EntryFeeClientSecret = entryFeeClientSecret,
+            EntryFeeCents        = entryFeeTotalCents,
+            EntryFeePerPlayerCents = fee is > 0 ? fee : null,
+            Message              = $"Team '{team.Name}' registered successfully! " +
+                                   (team.InviteToken is not null
+                                       ? "Share the invite link to fill remaining spots."
+                                       : "Your team is full."),
+        };
+    }
+
+    /// <summary>The database half of <see cref="RegisterTeamAsync"/>. Runs inside the event's turn.</summary>
+    private async Task<(Event Event, Team Team, List<Player> Players)> CreateTeamAsync(
+        Guid orgId, Guid eventId, RegisterTeamRequest request, CancellationToken ct)
+    {
         var evt = await GetOpenEventAsync(orgId, eventId, ct);
 
         // Check event capacity
@@ -153,43 +202,7 @@ public class TeamService
         _db.Players.AddRange(players);
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogInformation(
-            "Registered team '{Name}' ({PlayerCount} players) for event {EventId}",
-            team.Name, players.Count, eventId);
-
-        // Ask them to set the app up now rather than at the registration desk.
-        // Fire-and-forget: a mail outage must never fail a registration, and the
-        // day-before reminder sweep catches anyone this misses.
-        _ = Task.Run(() => SendJoinWelcomeAsync(evt, players, CancellationToken.None));
-
-        var inviteUrl = BuildInviteUrl(evt, team);
-        var teamResp  = await GetTeamByIdInternalAsync(team.Id, ct);
-
-        // Entry fee is per golfer — the captain pays for everyone registered here
-        // in one PaymentIntent (fee × roster size).
-        string? entryFeeClientSecret = null;
-        int?    entryFeeTotalCents   = null;
-        var fee = ReadEntryFeeFromConfig(evt.ConfigJson);
-        if (fee is > 0)
-        {
-            entryFeeTotalCents   = fee.Value * players.Count;
-            entryFeeClientSecret = await TryCreateEntryFeeIntentAsync(
-                players.Select(p => p.Id).ToList(), fee.Value, evt.Name, ct);
-        }
-
-        return new RegistrationConfirmResponse
-        {
-            Team                 = teamResp,
-            InviteUrl            = team.InviteToken is not null ? inviteUrl : null,
-            InviteExpiresAt      = team.InviteExpiresAt,
-            EntryFeeClientSecret = entryFeeClientSecret,
-            EntryFeeCents        = entryFeeTotalCents,
-            EntryFeePerPlayerCents = fee is > 0 ? fee : null,
-            Message              = $"Team '{team.Name}' registered successfully! " +
-                                   (team.InviteToken is not null
-                                       ? "Share the invite link to fill remaining spots."
-                                       : "Your team is full."),
-        };
+        return (evt, team, players);
     }
 
     // ── MODE 2: JOIN TEAM VIA INVITE ──────────────────────────────────────────
@@ -203,6 +216,42 @@ public class TeamService
         Guid eventId,
         JoinTeamRequest request,
         CancellationToken ct = default)
+    {
+        // In turn, so the last spot goes to one golfer (TG1).
+        var (evt, team, player) = await _db.TakeTurnAsync(
+            WriteTurn.EventPlaces(eventId),
+            () => AddTeammateAsync(orgId, eventId, request, ct), ct);
+
+        _logger.LogInformation(
+            "Player '{Email}' joined team '{TeamName}' for event {EventId}",
+            player.Email, team.Name, eventId);
+
+        var teamResp   = await GetTeamByIdInternalAsync(team.Id, ct);
+        var playerResp = MapToPlayerResponse(player);
+
+        // Per-golfer fee: the joining golfer pays their own share at join time.
+        string? entryFeeClientSecret = null;
+        var fee = ReadEntryFeeFromConfig(evt.ConfigJson);
+        if (fee is > 0)
+        {
+            entryFeeClientSecret = await TryCreateEntryFeeIntentAsync(
+                [player.Id], fee.Value, evt.Name, ct);
+        }
+
+        return new RegistrationConfirmResponse
+        {
+            Team    = teamResp,
+            Player  = playerResp,
+            Message = $"You've joined '{team.Name}' successfully!",
+            EntryFeeClientSecret = entryFeeClientSecret,
+            EntryFeeCents        = fee is > 0 ? fee : null,
+            EntryFeePerPlayerCents = fee is > 0 ? fee : null,
+        };
+    }
+
+    /// <summary>The database half of <see cref="JoinTeamAsync"/>. Runs inside the event's turn.</summary>
+    private async Task<(Event Event, Team Team, Player Player)> AddTeammateAsync(
+        Guid orgId, Guid eventId, JoinTeamRequest request, CancellationToken ct)
     {
         var evt = await GetOpenEventAsync(orgId, eventId, ct);
 
@@ -263,31 +312,7 @@ public class TeamService
 
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogInformation(
-            "Player '{Email}' joined team '{TeamName}' for event {EventId}",
-            player.Email, team.Name, eventId);
-
-        var teamResp   = await GetTeamByIdInternalAsync(team.Id, ct);
-        var playerResp = MapToPlayerResponse(player);
-
-        // Per-golfer fee: the joining golfer pays their own share at join time.
-        string? entryFeeClientSecret = null;
-        var fee = ReadEntryFeeFromConfig(evt.ConfigJson);
-        if (fee is > 0)
-        {
-            entryFeeClientSecret = await TryCreateEntryFeeIntentAsync(
-                [player.Id], fee.Value, evt.Name, ct);
-        }
-
-        return new RegistrationConfirmResponse
-        {
-            Team    = teamResp,
-            Player  = playerResp,
-            Message = $"You've joined '{team.Name}' successfully!",
-            EntryFeeClientSecret = entryFeeClientSecret,
-            EntryFeeCents        = fee is > 0 ? fee : null,
-            EntryFeePerPlayerCents = fee is > 0 ? fee : null,
-        };
+        return (evt, team, player);
     }
 
     // ── MODE 3: FREE AGENT REGISTRATION ──────────────────────────────────────
@@ -741,11 +766,16 @@ public class TeamService
     /// Assigns a specific free agent to a specific team.
     /// Validates team has capacity and player is still unassigned.
     /// </summary>
-    public async Task<TeamResponse> AssignFreeAgentAsync(
+    public Task<TeamResponse> AssignFreeAgentAsync(
         Guid orgId,
         Guid eventId,
         AssignFreeAgentRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        _db.TakeTurnAsync(WriteTurn.EventPlaces(eventId),
+            () => AssignInTurnAsync(orgId, eventId, request, ct), ct);
+
+    private async Task<TeamResponse> AssignInTurnAsync(
+        Guid orgId, Guid eventId, AssignFreeAgentRequest request, CancellationToken ct)
     {
         // Load both player and team, verifying they belong to this event/org
         var player = await _db.Players
@@ -796,11 +826,16 @@ public class TeamService
     ///   4. Create new teams for each full squad; partial squad (≥2) gets its own team
     ///   5. Single leftover agent (if any) is left unassigned
     /// </summary>
-    public async Task<AutoPairResultResponse> AutoPairAsync(
+    public Task<AutoPairResultResponse> AutoPairAsync(
         Guid orgId,
         Guid eventId,
         AutoPairRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        _db.TakeTurnAsync(WriteTurn.EventPlaces(eventId),
+            () => AutoPairInTurnAsync(orgId, eventId, request, ct), ct);
+
+    private async Task<AutoPairResultResponse> AutoPairInTurnAsync(
+        Guid orgId, Guid eventId, AutoPairRequest request, CancellationToken ct)
     {
         var evt = await _db.Events
             .Include(e => e.Teams)
