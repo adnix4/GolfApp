@@ -31,20 +31,25 @@ public class PairingEngine
             .FirstOrDefaultAsync(r => r.Id == roundId, ct)
             ?? throw new InvalidOperationException("Round not found.");
 
-        // Exclude members who have reported absence for this round
-        var absentMemberIds = await _db.RoundAbsences
+        // Members absent this round are left out; a substitute takes their place.
+        var absences = await _db.RoundAbsences
             .Where(a => a.RoundId == roundId)
-            .Select(a => a.MemberId)
+            .Select(a => new { a.SubMemberId, a.MemberId, Flight = a.Member.Flight != null ? a.Member.Flight.Name : null })
             .ToListAsync(ct);
+        var absentMemberIds = absences.Select(a => a.MemberId).ToList();
+        var subFlights = absences.Where(a => a.SubMemberId != null)
+            .ToDictionary(a => a.SubMemberId!.Value, a => a.Flight);
+        var subIds = subFlights.Keys.ToList();
 
-        var members = await _db.LeagueMembers
+        var members = (await _db.LeagueMembers
             .Where(m => m.SeasonId == round.SeasonId
-                     && m.Status == MemberStatus.Active
-                     && !absentMemberIds.Contains(m.Id))
+                     && ((m.Status == MemberStatus.Active && !absentMemberIds.Contains(m.Id))
+                         || subIds.Contains(m.Id)))
             .Include(m => m.Flight)
-            .OrderBy(m => m.Flight != null ? m.Flight.Name : "ZZZ")
+            .ToListAsync(ct))
+            .OrderBy(m => subFlights.GetValueOrDefault(m.Id) ?? m.Flight?.Name ?? "ZZZ", StringComparer.OrdinalIgnoreCase)
             .ThenBy(m => m.HandicapIndex)
-            .ToListAsync(ct);
+            .ToList();
 
         if (members.Count == 0)
             return new List<PairingGroupResponse>();

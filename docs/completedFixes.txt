@@ -655,6 +655,8 @@ QR1. STAFF SCAN CHECK-IN AND SCORECARD CODES (2026-12-31) — the check-in QR
      every scan, so only the first of a run registered.
 
 ## Test gaps (TG)
+From the evaluation of every test on 2027-01-01. One branch, commit and pull
+request per item (#276-#282, then TG8).
 
 TG1. SIMULTANEOUS REQUESTS (2027-01-01) — "look, then save" broke when two
      requests arrived together. Two phones syncing one new hole stored it
@@ -749,3 +751,20 @@ TG7. DEPLOYS (2027-01-01) — CI now builds the API's Docker image on every pull
      The image now makes the folder, and no longer carries those photos or
      this computer's build output (Dockerfile.dockerignore). Seen failing on
      an image with the start rule, a migration and the merge broken.
+TG8. LOWER PRIORITY (2027-01-02) — nine faults came out of these tests. League
+     rounds: a substitute could never be on a tee sheet (the pairing engine
+     only took full members); a second press left a stray one in the season;
+     head-to-head let a golfer who left after two holes win on strokes, and in
+     match play disagreed with the standings; matches against a substitute
+     counted. League emails: locked pairings went out on the round-result
+     template, a partner with your own first name was left out ("with solo"),
+     and one address SendGrid refused stopped everyone after it. Email builder:
+     it ignored SENDGRID_FROM_EMAIL, so SendGrid would refuse every send; names
+     went into the HTML as markup, and the preview could run a script hidden in
+     one (stored templates had the same gap). Logo import: the private-address
+     block missed IPv6 forms that carry an IPv4 address. New
+     LeagueRoundExtrasTests, EmailSendingTests (the real code up to SendGrid's
+     door), socket-level PrivateNetworkGuardTests, and the e2e phase "Back
+     office": an absence to a printed sheet, a setup request from asking to
+     handover, and a logo address inside our network never being fetched. Each
+     fault was seen failing. Closes TT9.

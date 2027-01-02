@@ -57,8 +57,8 @@ Orchestration
          (tickerCells.ts) and the logo frame (logoBackground.ts).
 
 Minor
-[ ] TT9  LeagueService at 33% (its engines are well tested; the service
-         orchestration is not).
+[x] TT9  LeagueService at 33% (its engines are well tested; the service
+         orchestration is not). Done with TG8, 2027-01-02.
 [ ] TT10 apps/mobile webDb tests wait 2ms so timestamps differ; use a frozen
          clock (vi.setSystemTime) to make them deterministic.
 [ ] TT11 The CI coverage table counts unit tests only, so code covered by the

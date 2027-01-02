@@ -67,3 +67,34 @@ describe('buildEmailHtml colours', () => {
     expect(html).toContain('<h1 style="color:#1a1a1a;');
   });
 });
+
+// The preview writes this HTML into a window of the admin site, so a sponsor's
+// name must never run there (TG8).
+describe('names in the email are text, never markup', () => {
+  const NASTY = `"><script>x('1')</script>&`;
+  const SAFE  = '&quot;&gt;&lt;script&gt;x(&#39;1&#39;)&lt;/script&gt;&amp;';
+  const nasty: EmailBuilderData = {
+    ...DATA, eventName: NASTY, orgName: NASTY, orgLogoUrl: NASTY, eventDate: NASTY, eventTime: NASTY,
+    courseName: NASTY, courseAddress: NASTY, directionsUrl: NASTY, registrationUrl: NASTY, joinUrl: NASTY,
+    qrCodeUrl: NASTY, missionStatement: NASTY,
+    sponsors: [{ name: NASTY, logoUrl: NASTY, tier: 'Gold' }, { name: NASTY, logoUrl: null, tier: 'Gold' }],
+  };
+
+  it.each(DEFAULT_SECTIONS)('%s', section => {
+    const html = buildEmailHtml(nasty, [section], NASTY);
+    expect(html).not.toContain('<script');
+    expect(html).toContain(SAFE);
+  });
+
+  it('with no course, where the location stands in', () => {
+    const html = buildEmailHtml({ ...nasty, courseName: '', eventLocation: NASTY }, ['details'], 'S');
+    expect(html).not.toContain('<script');
+  });
+
+  it('keeps ordinary names and links readable', () => {
+    const html = buildEmailHtml({ ...DATA, eventName: 'Golf & Give', directionsUrl: 'https://maps.example/x?api=1&q=a' }, ['header', 'details'], 'Golf & Give');
+    expect(html).toContain('Golf &amp; Give</h1>');
+    expect(html).toContain('<title>Golf &amp; Give</title>');
+    expect(html).toContain('href="https://maps.example/x?api=1&amp;q=a"');
+  });
+});

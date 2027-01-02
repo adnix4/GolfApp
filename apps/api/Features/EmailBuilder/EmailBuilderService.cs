@@ -183,13 +183,17 @@ public class EmailBuilderService
             throw new InvalidOperationException(
                 "SENDGRID_API_KEY is not configured. Add it to .env.local.");
 
+        var fromEmail = _config["SENDGRID_FROM_EMAIL"];
+        if (string.IsNullOrWhiteSpace(fromEmail)) fromEmail = "noreply@golffundraiser.pro";
+
         var payload = new
         {
             personalizations = new[]
             {
                 new { to = new[] { new { email = request.ToAddress } } },
             },
-            from    = new { email = "noreply@golffundraiser.pro", name = evt.Organization.Name },
+            // SendGrid refuses a sender it hasn't verified, so use the configured one.
+            from    = new { email = fromEmail, name = evt.Organization.Name },
             subject = request.Subject,
             content = new[]
             {

@@ -34,7 +34,7 @@ P3 — PERFORMANCE BEFORE A REAL CROWD
      Tier clear (D18, PF1, EA12 done).
 
 P4 — FEATURES / POLISH
-     TG8  lower-priority test gaps
+     D25  league round emails have no screen to write their templates
      D24  refunds made in Stripe are not recorded — after D1
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
      AX6  device pass: VoiceOver, TalkBack, max text size on the scorer flow.
@@ -97,6 +97,9 @@ entry it came from; the full reasoning is in git history for that entry.
   doesn't make the team, golfer, sponsor or course named with it yours: look
   each up together with its event, season or organization. A new endpoint goes
   in endpoint-access.txt, and the e2e sweep then tries it.
+- A NEW TEST IS SEEN FAILING FIRST, without its fix or with the rule it guards
+  removed, and for the reason it names. Four of TG8's first failed only because
+  the fake behind them was wrong.
 - THE OLD DATABASE IN scripts/fixtures STAYS OLD (TG7). Every new migration is
   tried on it in CI. One that deletes rows on purpose says so in MERGED
   (scripts/image-check.js); don't regenerate the file.
@@ -433,6 +436,13 @@ docs/completedFixes.txt; their standing decisions are in the section above.
         should do to totals and the desk. Nothing to refund before D1 makes
         Stripe live.
 
+[ ] D25. LEAGUE ROUND EMAILS REACH NOBODY YET (found by TG8, 2027-01-02)
+        Pairings, round results and handicap changes are emailed only to
+        organizations with a stored template for each, and no screen writes
+        one: the API can (PUT /email-templates/...), the admin app can't.
+        Decide: a built-in default for each email, a screen to edit them, or
+        both. The sending itself is tested.
+
 [ ] D19. DEV-LOOP NOISE AND DEPENDENCY HYGIENE (2026-08-01)
         FIXED AND COMMITTED 2026-08-01 (re-verified still in place 2026-08-15):
         - Metro watched the entire monorepo root (watchFolders = workspaceRoot)
@@ -531,20 +541,6 @@ BATCH 2 - P2: done 2027-01-01 (EA6, EA7, EA9, EA10, see completedFixes.txt)
 BATCH 3 - P1: done 2027-01-01 (EA8, EA11, see completedFixes.txt)
 
 BATCH 4 - P3/P4: done 2027-01-01 (EA12, EA13, EA14, see completedFixes.txt)
-
-## Test gaps plan (2027-01-01)
-From the evaluation of every test in the repo: 1,239 API tests, 1,175 front-end
-tests, 85 script tests and the full e2e run all pass, but e2e calls 69 of the
-API's 207 endpoints and no unit test sends two requests at once. Worked in
-order, one branch, commit and pull request per item, each merged only when its
-checks pass. A new test must be seen failing without its fix (or with the rule
-it guards removed) before it counts. Unit-test items TT4-TT11 stay in
-docs/TestingToDoList.txt; the ones an item below closes are named in it.
-
-[ ] TG8. LOWER PRIORITY
-        League substitutes, absences, head-to-head and PDFs (TT9); paid setup
-        requests; sending from the email builder; the block on private network
-        addresses when a logo is imported.
 
 ## Accessibility audit (2026-11-18)
 Code-level audit of apps/mobile, apps/admin, packages/ui and apps/web against

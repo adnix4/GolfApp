@@ -558,7 +558,6 @@ public class LeagueService
                 var groupMembers   = groupMemberIds.Select(id => memberMap.TryGetValue(id, out var m) ? m : null)
                     .Where(m => m is not null).ToList()!;
 
-                var groupMateNames = groupMembers.Select(m => m!.FirstName).ToList();
                 var teeTimeStr     = group.TeeTime.HasValue
                     ? group.TeeTime.Value.ToString(@"h\:mm tt")
                     : "TBD";
@@ -569,7 +568,8 @@ public class LeagueService
                 foreach (var member in groupMembers)
                 {
                     if (member is null) continue;
-                    var mates = groupMateNames.Where(n => n != member!.FirstName).ToList();
+                    // By member, not by name: two golfers called Chris are still two.
+                    var mates = groupMembers.Where(m => m!.Id != member.Id).Select(m => m!.FirstName).ToList();
                     var matesStr = mates.Count > 0 ? string.Join(", ", mates) : "solo";
                     var pushBody = $"Round {roundNum} pairings — tee off {teeTimeStr} at {holeStr} with {matesStr}.";
 
@@ -578,7 +578,7 @@ public class LeagueService
                         await push.SendAsync(new[] { token }, "Your Pairings Are Ready!", pushBody, null, ct);
 
                     // Email
-                    await email.SendAsync(orgId, EmailTriggerType.RoundResult, member.Email,
+                    await SendOrLogAsync(email, orgId, EmailTriggerType.PairingsReady, member.Email,
                         $"{member.FirstName} {member.LastName}", new Dictionary<string, string>
                         {
                             ["FIRST_NAME"]   = member.FirstName,
@@ -594,6 +594,21 @@ public class LeagueService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Error sending pairing notifications for round {RoundId}", round.Id);
+        }
+    }
+
+    /// <summary>One of many: an address the provider refuses must not cost the rest their email.</summary>
+    private async Task SendOrLogAsync(
+        EmailService email, Guid orgId, EmailTriggerType trigger, string toEmail, string toName,
+        Dictionary<string, string> data, CancellationToken ct)
+    {
+        try
+        {
+            await email.SendAsync(orgId, trigger, toEmail, toName, data, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "{Trigger} email failed for one golfer of org {OrgId}", trigger, orgId);
         }
     }
 
@@ -685,7 +700,7 @@ public class LeagueService
                 var rs = roundScores.FirstOrDefault(r => r.MemberId == m.Id);
                 if (rs is null) continue;
 
-                await email.SendAsync(orgId, EmailTriggerType.RoundResult, m.Email,
+                await SendOrLogAsync(email, orgId, EmailTriggerType.RoundResult, m.Email,
                     $"{m.FirstName} {m.LastName}", new Dictionary<string, string>
                     {
                         ["FIRST_NAME"]   = m.FirstName,
@@ -699,7 +714,7 @@ public class LeagueService
             // Handicap update emails
             foreach (var update in handicapUpdates)
             {
-                await email.SendAsync(orgId, EmailTriggerType.HandicapUpdate, update.Email,
+                await SendOrLogAsync(email, orgId, EmailTriggerType.HandicapUpdate, update.Email,
                     update.Name, new Dictionary<string, string>
                     {
                         ["FIRST_NAME"]    = update.Name.Split(' ').First(),
@@ -1034,6 +1049,9 @@ public class LeagueService
         var absence = await _db.RoundAbsences
             .FirstOrDefaultAsync(a => a.RoundId == roundId && a.MemberId == req.AbsentMemberId, ct)
             ?? throw new NotFoundException("Absence record not found for this member and round.");
+        // A second one would leave the first in the season as a stray member.
+        if (absence.SubMemberId is not null)
+            throw new ValidationException("This member already has a substitute for the round.");
 
         var sub = new LeagueMember
         {
@@ -1085,29 +1103,40 @@ public class LeagueService
 
         var roundIds = relevantPairings.Select(p => p.RoundId).Distinct().ToList();
 
-        var scores = await _db.LeagueScores
-            .Where(s => roundIds.Contains(s.RoundId))
-            .GroupBy(s => new { s.RoundId, s.MemberId })
-            .Select(g => new { g.Key.RoundId, g.Key.MemberId, NetTotal = (int)g.Sum(s => s.NetScore) })
+        var byHoles = await _db.Seasons
+            .Where(x => x.Id == seasonId)
+            .Select(x => x.League.Format == LeagueFormat.Match)
+            .FirstOrDefaultAsync(ct);
+
+        // A substitute's scores don't count for the season, for or against.
+        var subs = await _db.LeagueMembers
+            .Where(m => m.SeasonId == seasonId && m.Status == MemberStatus.Sub)
+            .Select(m => m.Id)
             .ToListAsync(ct);
+
+        var cards = (await _db.LeagueScores
+                .AsNoTracking()
+                .Where(s => roundIds.Contains(s.RoundId))
+                .Select(s => new { s.RoundId, s.MemberId, s.HoleNumber, s.NetScore })
+                .ToListAsync(ct))
+            .GroupBy(s => (s.RoundId, s.MemberId))
+            .ToDictionary(g => g.Key, g => g.ToDictionary(s => (int)s.HoleNumber, s => (int)s.NetScore));
 
         var records = new Dictionary<Guid, (int Wins, int Losses, int Ties)>();
 
         foreach (var pairing in relevantPairings)
         {
-            var groupIds = PairingEngine.DeserializeMemberIds(pairing.MemberIdsJson);
-            var myNet    = scores.FirstOrDefault(s => s.RoundId == pairing.RoundId && s.MemberId == memberId)?.NetTotal;
-            if (myNet is null) continue;
+            if (!cards.TryGetValue((pairing.RoundId, memberId), out var mine)) continue;
 
-            foreach (var oppId in groupIds.Where(id => id != memberId))
+            foreach (var oppId in PairingEngine.DeserializeMemberIds(pairing.MemberIdsJson).Except([memberId, .. subs]))
             {
-                var oppNet = scores.FirstOrDefault(s => s.RoundId == pairing.RoundId && s.MemberId == oppId)?.NetTotal;
-                if (oppNet is null) continue;
+                if (!cards.TryGetValue((pairing.RoundId, oppId), out var theirs)) continue;
+                if (StandingsCalculator.Compare(mine, theirs, byHoles) is not { } result) continue;
 
                 records.TryGetValue(oppId, out var cur);
-                records[oppId] = myNet < oppNet
+                records[oppId] = result > 0
                     ? (cur.Wins + 1, cur.Losses, cur.Ties)
-                    : myNet > oppNet
+                    : result < 0
                         ? (cur.Wins, cur.Losses + 1, cur.Ties)
                         : (cur.Wins, cur.Losses, cur.Ties + 1);
             }

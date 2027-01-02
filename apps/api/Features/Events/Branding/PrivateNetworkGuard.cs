@@ -36,6 +36,8 @@ public static class PrivateNetworkGuard
             if (b[0] == 169 && b[1] == 254) return true;           // 169.254.0.0/16 link-local (incl. metadata)
             if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;  // 172.16.0.0/12 private
             if (b[0] == 192 && b[1] == 168) return true;           // 192.168.0.0/16 private
+            if (b[0] == 192 && b[1] == 0 && b[2] == 0) return true; // 192.0.0.0/24 protocol assignments
+            if (b[0] == 198 && (b[1] is 18 or 19)) return true;    // 198.18.0.0/15 benchmarking
             if (b[0] >= 224) return true;                          // 224/4 multicast + 240/4 reserved
             return false;
         }
@@ -46,6 +48,14 @@ public static class PrivateNetworkGuard
             var b = ip.GetAddressBytes(); // 16 bytes
             if (b.All(x => x == 0)) return true;        // :: unspecified
             if ((b[0] & 0xFE) == 0xFC) return true;     // fc00::/7 unique-local
+
+            // Forms that carry an IPv4 address: a translator on the host's
+            // network would deliver them to it, so judge the address inside.
+            if (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xFF && b[3] == 0x9B)   // NAT64
+                return b[4..12].Any(x => x != 0)        // 64:ff9b:1::/48, local use only
+                    || IsBlocked(new IPAddress(b[12..16]));
+            if (b[0] == 0x20 && b[1] == 0x02) return IsBlocked(new IPAddress(b[2..6])); // 2002::/16 6to4
+            if (b[..12].All(x => x == 0)) return IsBlocked(new IPAddress(b[12..16]));   // ::a.b.c.d
             return false;
         }
 

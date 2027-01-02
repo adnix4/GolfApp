@@ -156,6 +156,11 @@ public class StandingsCalculator
             .Select(s => new { s.RoundId, s.MemberId, s.HoleNumber, s.NetScore })
             .ToListAsync(ct);
 
+        var subs = await _db.LeagueMembers
+            .Where(m => m.SeasonId == seasonId && m.Status == MemberStatus.Sub)
+            .Select(m => m.Id)
+            .ToListAsync(ct);
+
         // Pre-group: round → member → hole → netScore. O(1) lookups inside the
         // pair loop instead of repeated Where/First scans of the flat list.
         var scoresByRound = allScores
@@ -177,7 +182,8 @@ public class StandingsCalculator
 
             foreach (var pairing in pairings)
             {
-                var memberIds = PairingEngine.DeserializeMemberIds(pairing.MemberIdsJson);
+                // A substitute's scores don't count for the season, for or against.
+                var memberIds = PairingEngine.DeserializeMemberIds(pairing.MemberIdsJson).Except(subs).ToList();
                 if (memberIds.Count < 2) continue;
 
                 for (int i = 0; i < memberIds.Count; i++)
@@ -189,20 +195,14 @@ public class StandingsCalculator
                     if (!roundScores.TryGetValue(aId, out var aHoles)) continue;
                     if (!roundScores.TryGetValue(bId, out var bHoles)) continue;
 
-                    int aHolesWon = 0, bHolesWon = 0;
-                    foreach (var (hole, aNet) in aHoles)
-                    {
-                        if (!bHoles.TryGetValue(hole, out var bNet)) continue;
-                        if      (aNet < bNet) aHolesWon++;
-                        else if (bNet < aNet) bHolesWon++;
-                    }
+                    var result = Compare(aHoles, bHoles, byHoles: true) ?? 0;
 
-                    if (aHolesWon > bHolesWon)
+                    if (result > 0)
                     {
                         Increment(records, aId, win: true);
                         Increment(records, bId, win: false);
                     }
-                    else if (bHolesWon > aHolesWon)
+                    else if (result < 0)
                     {
                         Increment(records, bId, win: true);
                         Increment(records, aId, win: false);
@@ -217,6 +217,19 @@ public class StandingsCalculator
         }
 
         return records;
+    }
+
+    /// <summary>
+    /// Who did better over the holes both played: above 0 for <paramref name="a"/>,
+    /// below 0 for <paramref name="b"/>, 0 level, null when they share no hole.
+    /// Match play counts holes won, everything else net strokes. Holes only one
+    /// of them played are left out, or leaving early would win on strokes.
+    /// </summary>
+    internal static int? Compare(Dictionary<int, int> a, Dictionary<int, int> b, bool byHoles)
+    {
+        var margins = a.Where(h => b.ContainsKey(h.Key)).Select(h => b[h.Key] - h.Value).ToList();
+        if (margins.Count == 0) return null;
+        return margins.Sum(m => byHoles ? Math.Sign(m) : m);
     }
 
     private static void Increment(Dictionary<Guid, (int Wins, int Losses, int Halves)> dict, Guid id, bool win)

@@ -65,8 +65,25 @@ export function emailColors(primary: string) {
   };
 }
 
-export function buildEmailHtml(data: EmailBuilderData, sections: SectionId[], subject: string): string {
-  const k   = emailColors(data.primaryColor);
+/** Names and addresses go into the email as text: "<", "&" and quotes must not become markup. */
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function escapeAll<T>(value: T): T {
+  if (typeof value === 'string') return escapeHtml(value) as T;
+  if (Array.isArray(value)) return value.map(escapeAll) as T;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, escapeAll(v)])) as T;
+  }
+  return value;
+}
+
+export function buildEmailHtml(raw: EmailBuilderData, sections: SectionId[], subject: string): string {
+  // Escaped once, here, so a section added later can't forget to.
+  const data = escapeAll(raw);
+  const k   = emailColors(raw.primaryColor);
   const p   = k.band;
   const fee = formatFee(data.entryFeeCents);
 
@@ -181,7 +198,7 @@ export function buildEmailHtml(data: EmailBuilderData, sections: SectionId[], su
 
   return `<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${subject}</title></head>
+<title>${escapeHtml(subject)}</title></head>
 <body style="margin:0;padding:20px;background:#e8e8e8;font-family:Arial,sans-serif;">
 <table width="600" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;border-radius:8px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08);">
 ${bodyParts}
