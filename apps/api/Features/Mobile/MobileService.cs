@@ -64,6 +64,8 @@ public class MobileService
     /// </summary>
     private static readonly TimeSpan VerificationResendCooldown = TimeSpan.FromSeconds(60);
 
+    private static readonly TimeSpan VerificationSendTimeout = TimeSpan.FromSeconds(15);
+
     /// <summary>Per-address ceiling on code emails. Optional, like the limiter above.</summary>
     private readonly Common.EmailCapLimiter? _emailCap;
 
@@ -862,12 +864,16 @@ public class MobileService
         }
 
         // Always regenerate so "Resend" invalidates any earlier email.
+        var earlier = (player.VerificationCode, player.VerificationExpiresAt, player.VerificationAttempts);
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
         player.VerificationCode      = code;
         player.VerificationExpiresAt = now.Add(VerificationCodeTtl);
         player.VerificationAttempts  = 0;
         await _db.SaveChangesAsync(ct);
 
+        // Answer before the phone gives up (45 s) when the email provider hangs.
+        using var sendTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        sendTimeout.CancelAfter(VerificationSendTimeout);
         try
         {
             await _email.SendTransactionalAsync(
@@ -875,20 +881,34 @@ public class MobileService
                 $"{player.FirstName} {player.LastName}",
                 $"Your verification code for {evt.Name}",
                 BuildVerificationEmailHtml(evt.Name, player.FirstName, code),
-                ct);
+                sendTimeout.Token);
         }
         catch (Exception ex)
         {
-            // Don't fail the join over email delivery — the golfer can tap Resend,
-            // and dev environments (no SendGrid key, fake emails) use the bypass
-            // code. The challenge response is returned either way.
             _logger.LogError(ex,
                 "Failed to send join verification email to '{Email}' for event '{Code}'",
                 player.Email, evt.EventCode);
 
-            // Nothing reached the inbox, so Resend must work straight away.
-            player.VerificationExpiresAt -= VerificationResendCooldown;
+            // Either way, asking again must work straight away.
+            if (ex is OperationCanceledException)
+            {
+                // It may still have gone out, so the new code stays good.
+                player.VerificationExpiresAt -= VerificationResendCooldown;
+            }
+            else
+            {
+                // Refused: a code already in the golfer's inbox must keep working.
+                (player.VerificationCode, player.VerificationExpiresAt, player.VerificationAttempts) = earlier;
+                if (_emailCap is not null) await _emailCap.GiveBackAsync("join-code", player.Email);
+            }
             await _db.SaveChangesAsync(CancellationToken.None);
+
+            // Say so, or the golfer waits for an email that isn't coming. With the
+            // bypass code set (dev: fake emails, no SendGrid key) none is needed.
+            if (string.IsNullOrEmpty(_config["JoinVerification:TestBypassCode"]))
+                throw new ValidationException(
+                    "We couldn't email your code just now. Please try again in a minute. " +
+                    "If it still doesn't work, ask at the check-in desk.");
         }
 
         _logger.LogInformation(

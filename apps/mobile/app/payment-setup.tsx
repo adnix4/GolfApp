@@ -115,9 +115,9 @@ function PaymentSetupContent() {
         {!isConfigured ? (
           <View style={styles.errorCard}>
             <Ionicons name="warning-outline" size={32} color="#e67e22" />
-            <Heading level={2} style={styles.errorTitle}>Payment Not Configured</Heading>
+            <Heading level={2} style={styles.errorTitle}>Cards Aren't Available Yet</Heading>
             <Text style={styles.errorMsg}>
-              The Stripe publishable key is not set. Please contact the event organizer.
+              Cards can't be saved for this event yet. You can pay by cash or check at the desk.
             </Text>
             <Pressable
               style={({ pressed }) => [

@@ -38,8 +38,7 @@ public class EmailCapLimiter
     /// <summary>Takes one send from the budget; false when it is already spent.</summary>
     public async Task<bool> TryTakeAsync(string purpose, string email, int max, TimeSpan window)
     {
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(email.Trim().ToLowerInvariant())));
-        var key  = $"email:cap:{purpose}:{hash}";
+        var key = KeyFor(purpose, email);
 
         if (_redis is not null)
         {
@@ -68,4 +67,36 @@ public class EmailCapLimiter
             return entry.Count < max;
         }
     }
+
+    /// <summary>
+    /// Returns a send the email provider refused, so an outage doesn't use up a
+    /// golfer's codes. Not for a timeout: that email may have gone out.
+    /// </summary>
+    public async Task GiveBackAsync(string purpose, string email)
+    {
+        var key = KeyFor(purpose, email);
+
+        if (_redis is not null)
+        {
+            try
+            {
+                // At zero the key goes, so one that expired meanwhile isn't left behind without a TTL.
+                if (await _redis.StringDecrementAsync(key) <= 0) await _redis.KeyDeleteAsync(key);
+            }
+            catch (Exception ex)
+            {
+                _log.LogWarning(ex, "Could not return an email send for {Purpose}", purpose);
+            }
+            return;
+        }
+
+        lock (_lock)
+        {
+            if (_memory.TryGetValue(key, out var e) && e.Count > 0) _memory[key] = (e.Count - 1, e.EndsAt);
+        }
+    }
+
+    private static string KeyFor(string purpose, string email) =>
+        $"email:cap:{purpose}:" +
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(email.Trim().ToLowerInvariant())));
 }

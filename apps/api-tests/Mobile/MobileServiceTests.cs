@@ -41,9 +41,12 @@ public class MobileServiceTests
         : EmailService(db, config, NullLogger<EmailService>.Instance)
     {
         public List<string> Sent { get; } = [];
+        /// <summary>Set to make every send fail this way.</summary>
+        public Exception? Failure { get; set; }
         public override Task SendTransactionalAsync(
             string toEmail, string toName, string subject, string htmlBody, CancellationToken ct = default)
         {
+            if (Failure is not null) return Task.FromException(Failure);
             Sent.Add(toEmail);
             return Task.CompletedTask;
         }
@@ -51,7 +54,7 @@ public class MobileServiceTests
 
     private sealed class World
     {
-        public InboxEmail? Inbox;
+        public InboxEmail Inbox = null!;
         public ApplicationDbContext Db = null!;
         public MobileService Svc = null!;
         public CapturingRealTime Rt = null!;
@@ -76,8 +79,7 @@ public class MobileServiceTests
         EventStatus status = EventStatus.Scoring,
         bool mintToken = true,
         bool verifiedDevice = true,
-        string? bypassCode = null,
-        bool emailWorks = false)
+        string? bypassCode = null)
     {
         var db = InMemoryDbFactory.Create();
         var rt = new CapturingRealTime();
@@ -88,17 +90,13 @@ public class MobileServiceTests
                 ["JoinVerification:TestBypassCode"] = bypassCode,
             })
             .Build();
-        // Real EmailService with no SENDGRID_API_KEY — sends throw and MobileService
-        // swallows/logs them, which is exactly the dev-environment behavior.
-        // emailWorks: true records them instead.
-        var inbox = emailWorks ? new InboxEmail(db, config) : null;
-        var email = inbox ?? new EmailService(db, config, NullLogger<EmailService>.Instance);
+        var inbox = new InboxEmail(db, config);
         var w = new World
         {
             Db = db, Rt = rt,
             EventId = Guid.NewGuid(), TeamId = Guid.NewGuid(), PlayerId = Guid.NewGuid(),
             Inbox = inbox,
-            Svc = new MobileService(db, rt, email, config, NullLogger<MobileService>.Instance,
+            Svc = new MobileService(db, rt, inbox, config, NullLogger<MobileService>.Instance,
                 emailCap: new EmailCapLimiter(new ServiceCollection().BuildServiceProvider(), NullLogger<EmailCapLimiter>.Instance)),
         };
 
@@ -689,7 +687,7 @@ public class MobileServiceTests
     [Fact]
     public async Task Join_sends_one_code_however_often_it_is_asked_within_a_minute()
     {
-        var w   = Seed(verifiedDevice: false, emailWorks: true);
+        var w   = Seed(verifiedDevice: false);
         var ask = new JoinEventRequest { Email = w.PlayerEmail };
         var first = await w.Svc.JoinAsync(World.Code, ask);
         var code  = Golfer(w).VerificationCode!;
@@ -703,7 +701,7 @@ public class MobileServiceTests
         }
 
         Assert.Null(first.VerificationResendSeconds);
-        Assert.Single(w.Inbox!.Sent);
+        Assert.Single(w.Inbox.Sent);
         Assert.Equal((short)3, Golfer(w).VerificationAttempts); // no fresh guesses
         var joined = await w.Svc.JoinAsync(World.Code, ask with { VerificationCode = code });
         Assert.False(joined.VerificationRequired);              // the emailed code still works
@@ -712,7 +710,7 @@ public class MobileServiceTests
     [Fact]
     public async Task Join_sends_a_new_code_once_the_minute_has_passed()
     {
-        var w   = Seed(verifiedDevice: false, emailWorks: true);
+        var w   = Seed(verifiedDevice: false);
         var ask = new JoinEventRequest { Email = w.PlayerEmail };
         await w.Svc.JoinAsync(World.Code, ask);
         LetTimePass(w, TimeSpan.FromSeconds(61));
@@ -720,13 +718,13 @@ public class MobileServiceTests
         var again = await w.Svc.JoinAsync(World.Code, ask);
 
         Assert.Null(again.VerificationResendSeconds);
-        Assert.Equal(2, w.Inbox!.Sent.Count);
+        Assert.Equal(2, w.Inbox.Sent.Count);
     }
 
     [Fact]
     public async Task Join_makes_a_guesser_wait_for_the_next_code()
     {
-        var w   = Seed(verifiedDevice: false, emailWorks: true);
+        var w   = Seed(verifiedDevice: false);
         var ask = new JoinEventRequest { Email = w.PlayerEmail };
         await w.Svc.JoinAsync(World.Code, ask);
         var wrong = ask with { VerificationCode = Golfer(w).VerificationCode == "000001" ? "000002" : "000001" };
@@ -734,17 +732,17 @@ public class MobileServiceTests
             await Assert.ThrowsAsync<ValidationException>(() => w.Svc.JoinAsync(World.Code, wrong));
 
         await Assert.ThrowsAsync<ValidationException>(() => w.Svc.JoinAsync(World.Code, ask));
-        Assert.Single(w.Inbox!.Sent);
+        Assert.Single(w.Inbox.Sent);
 
         LetTimePass(w, TimeSpan.FromSeconds(61));
         Assert.True((await w.Svc.JoinAsync(World.Code, ask)).VerificationRequired);
-        Assert.Equal(2, w.Inbox!.Sent.Count);
+        Assert.Equal(2, w.Inbox.Sent.Count);
     }
 
     [Fact]
     public async Task Join_stops_emailing_an_address_after_the_hourly_cap()
     {
-        var w   = Seed(verifiedDevice: false, emailWorks: true);
+        var w   = Seed(verifiedDevice: false);
         var ask = new JoinEventRequest { Email = w.PlayerEmail };
         for (var i = 0; i < EmailCapLimiter.JoinCodesPerHour; i++)
         {
@@ -758,21 +756,68 @@ public class MobileServiceTests
 
         LetTimePass(w, TimeSpan.FromMinutes(10));
         await Assert.ThrowsAsync<ValidationException>(() => w.Svc.JoinAsync(World.Code, ask));
-        Assert.Equal(EmailCapLimiter.JoinCodesPerHour, w.Inbox!.Sent.Count);
+        Assert.Equal(EmailCapLimiter.JoinCodesPerHour, w.Inbox.Sent.Count);
     }
 
     [Fact]
     public async Task Join_allows_an_immediate_resend_when_the_email_failed()
     {
-        var w   = Seed(verifiedDevice: false); // no SendGrid key: every send throws
+        var w   = Seed(verifiedDevice: false);
         var ask = new JoinEventRequest { Email = w.PlayerEmail };
-        await w.Svc.JoinAsync(World.Code, ask);
-        var first = Golfer(w).VerificationCode;
+        w.Inbox.Failure = new InvalidOperationException("SendGrid error (401)");
+        // More failures than the hourly cap: a refused email must not count toward it.
+        for (var i = 0; i <= EmailCapLimiter.JoinCodesPerHour; i++)
+        {
+            var ex = await Assert.ThrowsAsync<ValidationException>(() => w.Svc.JoinAsync(World.Code, ask));
+            Assert.Contains("couldn't email your code", ex.Message);
+        }
 
+        w.Inbox.Failure = null;
         var again = await w.Svc.JoinAsync(World.Code, ask);
 
+        Assert.True(again.VerificationRequired);
         Assert.Null(again.VerificationResendSeconds);
-        Assert.NotEqual(first, Golfer(w).VerificationCode);
+        Assert.Single(w.Inbox.Sent);
+    }
+
+    [Fact]
+    public async Task Join_keeps_the_code_already_emailed_when_a_resend_is_refused()
+    {
+        var w   = Seed(verifiedDevice: false);
+        var ask = new JoinEventRequest { Email = w.PlayerEmail };
+        await w.Svc.JoinAsync(World.Code, ask);
+        var emailed = Golfer(w).VerificationCode!;
+        Golfer(w).VerificationAttempts = 3;
+        LetTimePass(w, TimeSpan.FromSeconds(61));
+
+        w.Inbox.Failure = new InvalidOperationException("SendGrid error (429)");
+        await Assert.ThrowsAsync<ValidationException>(() => w.Svc.JoinAsync(World.Code, ask));
+
+        Assert.Equal((short)3, Golfer(w).VerificationAttempts); // no fresh guesses either
+        Assert.False((await w.Svc.JoinAsync(World.Code, ask with { VerificationCode = emailed })).VerificationRequired);
+    }
+
+    [Fact]
+    public async Task Join_keeps_the_new_code_when_the_send_timed_out_because_it_may_still_arrive()
+    {
+        var w   = Seed(verifiedDevice: false);
+        var ask = new JoinEventRequest { Email = w.PlayerEmail };
+        w.Inbox.Failure = new TaskCanceledException();
+        await Assert.ThrowsAsync<ValidationException>(() => w.Svc.JoinAsync(World.Code, ask));
+
+        var late = Golfer(w).VerificationCode!;
+        Assert.False((await w.Svc.JoinAsync(World.Code, ask with { VerificationCode = late })).VerificationRequired);
+    }
+
+    [Fact]
+    public async Task Join_still_asks_for_a_code_when_the_send_fails_but_the_test_bypass_is_set()
+    {
+        var w = Seed(verifiedDevice: false, bypassCode: "999999");
+        w.Inbox.Failure = new InvalidOperationException("SENDGRID_API_KEY not configured.");
+
+        var res = await w.Svc.JoinAsync(World.Code, new JoinEventRequest { Email = w.PlayerEmail });
+
+        Assert.True(res.VerificationRequired);
     }
 
     [Fact]

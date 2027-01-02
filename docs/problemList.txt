@@ -93,11 +93,8 @@ pilot; each is a decision or a small task.
   default is wanted instead of letting it spread ad hoc.
 - U8: net scoring with handicap allowances is not built (events carry no
   handicaps; needs a decision on where a golfer's handicap comes from). The
-  scoring options added 2026-12-21 (U8b) were driven against a local API —
-  phone sync, desk, scorecard, leaderboard, lock — but the admin Edit form's
-  new pickers and the phone's stepper limit and to-par per format have not
-  been seen running on a screen (the scorecard UI per format still needs a
-  device, D5). The web page names them since 2026-12-21 (U8c).
+  scoring options (U8b) were seen working in the admin and the phone app's web
+  build on 2027-01-01, in all four formats; not yet on a phone (D5).
 - E2: status colours are on tokens (E5b). About 550 literals remain in
   mobile / admin / @gfp/ui, nearly all greys and white (#fff ×153, borders
   and dividers #e8e8e8 / #f0f0f0 / #e0e0e0 / #ccc / #ddd, text #555 / #333 /
@@ -204,17 +201,9 @@ docs/completedFixes.txt; their standing decisions are in the section above.
         reports success — setting them (a D1 decision) is the last step, and the
         image is deployable by hand meanwhile. Note only EXPO_TOKEN is
         configured today; TURBO_TOKEN/TURBO_TEAM are optional cache credentials.
-        BLOCKER ADDED 2026-09-23 — NOTHING RUNS MIGRATIONS ON DEPLOY. PR #75
-        landed two migrations (apps/api/Data/Migrations/20260920000000_Perf1_
-        AuctionItemsClosesAtIndex and ..._Perf2_EventReminderSentAt) and
-        deploy-api.yml still has no migration step of any kind. The only path
-        that applies them is the startup guard at Program.cs:126, which runs
-        only when GFP_MIGRATE_ON_STARTUP=true. Deploy main without that set and
-        the schema has no events.reminder_sent_at, while EF selects every mapped
-        column for a tracked Event — so every endpoint that loads an Event
-        fails, /join included. Decide before first deploy: set the startup flag,
-        or add a migration step to the workflow. This is a standing rule now,
-        not a one-off: any future migration inherits it.
+        MIGRATIONS RUN ON DEPLOY since 2027-01-01: the API image applies them at
+        startup (D3a in completedFixes.txt). Start the very first deploy with
+        one instance.
         HOSTING DEFERRED 2026-10-24 (user decision: "skip the railway step for
         now"). Nothing in development is blocked: API, admin, web and mobile web
         all run locally, and a dev build on a phone can point at the PC's LAN IP
@@ -401,14 +390,9 @@ docs/completedFixes.txt; their standing decisions are in the section above.
 
 [ ] D10. COLLECT PAYMENT INFO AT CHECK-IN — BLOCKED ON D1 (STRIPE ACTIVATION)
         Asked 2026-07-31; deferred deliberately, not for lack of time.
-        It cannot be built OR dress-rehearsed before Stripe is live:
-        CreateSetupIntentAsync (PaymentsService.cs:29) has no IsUsableStripeKey
-        guard — it sets the key at :40 and immediately calls Stripe's
-        CustomerService at :52, so the shipped sk_test_REPLACE_WITH… placeholder
-        raises an unhandled StripeException (401), not a graceful 400.
-        IsUsableStripeKey (:305) guards ONLY donations. Unlike the entry-fee path
-        (A8 swallow-and-return-null at TeamService.cs:943-959 → "pay at
-        check-in"), the card-on-file flow has NO degraded mode at all.
+        It cannot be built OR dress-rehearsed before Stripe is live. Until then,
+        saving a card answers "Cards can't be saved for this event yet" instead
+        of a server error (D10a in completedFixes.txt).
         NOTE THE INTENDED DESIGN IS NOT A WORKER TYPING A CARD. TechSpec:604:
         "organizer shares a short URL or QR that opens a Stripe-hosted card entry
         page on the attendee's phone at check-in" — the golfer's signed token
@@ -440,9 +424,8 @@ docs/completedFixes.txt; their standing decisions are in the section above.
           filter is invisible to EF's LINQ analyser. That FOR UPDATE is the bid
           concurrency lock; leave it alone.
         - SendGrid 401 during /join is the placeholder key in .env.local (37
-          chars against ~69 for a real SG. key). MobileService.cs:692 catches
-          it deliberately and still returns 200 with the code persisted; bypass
-          code 999999 covers dev.
+          chars against ~69 for a real SG. key). MobileService still returns 200
+          while the bypass code is set; 999999 covers dev.
         - node-vibrant "invalid exports subpath" WARN is an upstream packaging
           bug (node-vibrant@4.0.4 <- react-native-image-colors <- packages/ui
           AdaptiveLogoFrame). Metro falls back correctly. SUPERSEDED 2026-10-03
@@ -477,12 +460,10 @@ docs/completedFixes.txt; their standing decisions are in the section above.
         launches the API with its own env inherited that bug.
 
         STILL OPEN, all small:
-        - PRODUCTION consequence of the SendGrid path above: a revoked or
-          over-quota key returns the golfer a 200 with no email ever arriving,
-          visible only server-side, and Resend fails identically. It logs at
-          Error level — confirm D6's error monitoring actually alerts on
-          EmailService failures before the pilot. This is the first step of the
-          golfer funnel and D1 already calls the email path CRITICAL.
+        - A failed join code email now tells the golfer (D19a in
+          completedFixes.txt) and logs at Error level. Confirm D6's error
+          monitoring alerts on EmailService failures before the pilot. An email
+          SendGrid accepts and later drops still looks sent.
         - [x] TYPESCRIPT PIN — CLOSED 2026-09-23. Was: Expo 57 wants
           typescript ~6.0.3 while all four workspaces pinned ^5.4.5. Done in
           d138de0 (2026-09-19) as part of the major-version sweep that also took

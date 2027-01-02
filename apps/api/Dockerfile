@@ -84,6 +84,11 @@ ENV ASPNETCORE_ENVIRONMENT=Production
 # Railway/Render map their external port to this internal port.
 ENV ASPNETCORE_URLS=http://+:5000
 
+# Apply pending EF migrations at startup: no deploy step does it. A failure stops
+# startup, so the platform keeps the previous deployment serving. Override with
+# false on a host that runs migrations itself.
+ENV GFP_MIGRATE_ON_STARTUP=true
+
 EXPOSE 5000
 
 # ── HEALTH CHECK ──────────────────────────────────────────────────────────────
