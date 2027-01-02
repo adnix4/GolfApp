@@ -62,10 +62,36 @@ public class PaymentsService
 
     private async Task<string> CreateSetupIntentCoreAsync(Player player, CancellationToken ct)
     {
-        var playerId = player.Id;
+        RequireStripeForCards();
+        try
+        {
+            return await CreateSetupIntentAtStripeAsync(player, ct);
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogError(ex, "Could not start card setup for player {PlayerId}", player.Id);
+            throw new Common.Middleware.ValidationException(CardsUnavailable);
+        }
+    }
 
-        StripeConfiguration.ApiKey = _config["STRIPE_SECRET_KEY"]
-            ?? throw new InvalidOperationException("STRIPE_SECRET_KEY not configured");
+    private const string CardsUnavailable =
+        "Cards can't be saved right now. Please try again later, or pay by cash or check at the desk.";
+
+    /// <summary>
+    /// Without a working key Stripe rejects every call, which reached golfers and
+    /// staff as a server error. Say so before asking for a card instead.
+    /// </summary>
+    private void RequireStripeForCards()
+    {
+        if (!IsStripeConfigured)
+            throw new Common.Middleware.ValidationException(
+                "Cards can't be saved for this event yet. Please pay by cash or check at the desk.");
+        StripeConfiguration.ApiKey = _config["STRIPE_SECRET_KEY"];
+    }
+
+    private async Task<string> CreateSetupIntentAtStripeAsync(Player player, CancellationToken ct)
+    {
+        var playerId = player.Id;
 
         // Ensure Stripe customer exists
         string stripeCustomerId;
@@ -144,18 +170,24 @@ public class PaymentsService
         Player player, string setupIntentId, CancellationToken ct)
     {
         var playerId = player.Id;
+        RequireStripeForCards();
 
-        StripeConfiguration.ApiKey = _config["STRIPE_SECRET_KEY"]
-            ?? throw new InvalidOperationException("STRIPE_SECRET_KEY not configured");
+        SetupIntent intent;
+        PaymentMethod pm;
+        try
+        {
+            intent = await new SetupIntentService().GetAsync(setupIntentId, cancellationToken: ct);
 
-        var setupService = new SetupIntentService();
-        var intent = await setupService.GetAsync(setupIntentId);
+            if (intent.Status != "succeeded")
+                throw new Common.Middleware.ValidationException($"SetupIntent status is '{intent.Status}', expected 'succeeded'.");
 
-        if (intent.Status != "succeeded")
-            throw new Common.Middleware.ValidationException($"SetupIntent status is '{intent.Status}', expected 'succeeded'.");
-
-        var pmService = new PaymentMethodService();
-        var pm = await pmService.GetAsync(intent.PaymentMethodId);
+            pm = await new PaymentMethodService().GetAsync(intent.PaymentMethodId, cancellationToken: ct);
+        }
+        catch (StripeException ex)
+        {
+            _logger.LogError(ex, "Could not confirm card setup for player {PlayerId}", playerId);
+            throw new Common.Middleware.ValidationException(CardsUnavailable);
+        }
 
         // Upsert stripe_customers record
         var existing = await _db.StripeCustomers.FirstOrDefaultAsync(sc => sc.PlayerId == playerId, ct);

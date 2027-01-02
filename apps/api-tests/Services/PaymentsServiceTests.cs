@@ -17,10 +17,13 @@ namespace WebAPI.Tests.Services;
 /// </summary>
 public class PaymentsServiceTests
 {
-    private static (PaymentsService svc, ApplicationDbContext db) Build()
+    private static (PaymentsService svc, ApplicationDbContext db) Build(string? stripeKey = null)
     {
         var db = InMemoryDbFactory.Create();
-        var config = new ConfigurationBuilder().Build(); // no STRIPE_SECRET_KEY — guards run first
+        // No STRIPE_SECRET_KEY by default — guards run first.
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["STRIPE_SECRET_KEY"] = stripeKey })
+            .Build();
         return (new PaymentsService(db, config, NullLogger<PaymentsService>.Instance), db);
     }
 
@@ -53,6 +56,28 @@ public class PaymentsServiceTests
         var playerId = SeedPlayer(db);
         await Assert.ThrowsAsync<NotFoundException>(
             () => svc.CreateSetupIntentAsync(playerId, "wrong-token"));
+    }
+
+    // Before Stripe is activated (D10), and with the placeholder .env.example ships.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("sk_test_REPLACE_WITH_YOUR_KEY")]
+    public async Task Saving_a_card_without_a_working_stripe_key_says_so_plainly(string? key)
+    {
+        var (svc, db) = Build(key);
+        var playerId = SeedPlayer(db);
+
+        foreach (var attempt in new Func<Task>[]
+                 {
+                     () => svc.CreateSetupIntentAsync(playerId, "tok"),
+                     () => svc.ConfirmSetupAsync(playerId, "seti_x", "tok"),
+                 })
+        {
+            var ex = await Assert.ThrowsAsync<ValidationException>(attempt);
+            Assert.StartsWith("Cards can't be saved for this event yet.", ex.Message);
+        }
+        Assert.Null(db.Players.Single().StripeCustomerId);
     }
 
     // ── ConfirmSetup ────────────────────────────────────────────────────────────

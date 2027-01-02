@@ -62,7 +62,7 @@ Production hardening (added 2026-07-09, all documented in `.env.example`):
 | `CORS_ALLOWED_ORIGINS` | Comma-separated web + admin origins. Unset falls back to canonical domains, never allow-all |
 | `TRUST_FORWARDED_HEADERS` | **Required (`true`) behind a proxy/LB**; leave unset when directly exposed. Without it behind a proxy, all clients share one rate-limit bucket and a few mistyped joins block everyone. Assumes one proxy hop (`Common/TrustedProxy.cs`) |
 | `DATA_PROTECTION_KEYS_PATH` | Persistent mounted volume for DataProtection keys |
-| `GFP_MIGRATE_ON_STARTUP` | `true` only if the host has no CI/CD migration step; failures crash startup on purpose |
+| `GFP_MIGRATE_ON_STARTUP` | The API image sets `true`: each deploy applies its own migrations, and a failure stops startup on purpose. Set `false` only on a host that migrates in its own deploy step. Start the very first deploy (empty database) with one instance |
 | `SUPER_ADMIN_EMAIL` / `_PASSWORD` / `_NAME` | Seeds the first platform admin on any environment (idempotent) |
 | `Storage__Provider` | `S3` for production (S3 / R2 / MinIO). Unset = `Local` disk: dev only, doesn't survive redeploys or span instances |
 | `Storage__S3__Bucket` + `Storage__S3__PublicBaseUrl` | Required with `S3` (startup fails without them). Uploads are served from `{PublicBaseUrl}/uploads/…`, so the bucket must be publicly readable there |
@@ -72,7 +72,8 @@ Production hardening (added 2026-07-09, all documented in `.env.example`):
 Guards that refuse to start in Production: `JoinVerification__TestBypassCode`
 set (join-verification bypass), `JWT_SECRET` missing/short, `DATABASE_URL`
 missing. Migration failure with `GFP_MIGRATE_ON_STARTUP=true` also crashes
-startup so the platform keeps the previous deployment serving.
+startup so the platform keeps the previous deployment serving. With it off, the
+API refuses to start on a database that is missing migrations.
 
 Migrations without the startup flag:
 

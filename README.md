@@ -145,9 +145,9 @@ dotnet ef database update
 #   SELECT PostGIS_Version();
 ```
 
-Outside Development this is off by default — migrations belong in the deploy
-step, so a bad schema never silently reaches a running service. Single-container
-hosts can opt in with `GFP_MIGRATE_ON_STARTUP=true`.
+Outside Development this follows `GFP_MIGRATE_ON_STARTUP`, which the API's Docker
+image sets to `true`. With it off, the API refuses to start on a database that is
+missing migrations.
 
 ### 5. Start all development servers
 

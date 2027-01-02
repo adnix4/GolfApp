@@ -129,10 +129,13 @@ var app = builder.Build();
 // Development: apply pending EF Core migrations automatically on startup, so
 // running `dotnet run` after adding a migration updates the DB.
 //
-// Production: migrations run in the CI/CD deploy step by default (never
-// silently at startup — prevents accidental schema changes). Hosts without a
-// separate deploy step (single-container platforms) can opt in with
-// GFP_MIGRATE_ON_STARTUP=true.
+// Production: the API image sets GFP_MIGRATE_ON_STARTUP=true (apps/api/Dockerfile),
+// so a deploy updates its own database. EF locks the migration, so two instances
+// starting together are safe, except on an empty database: there one can crash and
+// must be restarted, so start the first deploy with one. Set the flag to false on
+// a host that migrates in its own deploy step. Then a database that is behind
+// stops startup: EF selects every mapped column, so one missing column breaks
+// every endpoint that loads an event.
 var migrateOnStartup = app.Environment.IsDevelopment()
     || string.Equals(app.Configuration["GFP_MIGRATE_ON_STARTUP"], "true", StringComparison.OrdinalIgnoreCase);
 if (migrateOnStartup)
@@ -166,6 +169,16 @@ if (migrateOnStartup)
         // Don't crash the server — let it start so developers can see the error
         // and diagnose it. Requests will fail with DB errors until fixed.
     }
+}
+else
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
+    if (pending.Count > 0)
+        throw new InvalidOperationException(
+            $"The database is missing {pending.Count} migration(s), starting with {pending[0]}. " +
+            "Set GFP_MIGRATE_ON_STARTUP=true, or apply them before starting (docs/DEPLOYMENT.md).");
 }
 
 // Seed super admin from SUPER_ADMIN_* env config in ANY environment (a fresh

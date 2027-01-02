@@ -56,6 +56,7 @@ rehearsal (problemList D4).
 | Stripe or card payment is down at check-in | Take cash or check. On **Registration**, mark that golfer's fee paid. |
 | A winner's card is declined at auction checkout, or they have no card | On **Checkout**, record **Cash** or **Check** instead. |
 | A golfer isn't getting outbid alerts | Alerts reach the installed app only; the web version never receives them. Ask them to open the app's Auction tab. **VERIFY IN D4:** alerts arrive on a real phone with the app in the background (D5). |
+| Golfers see "We couldn't email your code" | The email service is refusing messages. Have them try again in a minute. If it goes on, nobody new can join on a phone until it's fixed: use paper cards and enter the scores on **Scoring**. Phones that already joined keep working. |
 | A golfer can't find their team | Check **Free Agents**: their email didn't match the roster. Assign them to their team there. |
 | The API or website is down | Switch everyone to paper cards. Enter the scores on **Scoring** once it's back. Payments: cash or check, recorded later. |
 

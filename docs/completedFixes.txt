@@ -50,6 +50,21 @@ D22. QR SCORECARD TRANSFER WAS BROKEN (2026-10-05) — the phone and the API
 D23. PLAYER CHECK-IN QR FAILED ON POSTGRES (2026-10-24) — token shortened to
      66 chars to fit varchar(128), with a constant-time compare and exact
      base64url decoding (TestingToDoList TT12).
+D3a. NOTHING RAN MIGRATIONS ON DEPLOY (2027-01-01) — the first deploy would have
+     broken every endpoint that loads an event. The API image now sets
+     GFP_MIGRATE_ON_STARTUP=true, and with it off the API refuses to start on a
+     database that is behind. Checked in Production mode on a throwaway
+     database: empty, one behind, up to date, and two servers at once (safe for
+     an update; on an empty database one of the two can crash and must restart).
+D10a. SAVING A CARD WITHOUT STRIPE WAS A SERVER ERROR (2027-01-01) — golfers and
+     staff now read "Cards can't be saved for this event yet" and are pointed to
+     cash or check. A Stripe outage reads much the same. The rest of D10 waits
+     for a live Stripe account.
+D19a. A CODE EMAIL THAT FAILED STILL SAID "CHECK YOUR EMAIL" (2027-01-01) — the
+     golfer is now told it wasn't sent and can try again at once. A refused
+     email no longer uses up their codes for the hour or cancels a code already
+     in their inbox, and a provider that hangs is given up on after 15 seconds.
+     Development keeps the old answer, since the bypass code needs no email.
 
 ## Usability, scoring and performance (U, PF)
 
