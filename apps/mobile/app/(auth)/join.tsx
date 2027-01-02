@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   View, Text, TextInput, Pressable, StyleSheet,
   ActivityIndicator, KeyboardAvoidingView, ScrollView, Platform,
@@ -66,8 +66,12 @@ export default function JoinScreen() {
   const [waitingEventName, setWaitingEventName] = useState('');
   const [waitingCode,      setWaitingCode]      = useState<string | null>(null);
 
+  // Opened while already in an event: straight to the card. Not for a join made
+  // on this screen: storing its session would bring us here too, and override
+  // enterEvent's move to the pre-flight check (or a guest's to the auction).
+  const joinedHere = useRef(false);
   useEffect(() => {
-    if (!loading && session) router.replace('/scorecard');
+    if (!loading && session && !joinedHere.current) router.replace('/scorecard');
   // eslint-disable-next-line react-hooks/exhaustive-deps -- expo-router's router is a module singleton, so its identity never changes
   }, [loading, session]);
 
@@ -127,6 +131,7 @@ export default function JoinScreen() {
       return;
     }
 
+    joinedHere.current = true;
     await setSession(data);
     // Never throws; resolves to an outcome and logs real failures itself, so a
     // broken push setup no longer hides behind a swallowed promise (D5).

@@ -223,6 +223,20 @@ describe('defineBackgroundSyncTask', () => {
 // ── backoff behaviour ─────────────────────────────────────────────────────────
 
 describe('attemptSync backoff', () => {
+  it('sends at once when the network comes back, whatever the backoff had reached', async () => {
+    mockLoadUnsynced.mockResolvedValue(SCORES);
+    const now = vi.spyOn(Date, 'now');
+    let clock = 1_800_000_000_000;
+    mockBatchSync.mockRejectedValue(new Error('no signal'));
+    for (let i = 0; i < 5; i++) { clock += 10 * 60_000; now.mockReturnValue(clock); await attemptSync(); }
+
+    mockBatchSync.mockResolvedValue(SYNC_OK);
+    now.mockReturnValue(clock + 1_000);
+    expect(await attemptSync()).toBe(false);                        // still backing off
+    expect(await attemptSync({ networkChanged: true })).toBe(true);
+    now.mockRestore();
+  });
+
   it('is throttled by the minimum interval after a successful sync', async () => {
     mockLoadUnsynced.mockResolvedValue(SCORES);
 

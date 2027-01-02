@@ -695,3 +695,15 @@ TG3. EVENT-DAY FLOWS (2027-01-01) — none of them had a test, and five were
      e2e phase "Event-day flows" (live auction, End auction, the timer, the
      checkout desk, failed charges, shotgun holes, tee times, course and team
      edits, invite links, free agents, challenges), seen failing on each.
+TG4. BROWSER JOURNEYS (2027-01-01) — the browser half opened a few screens and
+     no more. It now runs one event through all three apps: the organizer
+     creates it in admin, adds a course, opens registration, checks the golfer
+     in, opens scoring and takes an auction payment in cash; the golfer signs
+     a team up on the website, joins in the scorer app, scores a hole with no
+     connection, and the hole reaches the public leaderboard. It found two
+     bugs. Golfers never saw the pre-flight check: the join screen's "already
+     in an event" redirect took over as soon as the join was saved (and sent
+     guests to the scorecard instead of the auction). And a hole scored
+     offline waited for the retry timer after the signal came back, 60 s in
+     the test and up to 8 minutes after a run of failures; the phone now sends
+     as soon as its network returns (0.3 s). Tests: scripts/e2e/journeys.js.

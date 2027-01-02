@@ -36,10 +36,14 @@ function backoffMs(): number {
  * Drains pending_scores WHERE synced_at IS NULL.
  * Returns true when at least one score was accepted or a conflict resolved.
  * Safe to call from both the in-app foreground timer and the OS background task.
+ *
+ * `networkChanged` skips the backoff. That wait is for a server that isn't
+ * answering; a phone that has just found a signal should send what it holds
+ * now, not up to eight minutes from now.
  */
-export async function attemptSync(): Promise<boolean> {
+export async function attemptSync({ networkChanged = false } = {}): Promise<boolean> {
   if (isSyncing) return false;
-  if (Date.now() - lastAttemptMs < backoffMs()) return false;
+  if (!networkChanged && Date.now() - lastAttemptMs < backoffMs()) return false;
 
   isSyncing     = true;
   lastAttemptMs = Date.now();

@@ -1528,6 +1528,39 @@ async function watchedPage(browser, options) {
   return { page, errors, trace };
 }
 
+// Waits for text on the page; on failure says what the page shows instead.
+async function sees({ page, errors, trace }, text, what) {
+  try { await page.waitForFunction(t => document.body.innerText.includes(t), { timeout: 20_000 }, text); }
+  catch {
+    const body = (await page.evaluate(() => document.body.innerText)).slice(0, 500);
+    fail(what, `"${text}" never appeared on ${page.url()}\n${trace()}\n${errors.join('\n')}\n${body}`);
+  }
+}
+
+// Presses the button with this name (its label, or its text when it has none;
+// a RegExp matches either), once it is there and enabled. The last match wins:
+// a popup is drawn after the page under it.
+async function press(tab, name) {
+  const [source, flags] = name instanceof RegExp ? [name.source, name.flags] : [null, null];
+  const clicked = tab.page.waitForFunction((want, src, fl) => {
+    const fits = t => (src === null ? t === want : new RegExp(src, fl).test(t));
+    const el = [...document.querySelectorAll('button,[role="button"],[role="radio"]')].reverse()
+      .find(b => b.getAttribute('aria-disabled') !== 'true' && !b.disabled && b.getClientRects().length > 0
+        && [b.getAttribute('aria-label'), b.textContent].some(t => t && fits(t.trim())));
+    // Ready on two looks running: a button enabled this instant may not have
+    // its handler yet.
+    const ready = !!el && window.gfpPress === el;
+    window.gfpPress = el;
+    if (ready) { el.click(); window.gfpPress = null; }
+    return ready;
+  }, { timeout: 20_000, polling: 60 }, source === null ? name : '', source, flags);
+  await clicked.catch(async () => {
+    const buttons = await tab.page.evaluate(() => [...document.querySelectorAll('button,[role="button"],[role="radio"]')]
+      .map(b => (b.getAttribute('aria-label') || b.textContent).trim()).join(' | '));
+    fail(`press "${name}"`, `no such button on ${tab.page.url()}\n${tab.trace()}\n${tab.errors.join('\n')}\nbuttons: ${buttons.slice(0, 600)}`);
+  });
+}
+
 // QR1: staff scan what is really on the golfer's phone. A screenshot of the
 // phone's screen stands in for what the camera sees, so this covers the phone
 // drawing the code, the camera reader, and the phone hearing it was checked in.
@@ -1540,18 +1573,6 @@ async function staffScan(ctx, browser) {
   // the desk's, and the app drops its live connection while nobody is looking.
   const phone = await watchedPage(browser);
   const desk  = await watchedPage(browser, { type: 'window' });
-  const sees = async ({ page, errors, trace }, text, what) => {
-    try { await page.waitForFunction(t => document.body.innerText.includes(t), { timeout: 20_000 }, text); }
-    catch {
-      const body = (await page.evaluate(() => document.body.innerText)).slice(0, 500);
-      fail(what, `"${text}" never appeared on ${page.url()}\n${trace()}\n${errors.join('\n')}\n${body}`);
-    }
-  };
-  const press = (page, label) => page.evaluate(l => {
-    const el = [...document.querySelectorAll('button,[role="button"]')].find(b => b.textContent.trim() === l);
-    if (!el) throw new Error(`no "${l}" button`);
-    el.click();
-  }, label);
   const showToCamera = async () => {
     const shot = await phone.page.screenshot({ encoding: 'base64' });
     await desk.page.evaluate(src => window.__showToCamera(src), `data:image/png;base64,${shot}`);
@@ -1584,11 +1605,11 @@ async function staffScan(ctx, browser) {
   await sees(desk, ctx.eventName, 'staff sign-in for scanning');
   await desk.page.goto(`http://localhost:8081/events/${e.eventId}/scan`, { waitUntil: 'networkidle2', timeout: 60_000 });
   await sees(desk, 'Start Camera', 'Scan tab');
-  await press(desk.page, 'Start Camera');
+  await press(desk, 'Start Camera');
 
   await showToCamera();
   await sees(desk, 'NO card on file', 'no-card warning on a scanned check-in');
-  await press(desk.page, 'Check In Anyway');
+  await press(desk, 'Check In Anyway');
   await sees(desk, 'Scan Golfer is checked in', 'check-in by camera');
   await sees(phone, "You're checked in", 'the phone hears about the check-in');
 
@@ -1750,6 +1771,7 @@ async function phaseUi(ctx, prep = null) {
       await page.close();
     }
 
+    await journeys(ctx, browser);
     await staffScan(ctx, browser);
     await liveScoresFallback(ctx, browser);
   } finally {
@@ -2138,10 +2160,12 @@ async function checkBidQuoteCharges(ctx) {
 }
 
 // Phases in their own files. They get what they need from here.
-const shared = { phase, pass, fail, dim: c.dim, http, api, API, setupScoringEvent, syncAs, sleep, E2E_PARS };
+const shared = { phase, pass, fail, dim: c.dim, http, api, API, setupScoringEvent, syncAs, sleep, E2E_PARS,
+  watchedPage, sees, press, WEB };
 const phaseSimultaneous = require('./e2e/simultaneous')(shared);
 const phaseAccess = require('./e2e/access')(shared);
 const phaseEventDay = require('./e2e/event-day')(shared);
+const journeys = require('./e2e/journeys')(shared);
 
 // ── main ──────────────────────────────────────────────────────────────────────
 (async () => {
