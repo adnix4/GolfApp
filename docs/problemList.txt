@@ -28,14 +28,14 @@ P1 — PILOT PATH (external lead times first; D1 gates D3 and D10)
           before D3 goes public (see Follow-ups)
 
 P2 — CORRECTNESS THE ORGANIZER WILL HIT ON THE DAY
-     TG6-TG7  the rest of the test gaps, worked in order (see Test gaps plan)
-     Earlier items done (U5, D11, EA6, EA7, EA9, EA10, TG2-TG5).
+     TG7  the last of the main test gaps (see Test gaps plan)
+     Earlier items done (U5, D11, EA6, EA7, EA9, EA10, TG2-TG6).
 
 P3 — PERFORMANCE BEFORE A REAL CROWD
      Tier clear (D18, PF1, EA12 done).
 
 P4 — FEATURES / POLISH
-     TG8  lower-priority test gaps, after TG6-TG7
+     TG8  lower-priority test gaps, after TG7
      D24  refunds made in Stripe are not recorded — after D1
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
      AX6  device pass: VoiceOver, TalkBack, max text size on the scorer flow.
@@ -87,6 +87,9 @@ entry it came from; the full reasoning is in git history for that entry.
   anything that must be unique also gets a unique index. Emails, Stripe and
   live updates go after the turn, never inside it. An auction lot is sold in
   one place only, holding the row lock bids take (TG3).
+- THE PHONE'S SESSION LOGIC LIVES IN SessionStore (TG6), not in React.
+  session.tsx only connects it. Anything in store.ts that writes scores runs
+  through inOrder, or a golfer's tap can be lost to a merge.
 - STRIPE IS CALLED THROUGH StripeApi ONLY (TG5). It turns every failure,
   Stripe being unreachable included, into a StripeException. A charge carries
   an idempotency key that changes only once the last attempt is known to have
@@ -536,10 +539,6 @@ checks pass. A new test must be seen failing without its fix (or with the rule
 it guards removed) before it counts. Unit-test items TT4-TT11 stay in
 docs/TestingToDoList.txt; the ones an item below closes are named in it.
 
-[ ] TG6. PHONE SESSION LOGIC (TT6)
-        session.tsx restores, syncs and merges scores with no unit test. Move
-        that sequence into a plain module and test it: restore, merge with a
-        desk correction, unsent holes kept, polling stops when it should.
 [ ] TG7. DEPLOYS
         CI builds the API image only after a merge and never starts it. Start
         it in CI against an empty database and one that is behind and holds

@@ -720,3 +720,18 @@ TG5. STRIPE (2027-01-01) — every Stripe call now goes through one injectable
      unreachable, a team registering was saved but shown an error. Tests:
      StripePaymentsTests and the card half of SetupRequestServiceTests. Left
      open: refunds made in Stripe are not recorded here (D24).
+TG6. PHONE SESSION LOGIC (2027-01-01) — restoring, editing, sending, pulling,
+     merging and polling moved out of session.tsx into a plain SessionStore, so
+     the order they happen in can be tested with the real storage code and a
+     stand-in server. Ten faults, all fixed. "Scores Synced" showed, with the
+     Sync button off, while a finished hole was still unsent, whenever a desk
+     correction arrived. A tap made while a correction was being merged was
+     overwritten. A phone restarted without a signal showed the event as it was
+     when the golfer joined, so the scorecard stayed locked. A request stuck on
+     a lost network held up the next send. Holes sent while the network
+     changed stayed marked "Not sent". Rejoining showed finished holes as
+     unfinished, and joining another event kept the last one's marks. A slow
+     failure of one hole reported everything unsent after it had gone. A card
+     fetched before the phone's own hole arrived put the old number back. A
+     score the phone couldn't save vanished at the next refresh. Tests:
+     sessionStore.test.ts, each fault put back and seen caught.

@@ -50,8 +50,7 @@ Money paths
          TG5 (charging), 2027-01-01.
 
 Orchestration
-[ ] TT6  Mobile session.tsx (389 lines): extract the pull/merge/poll
-         sequencing into a testable module and test it.
+[x] TT6  Mobile session.tsx: done as TG6 (2027-01-01), sessionStore.test.ts.
 [ ] TT7  Admin auth.tsx, eventContext.tsx, dialog.tsx: no tests.
 [ ] TT8  Large admin screens (teams.tsx 1,114 lines, event overview 924):
          extract the logic they hold and test it, as was done for the ticker
