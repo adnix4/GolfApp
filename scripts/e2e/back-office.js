@@ -3,6 +3,7 @@
 //
 //   • a league round with an absence: the substitute is paired, scored, and kept
 //     out of the season; both sheets print
+//   • the wording of the league emails: built in, edited, previewed, switched off
 //   • a paid setup request, from the organizer asking to the Super Admin handing
 //     over the event
 //   • a logo address that points back inside our own network is never fetched
@@ -60,6 +61,30 @@ module.exports = ({ phase, pass, fail, dim, http, api, API, superAdmin }) => {
     pass('standings and head-to-head agree; both sheets print', dim('Ann 1-0-0 · the substitute counts for nobody'));
   }
 
+  async function emails(ctx) {
+    const { token } = ctx;
+    const T = '/email-templates';
+    const load = async () => (await api('GET', T, { token }));
+    const first = await load();
+    if (first.canSend || first.templates.length !== 3 || first.templates.some(t => !t.isActive || t.message !== t.defaultMessage)) {
+      fail('a new organization starts with the built-in emails', JSON.stringify(first).slice(0, 400));
+    }
+    const draft = { subject: 'Round {{ROUND_NUMBER}} is set', message: 'Hi {{FIRST_NAME}} <b>\n\nBring cash.' };
+    const shown = await api('POST', `${T}/PairingsReady/preview`, { token, body: draft });
+    if (shown.subject !== 'Round 3 is set' || !shown.html.includes('Hi Alex &lt;b&gt;</p>')) fail('preview', JSON.stringify(shown));
+    await api('PUT', `${T}/PairingsReady`, { token, expect: [400], body: { ...draft, subject: '{{FRIST_NAME}}' } });
+    await api('PUT', `${T}/PairingsReady`, { token, expect: [400], body: { ...draft, message: '' } });
+    await api('PUT', `${T}/Reminder`, { token, expect: [404], body: draft });                  // its wording is fixed
+    // Both at once: one template, whichever way it goes.
+    await Promise.all([1, 2].map(() => api('PUT', `${T}/PairingsReady`, { token, expect: [200, 409], body: draft })));
+    await api('PUT', `${T}/PairingsReady`, { token, body: { ...draft, isActive: false } });
+    const saved = (await load()).templates.find(t => t.triggerType === 'PairingsReady');
+    if (saved.message !== draft.message || saved.isActive) fail('the wording is saved', JSON.stringify(saved));
+    const test = await api('POST', `${T}/PairingsReady/test`, { token, body: { ...draft, toEmail: 'e2e@example.com' } });
+    if (test.success || !/isn't switched on/.test(test.message)) fail('a test with no email provider says so', JSON.stringify(test));
+    pass('league emails: built-in wording, edited, previewed and switched off', dim('3 emails'));
+  }
+
   async function setup(ctx) {
     const { token } = ctx;
     const boss = (await api('POST', '/auth/login', { body: superAdmin })).accessToken;
@@ -115,6 +140,7 @@ module.exports = ({ phase, pass, fail, dim, http, api, API, superAdmin }) => {
     const { accessToken } = await api('POST', '/auth/login', { body: { email: ctx.orgEmail, password: ctx.orgPassword } });
     const own = { ...ctx, token: accessToken };
     await league(own);
+    await emails(own);
     await setup(own);
     await insideLogo(own);
   };

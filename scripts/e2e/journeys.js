@@ -146,6 +146,23 @@ module.exports = ({ phase, pass, fail, dim, api, watchedPage, sees, press, WEB, 
     if (cart.outstandingCents !== 0 || cart.lines[0].settlementMethod !== 'Cash') fail('auction payment saved', JSON.stringify(cart));
     pass('desk takes an auction payment in cash', dim('$42.00'));
 
+    // ── the wording of the league emails ─────────────────────────────────────
+    await desk.page.goto(`${ADMIN}/leagues`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+    await press(desk, 'League Emails');
+    await press(desk, 'Round results');
+    const inPreview = text => desk.page.waitForFunction(t => document.querySelector('iframe[title="Email preview"]')?.srcdoc.includes(t),
+      { timeout: 20_000 }, text).catch(() => fail('league email preview', `no "${text}"\n${desk.trace()}`));
+    await inPreview('Hi Alex');
+    await type(desk, 'textarea[aria-label="Message"]', ' Cheers ', 'league email editor');
+    await press(desk, 'Add First name');                          // goes in where the typing stopped
+    await inPreview('Cheers Alex');
+    await press(desk, 'Save');
+    await sees(desk, 'Saved.', 'league email saved');
+    await desk.page.reload({ waitUntil: 'domcontentloaded' });
+    await press(desk, 'Round results');
+    await inPreview('Cheers Alex');
+    pass('organizer changes a league email and sees it as it arrives');
+
     // The phone logs the requests it made with no connection, and the 404 its
     // pre-flight network check asks for (an event code nobody has).
     const offline = /status of 404|ERR_INTERNET_DISCONNECTED|hubs\/tournament|negotiat|WebSocket|Connection disconnected|Failed to fetch/i;

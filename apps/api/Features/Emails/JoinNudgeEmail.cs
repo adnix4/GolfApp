@@ -20,11 +20,9 @@ namespace GolfFundraiserPro.Api.Features.Emails;
 /// first tee, and nothing client-side retries a rejected join: the golfer just
 /// sees a failure while standing on the tee box.
 ///
-/// SENT TRANSACTIONALLY, not through EmailService.SendAsync: that path requires
-/// the organizer to have authored an EmailTemplate row for the trigger and
-/// silently no-ops when they haven't (no defaults are seeded). This email has to
-/// arrive for every event, so it follows the same always-sends pattern as the
-/// join verification code.
+/// SENT TRANSACTIONALLY, not from an EmailTemplate: an organizer can switch a
+/// template off. This email has to arrive for every event, so it follows the
+/// same always-sends pattern as the join verification code.
 /// </summary>
 public static class JoinNudgeEmail
 {

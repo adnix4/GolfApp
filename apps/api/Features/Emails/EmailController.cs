@@ -5,7 +5,9 @@ using GolfFundraiserPro.Api.Domain.Enums;
 
 namespace GolfFundraiserPro.Api.Features.Emails;
 
+/// <summary>The wording of the emails an organization's league golfers get.</summary>
 [ApiController]
+[Route("api/v1/email-templates")]
 [Tags("Email Templates")]
 [Authorize(Policy = "OrgAdmin")]
 public class EmailController : ControllerBase
@@ -17,63 +19,34 @@ public class EmailController : ControllerBase
         _emailService = emailService;
     }
 
-    [HttpPut("api/v1/email-templates/{triggerType}")]
+    /// <summary>Every email that can be edited, with the built-in wording where nothing was saved.</summary>
+    [HttpGet]
+    [ProducesResponseType(typeof(EmailTemplatesResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<EmailTemplatesResponse>> GetAll(CancellationToken ct) =>
+        Ok(await _emailService.GetTemplatesAsync(GetOrgId(), ct));
+
+    [HttpPut("{triggerType}")]
     [ProducesResponseType(typeof(EmailTemplateResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<EmailTemplateResponse>> Upsert(
-        [FromRoute] EmailTriggerType triggerType,
-        [FromBody] UpsertEmailTemplateRequest request,
-        CancellationToken ct)
-    {
-        var orgId    = GetOrgId();
-        var response = await _emailService.UpsertTemplateAsync(orgId, request with { TriggerType = triggerType }, ct);
-        return Ok(response);
-    }
+    public async Task<ActionResult<EmailTemplateResponse>> Save(
+        [FromRoute] EmailTriggerType triggerType, [FromBody] SaveEmailTemplateRequest request, CancellationToken ct) =>
+        Ok(await _emailService.SaveTemplateAsync(GetOrgId(), triggerType, request, ct));
 
-    [HttpGet("api/v1/email-templates")]
-    [ProducesResponseType(typeof(List<EmailTemplateResponse>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<List<EmailTemplateResponse>>> GetAll(CancellationToken ct)
-    {
-        var orgId    = GetOrgId();
-        var response = await _emailService.GetAllAsync(orgId, ct);
-        return Ok(response);
-    }
+    /// <summary>A draft as it would arrive, with sample details. Saves and sends nothing.</summary>
+    [HttpPost("{triggerType}/preview")]
+    [ProducesResponseType(typeof(EmailPreviewResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<EmailPreviewResponse>> Preview(
+        [FromRoute] EmailTriggerType triggerType, [FromBody] EmailDraftRequest request, CancellationToken ct) =>
+        Ok(await _emailService.PreviewAsync(GetOrgId(), triggerType, request, ct));
 
-    [HttpGet("api/v1/email-templates/{triggerType}")]
-    [ProducesResponseType(typeof(EmailTemplateResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<EmailTemplateResponse>> GetByTrigger(
-        [FromRoute] EmailTriggerType triggerType,
-        CancellationToken ct)
-    {
-        var orgId    = GetOrgId();
-        var response = await _emailService.GetByTriggerAsync(orgId, triggerType, ct);
-        return Ok(response);
-    }
-
-    [HttpDelete("api/v1/email-templates/{triggerType}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Delete(
-        [FromRoute] EmailTriggerType triggerType,
-        CancellationToken ct)
-    {
-        var orgId = GetOrgId();
-        await _emailService.DeleteTemplateAsync(orgId, triggerType, ct);
-        return NoContent();
-    }
-
-    [HttpPost("api/v1/email-templates/test")]
+    /// <summary>Sends the draft, with sample details, to one address. Saves nothing.</summary>
+    [HttpPost("{triggerType}/test")]
     [ProducesResponseType(typeof(SendTestEmailResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<SendTestEmailResponse>> SendTest(
-        [FromBody] SendTestEmailRequest request,
-        CancellationToken ct)
-    {
-        var orgId    = GetOrgId();
-        var response = await _emailService.SendTestAsync(orgId, request, ct);
-        return Ok(response);
-    }
+        [FromRoute] EmailTriggerType triggerType, [FromBody] SendTestEmailRequest request, CancellationToken ct) =>
+        Ok(await _emailService.SendTestAsync(GetOrgId(), triggerType, request, ct));
 
     private Guid GetOrgId()
     {

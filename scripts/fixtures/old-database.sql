@@ -929,6 +929,8 @@ COPY public.donations (id, event_id, donor_name, donor_email, amount_cents, rece
 --
 
 COPY public.email_templates (id, org_id, trigger_type, subject, html_body, is_active) FROM stdin;
+11111111-0000-4000-8000-000000000001	00000000-0000-0000-0000-000000000001	RoundResult	Old	<p>Old</p>	t
+11111111-0000-4000-8000-000000000002	00000000-0000-0000-0000-000000000001	RoundResult	Your score	<h1>Hi {{FIRST_NAME}}</h1><p>Gross <b>{{GROSS_SCORE}}</b><br>Well played</p>	t
 \.
 
 

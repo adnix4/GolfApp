@@ -29,10 +29,9 @@ Public      POST   /api/v1/auth/register
 Public      POST   /api/v1/auth/reset-password
 EventStaff  GET    /api/v1/defaults
 OrgAdmin    GET    /api/v1/email-templates
-OrgAdmin    POST   /api/v1/email-templates/test
-OrgAdmin    DELETE /api/v1/email-templates/{triggerType}
-OrgAdmin    GET    /api/v1/email-templates/{triggerType}
 OrgAdmin    PUT    /api/v1/email-templates/{triggerType}
+OrgAdmin    POST   /api/v1/email-templates/{triggerType}/preview
+OrgAdmin    POST   /api/v1/email-templates/{triggerType}/test
 EventStaff  GET    /api/v1/events
 OrgAdmin    POST   /api/v1/events
 Public      POST   /api/v1/events/{eventCode}/join

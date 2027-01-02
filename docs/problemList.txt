@@ -34,8 +34,8 @@ P3 — PERFORMANCE BEFORE A REAL CROWD
      Tier clear (D18, PF1, EA12 done).
 
 P4 — FEATURES / POLISH
-     D25  league round emails have no screen to write their templates
-     D24  refunds made in Stripe are not recorded — after D1
+     D24  refunds made in Stripe are not recorded — on hold until D1 (user
+          decision 2027-01-02)
      E4   iOS App Clip for the join link — after D5 (needs Apple + a shipped app)
      AX6  device pass: VoiceOver, TalkBack, max text size on the scorer flow.
           ANDROID HALF DONE 2026-11-20 on an emulator (TalkBack speech log +
@@ -432,16 +432,13 @@ docs/completedFixes.txt; their standing decisions are in the section above.
 [ ] D24. REFUNDS MADE IN STRIPE ARE NOT RECORDED (found by TG5, 2027-01-01)
         Refunding an auction payment, entry fee or donation in Stripe's own
         dashboard changes nothing here: the line still says paid and the
-        fundraising total still counts it. Needs a decision on what a refund
-        should do to totals and the desk. Nothing to refund before D1 makes
+        fundraising total still counts it. Nothing to refund before D1 makes
         Stripe live.
-
-[ ] D25. LEAGUE ROUND EMAILS REACH NOBODY YET (found by TG8, 2027-01-02)
-        Pairings, round results and handicap changes are emailed only to
-        organizations with a stored template for each, and no screen writes
-        one: the API can (PUT /email-templates/...), the admin app can't.
-        Decide: a built-in default for each email, a screen to edit them, or
-        both. The sending itself is tested.
+        ON HOLD by user decision 2027-01-02. To settle when it is picked up:
+        what a refund should do to the fundraising total, to the line at the
+        checkout desk (paid, unpaid or refunded), and whether a part refund
+        counts in part. Stripe reports them by webhook (charge.refunded),
+        which the API does not listen for yet.
 
 [ ] D19. DEV-LOOP NOISE AND DEPENDENCY HYGIENE (2026-08-01)
         FIXED AND COMMITTED 2026-08-01 (re-verified still in place 2026-08-15):

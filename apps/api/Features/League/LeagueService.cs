@@ -552,6 +552,9 @@ public class LeagueService
                 .Where(r => r.SeasonId == seasonId && r.RoundDate <= round.RoundDate)
                 .CountAsync(ct);
 
+            var prepared   = await email.PrepareAsync(orgId, EmailTriggerType.PairingsReady, ct);
+            var leagueName = await LeagueNameAsync(db, seasonId, ct);
+
             foreach (var group in groups)
             {
                 var groupMemberIds = PairingEngine.DeserializeMemberIds(group.MemberIdsJson);
@@ -578,15 +581,16 @@ public class LeagueService
                         await push.SendAsync(new[] { token }, "Your Pairings Are Ready!", pushBody, null, ct);
 
                     // Email
-                    await SendOrLogAsync(email, orgId, EmailTriggerType.PairingsReady, member.Email,
+                    await SendOrLogAsync(email, prepared, orgId, member.Email,
                         $"{member.FirstName} {member.LastName}", new Dictionary<string, string>
                         {
                             ["FIRST_NAME"]   = member.FirstName,
+                            ["LEAGUE_NAME"]  = leagueName,
                             ["ROUND_NUMBER"] = roundNum.ToString(),
                             ["ROUND_DATE"]   = round.RoundDate.ToString("MMMM d, yyyy"),
                             ["TEE_TIME"]     = teeTimeStr,
-                            ["STARTING_HOLE"] = holeStr,
-                            ["GROUP_MATES"]  = matesStr,
+                            ["STARTING_HOLE"] = group.StartingHole.HasValue ? holeStr : "TBD",
+                            ["GROUP_MATES"]  = mates.Count > 0 ? matesStr : "no one else yet",
                         }, ct);
                 }
             }
@@ -599,18 +603,22 @@ public class LeagueService
 
     /// <summary>One of many: an address the provider refuses must not cost the rest their email.</summary>
     private async Task SendOrLogAsync(
-        EmailService email, Guid orgId, EmailTriggerType trigger, string toEmail, string toName,
+        EmailService email, EmailService.PreparedEmail? prepared, Guid orgId, string toEmail, string toName,
         Dictionary<string, string> data, CancellationToken ct)
     {
+        if (prepared is null) return;   // switched off
         try
         {
-            await email.SendAsync(orgId, trigger, toEmail, toName, data, ct);
+            await email.SendAsync(prepared, toEmail, toName, data, ct);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "{Trigger} email failed for one golfer of org {OrgId}", trigger, orgId);
+            _logger.LogWarning(ex, "'{Subject}' email failed for one golfer of org {OrgId}", prepared.Subject, orgId);
         }
     }
+
+    private static async Task<string> LeagueNameAsync(ApplicationDbContext db, Guid seasonId, CancellationToken ct) =>
+        await db.Seasons.Where(s => s.Id == seasonId).Select(s => s.League.Name).FirstAsync(ct);
 
     // ── ROUND STATUS TRANSITIONS ──────────────────────────────────────────────
 
@@ -677,6 +685,11 @@ public class LeagueService
             var db    = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var email = scope.ServiceProvider.GetRequiredService<EmailService>();
 
+            var result     = await email.PrepareAsync(orgId, EmailTriggerType.RoundResult, ct);
+            var handicap   = await email.PrepareAsync(orgId, EmailTriggerType.HandicapUpdate, ct);
+            if (result is null && handicap is null) return;
+            var leagueName = await LeagueNameAsync(db, seasonId, ct);
+
             // Round result emails
             var scoredMembers = await db.LeagueMembers
                 .Where(m => scoredMemberIds.Contains(m.Id))
@@ -700,10 +713,11 @@ public class LeagueService
                 var rs = roundScores.FirstOrDefault(r => r.MemberId == m.Id);
                 if (rs is null) continue;
 
-                await SendOrLogAsync(email, orgId, EmailTriggerType.RoundResult, m.Email,
+                await SendOrLogAsync(email, result, orgId, m.Email,
                     $"{m.FirstName} {m.LastName}", new Dictionary<string, string>
                     {
                         ["FIRST_NAME"]   = m.FirstName,
+                        ["LEAGUE_NAME"]  = leagueName,
                         ["ROUND_DATE"]   = round.RoundDate.ToString("MMMM d, yyyy"),
                         ["GROSS_SCORE"]  = rs.Gross.ToString(),
                         ["NET_SCORE"]    = rs.Net.ToString(),
@@ -714,9 +728,10 @@ public class LeagueService
             // Handicap update emails
             foreach (var update in handicapUpdates)
             {
-                await SendOrLogAsync(email, orgId, EmailTriggerType.HandicapUpdate, update.Email,
+                await SendOrLogAsync(email, handicap, orgId, update.Email,
                     update.Name, new Dictionary<string, string>
                     {
+                        ["LEAGUE_NAME"]   = leagueName,
                         ["FIRST_NAME"]    = update.Name.Split(' ').First(),
                         ["OLD_HANDICAP"]  = update.OldIndex.ToString("F1"),
                         ["NEW_HANDICAP"]  = update.NewIndex.ToString("F1"),

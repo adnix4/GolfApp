@@ -14,7 +14,7 @@ namespace WebAPI.Tests.Helpers;
 /// </summary>
 public sealed class FakeSendGrid : HttpMessageHandler, IHttpClientFactory
 {
-    public sealed record Mail(string To, string From, string FromName, string Subject, string Html, string? Auth);
+    public sealed record Mail(string To, string From, string FromName, string Subject, string Html, string? Auth, string? Text = null);
 
     private readonly List<Mail> _mails = [];
     /// <summary>Addresses SendGrid turns away.</summary>
@@ -34,22 +34,26 @@ public sealed class FakeSendGrid : HttpMessageHandler, IHttpClientFactory
             from.GetProperty("email").GetString()!, from.GetProperty("name").GetString()!,
             // SendGrid's own library puts the subject with the recipient.
             (root.TryGetProperty("subject", out var subject) ? subject : person.GetProperty("subject")).GetString()!,
-            root.GetProperty("content")[0].GetProperty("value").GetString()!,
-            request.Headers.Authorization?.ToString());
+            Part(root, "text/html")!,
+            request.Headers.Authorization?.ToString(), Part(root, "text/plain"));
         if (Refuses.Contains(mail.To))
             return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("{\"errors\":[]}") };
         lock (_mails) _mails.Add(mail);
         return new HttpResponseMessage(HttpStatusCode.Accepted) { Content = new StringContent("") };
     }
 
-    public static IConfiguration Config(string? from = "events@club.example") =>
+    private static string? Part(JsonElement root, string type) =>
+        root.GetProperty("content").EnumerateArray().Where(c => c.GetProperty("type").GetString() == type)
+            .Select(c => c.GetProperty("value").GetString()).FirstOrDefault();
+
+    public static IConfiguration Config(string? from = "events@club.example", string apiKey = "SG.test") =>
         new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["SENDGRID_API_KEY"] = "SG.test", ["SENDGRID_FROM_EMAIL"] = from, ["SENDGRID_FROM_NAME"] = "Club Events",
+            ["SENDGRID_API_KEY"] = apiKey, ["SENDGRID_FROM_EMAIL"] = from, ["SENDGRID_FROM_NAME"] = "Club Events",
         }).Build();
 
-    public EmailService Service(ApplicationDbContext db, string? from = "events@club.example") =>
-        new WiredEmailService(db, Config(from), this);
+    public EmailService Service(ApplicationDbContext db, string? from = "events@club.example", string apiKey = "SG.test") =>
+        new WiredEmailService(db, Config(from, apiKey), this);
 
     private sealed class WiredEmailService(ApplicationDbContext db, IConfiguration config, FakeSendGrid wire)
         : EmailService(db, config, NullLogger<EmailService>.Instance)

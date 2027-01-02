@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using GolfFundraiserPro.Api.Common;
 using GolfFundraiserPro.Api.Common.Middleware;
 using GolfFundraiserPro.Api.Data;
 
@@ -66,18 +67,7 @@ public class EmailBuilderService
         var missionStatement  = evt.MissionStatement  ?? org.MissionStatement;
         var is501c3           = evt.Is501c3 || org.Is501c3;
 
-        // Extract primary color from resolved ThemeJson if present
-        var primaryColor = "#1a1a2e";
-        if (!string.IsNullOrEmpty(resolvedThemeJson))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(resolvedThemeJson);
-                if (doc.RootElement.TryGetProperty("primary", out var el))
-                    primaryColor = el.GetString() ?? primaryColor;
-            }
-            catch { /* use default */ }
-        }
+        var primaryColor = EmailBranding.PrimaryColor(resolvedThemeJson, "#1a1a2e");
 
         var location = evt.Course is not null
             ? $"{evt.Course.City}, {evt.Course.State}"
@@ -115,7 +105,7 @@ public class EmailBuilderService
         {
             EventName        = evt.Name,
             OrgName          = org.Name,
-            OrgLogoUrl       = ToAbsoluteUrl(resolvedLogoUrl, apiBase),
+            OrgLogoUrl       = EmailBranding.ToAbsoluteUrl(resolvedLogoUrl, apiBase),
             EventDate        = evt.StartAt?.ToString("MMMM d, yyyy",
                                   System.Globalization.CultureInfo.InvariantCulture)
                               ?? "Date TBD",
@@ -137,20 +127,12 @@ public class EmailBuilderService
                 .Select(s => new EmailSponsorDto
                 {
                     Name    = s.Name,
-                    LogoUrl = ToAbsoluteUrl(s.LogoUrl, apiBase),
+                    LogoUrl = EmailBranding.ToAbsoluteUrl(s.LogoUrl, apiBase),
                     Tier    = s.Tier.ToString(),
                 })
                 .ToList(),
         };
     }
-
-    /// <summary>
-    /// Email HTML is rendered outside our site, so root-relative "/uploads/…"
-    /// paths (Local file storage) must become absolute against the API host.
-    /// Absolute URLs (blob storage, external logos) pass through untouched.
-    /// </summary>
-    private static string? ToAbsoluteUrl(string? url, string apiBase) =>
-        !string.IsNullOrEmpty(url) && url.StartsWith('/') ? $"{apiBase}{url}" : url;
 
     private static int? ExtractEntryFeeCents(string? configJson)
     {

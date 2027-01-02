@@ -150,6 +150,7 @@ const LEAGUE_ITEMS = [
   'Create flights from the Roster tab with + Flight, then use the Flight button on each member to assign them.',
   'Closing a round recalculates handicaps, updates the standings, and resolves skins.',
   'The Season Dashboard has Overview, Roster, Rounds, Handicaps, Standings, and Skins tabs, with printable pairings and a standings PDF.',
+  'League Emails, on the Leagues page, is the wording of the three emails golfers get: pairings when you lock them, round results and handicap changes when you close a round. Each starts with GFP\'s wording. Change it, preview it, send yourself a test, or switch an email off. The same wording is used for all your leagues.',
   'League rounds are separate from fundraising tournaments and are not listed in the mobile event picker.',
 ];
 
