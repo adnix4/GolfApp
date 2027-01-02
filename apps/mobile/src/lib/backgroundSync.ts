@@ -12,14 +12,14 @@ export const TASK_NAME = 'GFP_BACKGROUND_SYNC';
 // ── In-memory backoff state ───────────────────────────────────────────────────
 // Resets on app restart; the mutex prevents concurrent sync runs.
 
-let isSyncing        = false;
+let running: Promise<boolean> | null = null;
 let consecutiveFails = 0;
 let lastAttemptMs    = 0;
 let offlineModeActive = false; // updated each run from session; drives longer intervals
 
 /** Resets module-level sync state. Only used in tests. */
 export function __resetSyncState(): void {
-  isSyncing = false; consecutiveFails = 0; lastAttemptMs = 0; offlineModeActive = false;
+  running = null; consecutiveFails = 0; lastAttemptMs = 0; offlineModeActive = false;
 }
 
 function backoffMs(): number {
@@ -39,15 +39,23 @@ function backoffMs(): number {
  *
  * `networkChanged` skips the backoff. That wait is for a server that isn't
  * answering; a phone that has just found a signal should send what it holds
- * now, not up to eight minutes from now.
+ * now, not up to eight minutes from now. It also waits out a run already under
+ * way, which may be stuck on the network the phone has just lost.
  */
 export async function attemptSync({ networkChanged = false } = {}): Promise<boolean> {
-  if (isSyncing) return false;
+  while (running) {
+    if (!networkChanged) return false;
+    await running;
+  }
   if (!networkChanged && Date.now() - lastAttemptMs < backoffMs()) return false;
 
-  isSyncing     = true;
   lastAttemptMs = Date.now();
+  running = sendUnsynced().finally(() => { running = null; });
+  return running;
+}
 
+/** One run. Never rejects. */
+async function sendUnsynced(): Promise<boolean> {
   try {
     const [session, deviceId] = await Promise.all([loadSession(), getDeviceId()]);
     if (!session) return false;
@@ -72,8 +80,6 @@ export async function attemptSync({ networkChanged = false } = {}): Promise<bool
   } catch {
     consecutiveFails++;
     return false;
-  } finally {
-    isSyncing = false;
   }
 }
 

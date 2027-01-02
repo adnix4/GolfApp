@@ -123,7 +123,8 @@ export async function upsertPendingScore(
 }
 
 // Score writes run one at a time: a retry of an older tap must not land on top of
-// a newer one, and Hole Complete must see every tap before it.
+// a newer one, Hole Complete must see every tap before it, and a tap must not
+// land between a merge's read and its writes. Never nest two of these.
 let scoreWrites: Promise<unknown> = Promise.resolve();
 function inOrder<T>(write: () => Promise<T>): Promise<T> {
   const run = scoreWrites.then(write);
@@ -207,6 +208,27 @@ export async function loadPendingScores(
   }));
 }
 
+export interface StoredCard {
+  scores:    PendingScore[];
+  completed: number[];
+  synced:    number[];
+  /** Holes whose latest score couldn't be written here, so the rest may be behind. */
+  unsaved:   Set<number>;
+}
+
+/** The whole card at one moment: after every tap before it, and no half-done merge. */
+export function loadCard(eventId: string, teamId: string): Promise<StoredCard> {
+  return inOrder(async () => {
+    const [scores, completed, synced] = await Promise.all([
+      loadPendingScores(eventId, teamId),
+      loadCompletedHoleNumbers(eventId, teamId),
+      loadSyncedHoleNumbers(eventId, teamId),
+    ]);
+    const mine = [...unsavedHoles].filter(id => id.startsWith(`${teamId}:`));
+    return { scores, completed, synced, unsaved: new Set(mine.map(id => Number(id.slice(teamId.length + 1)))) };
+  });
+}
+
 // Returns only scores not yet confirmed by the server (synced_at IS NULL).
 // Used by the background sync task to avoid re-sending already-accepted holes.
 //
@@ -278,17 +300,19 @@ export async function markHoleComplete(
 // keeps its value until the golfer changes a shot (upsertPendingScore's INSERT
 // OR REPLACE then clears synced_at) and taps Hole Complete again, which is the
 // only thing that queues a hole for sync.
-export async function reopenHole(
+export function reopenHole(
   eventId:    string,
   teamId:     string,
   holeNumber: number,
 ): Promise<void> {
-  const db = await getDb();
-  await db.runAsync(
-    `UPDATE pending_scores SET completed_at = ?
-      WHERE event_id = ? AND team_id = ? AND hole_number = ?`,
-    [null, eventId, teamId, holeNumber],
-  );
+  return inOrder(async () => {
+    const db = await getDb();
+    await db.runAsync(
+      `UPDATE pending_scores SET completed_at = ?
+        WHERE event_id = ? AND team_id = ? AND hole_number = ?`,
+      [null, eventId, teamId, holeNumber],
+    );
+  });
 }
 
 // Returns hole numbers that have been marked complete (regardless of sync state).
@@ -329,20 +353,22 @@ export async function loadSyncedHoleNumbers(
 // while the request was in flight keeps synced_at NULL and goes up next tick.
 // (Marking every row for the team used to flag in-progress holes as synced,
 // so completing them later never queued them.)
-export async function markScoresSynced(
+export function markScoresSynced(
   eventId: string,
   teamId:  string,
   sent:    PendingScore[],
 ): Promise<void> {
-  const db  = await getDb();
-  const now = new Date().toISOString();
-  for (const s of sent) {
-    await db.runAsync(
-      `UPDATE pending_scores SET synced_at = ?
-        WHERE id = ? AND event_id = ? AND created_at = ? AND synced_at IS NULL`,
-      [now, `${teamId}:${s.holeNumber}`, eventId, new Date(s.clientTimestampMs).toISOString()],
-    );
-  }
+  return inOrder(async () => {
+    const db  = await getDb();
+    const now = new Date().toISOString();
+    for (const s of sent) {
+      await db.runAsync(
+        `UPDATE pending_scores SET synced_at = ?
+          WHERE id = ? AND event_id = ? AND created_at = ? AND synced_at IS NULL`,
+        [now, `${teamId}:${s.holeNumber}`, eventId, new Date(s.clientTimestampMs).toISOString()],
+      );
+    }
+  });
 }
 
 // Merges authoritative server scores (admin corrections / resolved conflicts)
@@ -358,11 +384,13 @@ export async function markScoresSynced(
 // predates playerShots on the pull omits the field: then a breakdown is kept
 // only while the gross still matches it.
 // Returns true when at least one local row changed (so callers can refresh UI).
-export async function mergeServerScores(
-  eventId: string,
-  teamId:  string,
-  holes:   Pick<TeamHoleScore, 'holeNumber' | 'grossScore' | 'putts' | 'isConflicted' | 'playerShots'>[],
-): Promise<boolean> {
+export function mergeServerScores(eventId: string, teamId: string, holes: ServerHole[]): Promise<boolean> {
+  return inOrder(() => mergeHoles(eventId, teamId, holes));
+}
+
+type ServerHole = Pick<TeamHoleScore, 'holeNumber' | 'grossScore' | 'putts' | 'isConflicted' | 'playerShots'>;
+
+async function mergeHoles(eventId: string, teamId: string, holes: ServerHole[]): Promise<boolean> {
   const db = await getDb();
   let changed = false;
 
@@ -440,16 +468,18 @@ function shotsKey(raw: string | null): string {
   }
 }
 
-export async function clearPendingScores(
+export function clearPendingScores(
   eventId: string,
   teamId:  string,
 ): Promise<void> {
-  const db = await getDb();
-  await db.runAsync(
-    'DELETE FROM pending_scores WHERE event_id = ? AND team_id = ?',
-    [eventId, teamId],
-  );
-  for (const id of [...unsavedHoles]) if (id.startsWith(`${teamId}:`)) unsavedHoles.delete(id);
+  return inOrder(async () => {
+    const db = await getDb();
+    await db.runAsync(
+      'DELETE FROM pending_scores WHERE event_id = ? AND team_id = ?',
+      [eventId, teamId],
+    );
+    for (const id of [...unsavedHoles]) if (id.startsWith(`${teamId}:`)) unsavedHoles.delete(id);
+  });
 }
 
 // ── Flags (popup "don't show again") ─────────────────────────────────────────
